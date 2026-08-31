@@ -1,0 +1,29 @@
+# Agents - Raids PKMN
+
+## Descripción de la Aplicación
+
+**Raids PKMN** es una aplicación web que permite a los jugadores de Pokémon GO crear textos formateados con la información de una raid que desean realizar, para copiarlos al portapapeles y compartirlos fácilmente en chats de WhatsApp, Discord, Telegram u otras redes sociales, con el fin de convocar a otras personas a participar en la raid.
+
+## Stack Tecnológico
+
+### Backend
+- **Java 21**
+- **Spring Boot 4**
+
+### Frontend
+- **Angular 22**
+
+## Funcionalidad Principal
+
+1. El usuario ingresa los datos de la raid de Pokémon GO que quiere realizar (ubicación, nivel de raid, horario, gym, etc.).
+2. La aplicación genera un texto formateado y listo para compartir.
+3. El usuario puede copiar el texto al portapapeles con un solo clic.
+4. El texto copiado se pega directamente en cualquier chat o red social para convocar a otros jugadores.
+
+## Reglas para Agentes
+
+- **Backend**: Seguir las convenciones de Spring Boot 4 y Java 21 (records, sealed classes, pattern matching, virtual threads cuando aplique).
+- **Frontend**: Seguir las convenciones de Angular 22 (signals, standalone components, control flow syntax `@if`/`@for`).
+- **API REST**: Comunicación entre frontend y backend mediante endpoints REST con JSON.
+- **No guardar datos sensibles**: La aplicación no almacena información personal del usuario.
+- **Priorizar usabilidad**: El flujo debe ser rápido y simple — ingresar datos, generar texto, copiar, listo.
