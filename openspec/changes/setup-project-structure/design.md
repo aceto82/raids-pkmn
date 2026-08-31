@@ -29,6 +29,6 @@ The repository is empty apart from OpenSpec/OpenCode tooling. See proposal.md - 
 
 ## Risks / Trade-offs
 
-- [Exact scaffold commands may not be available on the machine] → Mitigation: apply verifies tool availability (mvn/java, node/npm/npx) and falls back to minimal manual config files.
+- [Exact scaffold commands may not be available on the machine] → Mitigation: apply verifies tool availability (mvn/java, node/pnpm) and falls back to minimal manual config files.
 - [`all` target semantics may be ambiguous] → Mitigation: treat `all` as invoking backend then frontend sequentially; keep ordering consistent and documented in usage text.
 - [Minimal scaffolding may later need restructuring] → Mitigation: keep directories independent so restructuring is localized per part.
