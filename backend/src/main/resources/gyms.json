@@ -1,0 +1,68 @@
+[
+  {
+    "id": 1,
+    "name": "Parque del Retiro - Palacio de Cristal",
+    "address": "P.º de España, 5, 28008 Madrid",
+    "city": "Madrid",
+    "raidLevel": 5,
+    "coordinates": {
+      "latitude": 40.4153,
+      "longitude": -3.6845
+    }
+  },
+  {
+    "id": 2,
+    "name": "Plaza de Cibeles",
+    "address": "Pl. de Cibeles, 1, 28014 Madrid",
+    "city": "Madrid",
+    "raidLevel": 3,
+    "coordinates": {
+      "latitude": 40.418,
+      "longitude": -3.6922
+    }
+  },
+  {
+    "id": 3,
+    "name": "Sensō-ji - Kaminarimon",
+    "address": "2-3-1 Asakusa, Taito City, 111-0032 Tokyo",
+    "city": "Tokyo",
+    "raidLevel": 3,
+    "coordinates": {
+      "latitude": 35.7148,
+      "longitude": 139.7967
+    }
+  },
+  {
+    "id": 4,
+    "name": "Shibuya Scramble Crossing",
+    "address": "2 Dogenzaka, Shibuya City, 150-0043 Tokyo",
+    "city": "Tokyo",
+    "raidLevel": 5,
+    "coordinates": {
+      "latitude": 35.6595,
+      "longitude": 139.7005
+    }
+  },
+  {
+    "id": 5,
+    "name": "Central Park - Bethesda Terrace",
+    "address": "72 Transverse Rd, New York, NY 10024",
+    "city": "Nueva York",
+    "raidLevel": 5,
+    "coordinates": {
+      "latitude": 40.7739,
+      "longitude": -73.9709
+    }
+  },
+  {
+    "id": 6,
+    "name": "Torre de Belém",
+    "address": "Av. Brasília, 1400-038 Lisboa",
+    "city": "Lisboa",
+    "raidLevel": 4,
+    "coordinates": {
+      "latitude": 38.6916,
+      "longitude": -9.216
+    }
+  }
+]
