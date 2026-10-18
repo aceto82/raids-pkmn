@@ -22,7 +22,7 @@
 
 ## Reglas para Agentes
 
-- **Backend**: Seguir las convenciones de Spring Boot 4 y Java 21 (records, sealed classes, pattern matching, virtual threads cuando aplique).
+- **Backend**: Seguir las convenciones de Spring Boot 4 y Java 21 (records, sealed classes, pattern matching, virtual threads cuando aplique), aplicar principios SOLID.
 - **Frontend**: Seguir las convenciones de Angular 22 (signals, standalone components, control flow syntax `@if`/`@for`).
 - **API REST**: Comunicación entre frontend y backend mediante endpoints REST con JSON.
 - **No guardar datos sensibles**: La aplicación no almacena información personal del usuario.
