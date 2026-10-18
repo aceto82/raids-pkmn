@@ -1,0 +1,57 @@
+[
+  {
+    "id": 1,
+    "name": "Plaza Central Gym",
+    "address": "123 Main St",
+    "city": "Madrid",
+    "raidLevel": 3,
+    "coordinates": {
+      "latitude": 40.42,
+      "longitude": -3.7025
+    }
+  },
+  {
+    "id": 2,
+    "name": "Retiro Park Gym",
+    "address": "45 River Rd",
+    "city": "Madrid",
+    "raidLevel": 5,
+    "coordinates": {
+      "latitude": 40.4153,
+      "longitude": -3.6845
+    }
+  },
+  {
+    "id": 3,
+    "name": "Tokyo Tower Gym",
+    "address": "2 Chome-4-1 Shibakoen",
+    "city": "Tokyo",
+    "raidLevel": 3,
+    "coordinates": {
+      "latitude": 35.6586,
+      "longitude": 139.7454
+    }
+  },
+  {
+    "id": 4,
+    "name": "Shibuya Crossing Gym",
+    "address": "2-1 Dogenzaka",
+    "city": "Tokyo",
+    "raidLevel": 4,
+    "coordinates": {
+      "latitude": 35.6595,
+      "longitude": 139.7005
+    }
+  },
+  {
+    "id": 5,
+    "name": "Sagrada Familia Gym",
+    "address": "Carrer de Mallorca 401",
+    "city": "Barcelona",
+    "raidLevel": 5,
+    "coordinates": {
+      "latitude": 41.4036,
+      "longitude": 2.1744
+    }
+  }
+]
