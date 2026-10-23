@@ -2,9 +2,28 @@
 
 ## Purpose
 
-Permite consultar la lista de gimnasios de Pokémon GO disponibles por ciudad y nivel de raid a través de una API REST.
+Permite consultar la lista de gimnasios de Pokémon GO disponibles por ciudad y nivel de raid a través de una API REST, con endpoints protegidos por autenticación.
 
 ## Requirements
+
+### Requirement: Secured API endpoints
+El sistema SHALL requiere que todos los endpoints del gym-service sean accedidos solo por usuarios autenticados mediante Keycloak.
+
+#### Scenario: Accessing list of gyms requires authentication
+- **WHEN** an unauthenticated client performs `GET /api/v1/gyms`
+- **THEN** the system SHALL respond with HTTP 401 Unauthorized.
+
+#### Scenario: Accessing list of gyms with authentication
+- **WHEN** an authenticated client performs `GET /api/v1/gyms`
+- **THEN** the system SHALL respond with HTTP 200 and the list of gyms.
+
+#### Scenario: Accessing gym details requires authentication
+- **WHEN** an unauthenticated client performs `GET /api/v1/gyms/1`
+- **THEN** the system SHALL respond with HTTP 401 Unauthorized.
+
+#### Scenario: Accessing gym details with authentication
+- **WHEN** an authenticated client performs `GET /api/v1/gyms/1`
+- **THEN** the system SHALL respond with HTTP 200 and gym details.
 
 ### Requirement: Listar gimnasios con filtrado
 El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de gimnasios, con filtrado opcional por ciudad y nivel de raid.
