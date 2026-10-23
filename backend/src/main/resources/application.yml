@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: raids-pkmn-backend
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_AUTH_URL}
+          jwk-set-uri: ${KEYCLOAK_AUTH_URL}/protocol/openid-connect/certs
+keycloak:
+  realm: ${KEYCLOAK_REALM}
+  auth-server-url: ${KEYCLOAK_AUTH_URL}
+  resource: ${KEYCLOAK_CLIENT_ID}
+  credentials:
+    secret: ${KEYCLOAK_CLIENT_SECRET}
