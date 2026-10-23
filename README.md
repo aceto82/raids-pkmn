@@ -30,6 +30,20 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 
 ## Requisitos previos
 
+### Backend con Keycloak
+
+Para habilitar la autenticación con Keycloak, asegúrate de que el contenedor de Keycloak esté corriendo y de que las variables de entorno `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` y `KEYCLOAK_AUTH_URL` estén configuradas (por defecto en `docker-compose.yml`). Luego ejecuta:
+
+```bash
+docker-compose up -d
+cd backend
+mvn spring-boot:run
+```
+
+La API ahora requerirá un token válido en el encabezado `Authorization: Bearer <token>`. Para probar, puedes usar el token generado por el cliente Keycloak en el panel de administración.
+
+## Requisitos previos
+
 - **JDK 21**
 - **Maven** (probado con 3.10.0; no hay wrapper `mvnw`)
 - **Node.js ≥ 22.22.3 o ≥ 24.15.0** (lo exige Angular 22)

@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.raids.pkmn.gym.response.GymPageResponse;
 import com.raids.pkmn.gym.response.GymResponse;
@@ -28,7 +29,8 @@ public final class GymController {
     /**
      * Lista gimnasios con paginación y filtrado opcional por ciudad y nivel de raid.
      */
-    @GetMapping
+    @PreAuthorize("isAuthenticated()")
+@GetMapping
     public GymPageResponse listGyms(
             @RequestParam(name = "city", required = false) String city,
             @RequestParam(name = "level", required = false) Integer level,
@@ -41,7 +43,8 @@ public final class GymController {
     /**
      * Devuelve el detalle de un gimnasio por su ID.
      */
-    @GetMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
+@GetMapping("/{id}")
     public GymResponse getGym(@PathVariable Long id) {
         return GymResponse.from(gymService.getGym(id));
     }
