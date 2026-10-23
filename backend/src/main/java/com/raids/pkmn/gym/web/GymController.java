@@ -16,7 +16,7 @@ import com.raids.pkmn.gym.service.GymService;
  */
 @RestController
 @RequestMapping("/api/v1/gyms")
-public final class GymController {
+public class GymController {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
 
