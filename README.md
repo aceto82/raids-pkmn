@@ -14,7 +14,7 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 
 ## Stack
 
-- **Backend:** Java 21, Spring Boot 4.1.1, Maven. Datos en memoria (sin base de datos ni servicios externos).
+- **Backend:** Java 21, Spring Boot 4.1.1, Maven. Datos en memoria (sin base de datos) y autenticación contra Keycloak.
 - **Frontend:** Angular 22, gestionado con pnpm.
 
 ## Estructura del repositorio
@@ -32,15 +32,39 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 
 ### Backend con Keycloak
 
-Para habilitar la autenticación con Keycloak, asegúrate de que el contenedor de Keycloak esté corriendo y de que las variables de entorno `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` y `KEYCLOAK_AUTH_URL` estén configuradas (por defecto en `docker-compose.yml`). Luego ejecuta:
+El backend gestiona el flujo OAuth 2.0 / OpenID Connect (authorization code) contra Keycloak y autoriza las peticiones con una sesión de servidor (cookie `JSESSIONID`). Asegúrate de que el contenedor de Keycloak esté corriendo y de que las variables `KEYCLOAK_AUTH_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` estén configuradas (por defecto en `docker-compose.yml` / `.env`). Luego ejecuta:
 
 ```bash
 docker-compose up -d
-cd backend
-mvn spring-boot:run
+./deploy.sh backend
 ```
 
-La API ahora requerirá un token válido en el encabezado `Authorization: Bearer <token>`. Para probar, puedes usar el token generado por el cliente Keycloak en el panel de administración.
+El backend carga automáticamente el archivo `.env` de la raíz del repositorio al arrancar desde `backend/` o desde la raíz; las variables exportadas en el entorno tienen prioridad sobre el archivo. Si alguna variable de Keycloak falta, se usan los valores locales por defecto (`http://localhost:8181`, realm `raid-pkm-realm`, cliente `raids-pkmn-backend`).
+
+Flujo de autenticación:
+
+| Paso | Endpoint | Descripción |
+|------|----------|-------------|
+| 1 | `GET /oauth2/authorization/keycloak` | Redirige al formulario de login de Keycloak |
+| 2 | `GET /oauth2/callback` | Recibe el authorization code, intercambia tokens y establece la sesión |
+| 3 | `GET /api/v1/**` | Requiere la cookie de sesión; sin sesión responde `401 Unauthorized` |
+| 4 | `GET /logout` o `POST /logout` | Invalida la sesión y redirige al logout de Keycloak (single sign-out) |
+
+El endpoint de logout de Keycloak se deriva de `KEYCLOAK_AUTH_URL` y `KEYCLOAK_REALM`: `${KEYCLOAK_AUTH_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/logout`.
+
+El cliente `raids-pkmn-backend` del realm debe tener registrada la redirect URI `http://localhost:8080/oauth2/callback`.
+
+Variables de entorno:
+
+| Variable | Descripción |
+|----------|-------------|
+| `KEYCLOAK_AUTH_URL` | URL base del servidor Keycloak (por ejemplo `http://localhost:8181`) |
+| `KEYCLOAK_REALM` | Realm que autentica a los usuarios |
+| `KEYCLOAK_CLIENT_ID` | Client ID del cliente confidencial |
+| `KEYCLOAK_CLIENT_SECRET` | Client secret del cliente confidencial |
+| `APP_SECURITY_ALLOWED_ORIGINS` | Orígenes del frontend permitidos para CORS con credenciales. Por defecto `http://localhost:4200`; admite varios separados por comas |
+
+CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido y `Access-Control-Allow-Credentials: true`. El frontend debe enviar las peticiones con credenciales (`withCredentials`) para que viaje la cookie de sesión. La protección CSRF se mantiene activa salvo en `/api/**`, que es una API de solo lectura consumida por XHR.
 
 ## Requisitos previos
 
@@ -58,7 +82,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-Queda escuchando en <http://localhost:8080>. No requiere ninguna configuración: los gimnasios de ejemplo se cargan al arrancar.
+Queda escuchando en <http://localhost:8080>. Los gimnasios de ejemplo se cargan al arrancar. La configuración de Keycloak se toma del `.env` del repositorio o de las variables exportadas en el entorno (con valores locales por defecto).
 
 ### Frontend
 
@@ -83,6 +107,8 @@ Queda en <http://localhost:4200>. Hoy solo muestra el esqueleto de la aplicació
 ## API REST
 
 Base: `http://localhost:8080/api/v1`
+
+Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin sesión válida la API responde `401 Unauthorized`.
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
@@ -147,8 +173,10 @@ Backend:
 
 ```bash
 cd backend
-mvn test        # 23 tests (endpoints, repositorio, servicio y carga de datos)
+mvn test        # 21 tests (endpoints de seguridad, repositorio, servicio y carga de datos)
 ```
+
+Los tests de seguridad levantan un servidor OIDC simulado, por lo que no necesitan un Keycloak real ni variables de entorno.
 
 Frontend: todavía no hay tests. El proyecto Angular se generó sin archivos `*.spec.ts` ni las dependencias del runner, así que `pnpm test` aún no funciona.
 
