@@ -6,12 +6,38 @@ Provide authentication and role-based access control for all backend API endpoin
 ## Requirements
 
 ### Requirement: Keycloak integration
-The system SHALL integrate Keycloak as the authentication provider and enforce JWT validation on all API endpoints.
+The system SHALL integrate Keycloak as the authentication provider through the OAuth 2.0 authorization code flow managed by Spring Security: the backend redirects the user-agent to Keycloak to authenticate, exchanges the authorization code for tokens on the callback, and authorizes API requests by the resulting user session.
+
+#### Scenario: Login redirect
+- **WHEN** an unauthenticated user-agent requests the OAuth 2.0 login endpoint of the backend
+- **THEN** the system SHALL redirect the user-agent to the Keycloak authorization endpoint for the configured realm and client
 
 #### Scenario: Successful authentication
-- **WHEN** a request includes a valid Keycloak bearer token
-- **THEN** the system SHALL accept the request and process it.
+- **WHEN** Keycloak redirects the user-agent back to the backend callback with a valid authorization code
+- **THEN** the system SHALL exchange the code for tokens and establish an authenticated user session for the user-agent
+
+#### Scenario: Authenticated API request
+- **WHEN** an API request is made by a user-agent holding a valid user session
+- **THEN** the system SHALL accept the request and process it
 
 #### Scenario: Invalid or missing token
-- **WHEN** a request does not include a valid Keycloak bearer token
-- **THEN** the system SHALL respond with HTTP 401 Unauthorized.
+- **WHEN** the callback arrives with an invalid or missing authorization code
+- **THEN** the system SHALL reject the login and respond with HTTP 401 Unauthorized
+
+#### Scenario: Unauthenticated API request
+- **WHEN** an API request does not include a valid user session
+- **THEN** the system SHALL respond with HTTP 401 Unauthorized
+
+### Requirement: User session termination
+The system SHALL terminate the authenticated user session on logout and coordinate single sign-out with Keycloak.
+
+#### Scenario: Logout
+- **WHEN** an authenticated user requests the logout endpoint
+- **THEN** the system SHALL invalidate the session and redirect the user-agent to the Keycloak logout endpoint
+
+### Requirement: Cross-origin session support
+The system SHALL allow cross-origin requests from the configured frontend origins and permit the user session cookie to be carried by those requests.
+
+#### Scenario: Cross-origin request with session
+- **WHEN** a request originates from an allowed frontend origin and carries the user session cookie
+- **THEN** the system SHALL process the request and return CORS headers that let the frontend use the session
