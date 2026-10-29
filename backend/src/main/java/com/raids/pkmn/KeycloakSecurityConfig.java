@@ -1,21 +1,109 @@
 package com.raids.pkmn;
 
+import java.util.Arrays;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationEntryPointFailureHandler;
+import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcherEntry;
+import org.springframework.util.StringUtils;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.util.UriComponentsBuilder;
 
+/**
+ * Configuración de seguridad: login OAuth 2.0 / OpenID Connect contra Keycloak,
+ * sesión de servidor y CORS con credenciales para el frontend Angular.
+ */
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity(prePostEnabled = true)
+@EnableMethodSecurity
 public class KeycloakSecurityConfig {
 
+    private static final String API_PATTERN = "/api/**";
+    private static final String LOGOUT_PATH = "/logout";
+    private static final String LOGIN_PATH = "/oauth2/authorization/keycloak";
+    private static final String CALLBACK_PATH = "/oauth2/callback";
+
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated());
-        // In a real setup, configure OAuth2 resource server and Keycloak integration here.
+    public SecurityFilterChain filterChain(HttpSecurity http,
+                                           CorsConfigurationSource corsConfigurationSource,
+                                           LogoutSuccessHandler keycloakLogoutSuccessHandler) throws Exception {
+        http
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
+                .csrf(csrf -> csrf.ignoringRequestMatchers(PathPatternRequestMatcher.pathPattern(API_PATTERN)))
+                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+                .oauth2Login(oauth2 -> oauth2
+                        .redirectionEndpoint(redirection -> redirection.baseUri(CALLBACK_PATH))
+                        .failureHandler(new AuthenticationEntryPointFailureHandler(
+                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))))
+                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
+                        new DelegatingAuthenticationEntryPoint(
+                                new LoginUrlAuthenticationEntryPoint(LOGIN_PATH),
+                                List.of(new RequestMatcherEntry<>(
+                                        PathPatternRequestMatcher.pathPattern(API_PATTERN),
+                                        new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))))))
+                .logout(logout -> logout
+                        .logoutRequestMatcher(new OrRequestMatcher(
+                                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, LOGOUT_PATH),
+                                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, LOGOUT_PATH)))
+                        .logoutSuccessHandler(keycloakLogoutSuccessHandler)
+                        .invalidateHttpSession(true)
+                        .deleteCookies("JSESSIONID"));
         return http.build();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.security.allowed-origins}") String allowedOrigins) {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(StringUtils::hasText)
+                .toList());
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowCredentials(true);
+        configuration.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
+    }
+
+    /**
+     * Tras invalidar la sesión local, redirige al endpoint de logout de Keycloak para
+     * cerrar también la sesión del proveedor (single sign-out).
+     */
+    @Bean
+    public LogoutSuccessHandler keycloakLogoutSuccessHandler(
+            @Value("${spring.security.oauth2.client.provider.keycloak.logout-uri:}") String logoutUri,
+            @Value("${spring.security.oauth2.client.registration.keycloak.client-id}") String clientId) {
+        return (request, response, authentication) -> {
+            if (!StringUtils.hasText(logoutUri)) {
+                response.sendRedirect("/");
+                return;
+            }
+            String redirect = UriComponentsBuilder.fromUriString(logoutUri)
+                    .queryParam("client_id", clientId)
+                    .build()
+                    .toUriString();
+            response.sendRedirect(redirect);
+        };
     }
 }
