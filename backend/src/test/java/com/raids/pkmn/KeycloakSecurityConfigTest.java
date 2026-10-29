@@ -1,0 +1,165 @@
+package com.raids.pkmn;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import com.raids.pkmn.support.MockAuthorizationServer;
+
+/**
+ * Tests de integración de la seguridad: acceso sin sesión, redirección al login,
+ * establecimiento de sesión tras el callback, CORS con credenciales y logout.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class KeycloakSecurityConfigTest {
+
+    private static final String FRONTEND_ORIGIN = "http://localhost:4200";
+
+    private static final MockAuthorizationServer AUTHORIZATION_SERVER = MockAuthorizationServer.start();
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @DynamicPropertySource
+    static void oauth2Properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.security.oauth2.client.registration.keycloak.client-id",
+                () -> MockAuthorizationServer.CLIENT_ID);
+        registry.add("spring.security.oauth2.client.registration.keycloak.client-secret", () -> "test-secret");
+        registry.add("spring.security.oauth2.client.provider.keycloak.authorization-uri",
+                AUTHORIZATION_SERVER::authorizationUri);
+        registry.add("spring.security.oauth2.client.provider.keycloak.token-uri",
+                AUTHORIZATION_SERVER::tokenUri);
+        registry.add("spring.security.oauth2.client.provider.keycloak.user-info-uri",
+                AUTHORIZATION_SERVER::userInfoUri);
+        registry.add("spring.security.oauth2.client.provider.keycloak.jwk-set-uri",
+                AUTHORIZATION_SERVER::jwkSetUri);
+        registry.add("spring.security.oauth2.client.provider.keycloak.logout-uri",
+                AUTHORIZATION_SERVER::logoutUri);
+        registry.add("app.security.allowed-origins", () -> FRONTEND_ORIGIN);
+    }
+
+    @AfterAll
+    static void stopAuthorizationServer() {
+        AUTHORIZATION_SERVER.close();
+    }
+
+    @Test
+    void unauthenticatedApiRequestReturnsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loginRedirectPointsToKeycloakAuthorizationEndpoint() throws Exception {
+        MvcResult result = mockMvc.perform(get("/oauth2/authorization/keycloak"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        String location = result.getResponse().getRedirectedUrl();
+        assertThat(location).contains("/realms/" + MockAuthorizationServer.REALM + "/protocol/openid-connect/auth");
+
+        MultiValueMap<String, String> queryParams = queryParams(result);
+        assertThat(queryParams.getFirst("client_id")).isEqualTo(MockAuthorizationServer.CLIENT_ID);
+        assertThat(queryParams.getFirst("redirect_uri")).isEqualTo("http://localhost/oauth2/callback");
+        assertThat(queryParams.getFirst("scope")).contains("openid");
+        assertThat(queryParams.getFirst("state")).isNotBlank();
+        assertThat(queryParams.getFirst("nonce")).isNotBlank();
+    }
+
+    @Test
+    void corsAllowsConfiguredFrontendOriginWithCredentials() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms").header(HttpHeaders.ORIGIN, FRONTEND_ORIGIN))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, FRONTEND_ORIGIN))
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true"));
+    }
+
+    @Test
+    void loginFlowEstablishesSessionAndAllowsApiAccess() throws Exception {
+        MockHttpSession session = login();
+
+        mockMvc.perform(get("/api/v1/gyms").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+    }
+
+    @Test
+    void logoutInvalidatesSessionAndRedirectsToKeycloak() throws Exception {
+        MockHttpSession session = login();
+
+        MvcResult result = mockMvc.perform(get("/logout").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        assertThat(result.getResponse().getRedirectedUrl())
+                .contains("/realms/" + MockAuthorizationServer.REALM + "/protocol/openid-connect/logout")
+                .contains("client_id=" + MockAuthorizationServer.CLIENT_ID);
+        assertThat(session.isInvalid()).isTrue();
+
+        mockMvc.perform(get("/api/v1/gyms"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void callbackWithoutAuthorizationCodeReturnsUnauthorized() throws Exception {
+        mockMvc.perform(get("/oauth2/callback").param("state", "invalid-state"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * Recorre el flujo completo: redirección a Keycloak, callback con el authorization
+     * code y exchange del código por tokens contra el servidor de autorización de prueba.
+     */
+    private MockHttpSession login() throws Exception {
+        MvcResult authorizationResult = mockMvc.perform(get("/oauth2/authorization/keycloak"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        MockHttpSession session = (MockHttpSession) authorizationResult.getRequest().getSession(false);
+        assertThat(session).isNotNull();
+
+        MultiValueMap<String, String> queryParams = queryParams(authorizationResult);
+        String state = URLDecoder.decode(queryParams.getFirst("state"), StandardCharsets.UTF_8);
+        String nonce = queryParams.getFirst("nonce");
+        assertThat(state).isNotBlank();
+        assertThat(nonce).isNotBlank();
+        AUTHORIZATION_SERVER.nonce(nonce);
+
+        MvcResult callbackResult = mockMvc.perform(get("/oauth2/callback")
+                        .param("code", "test-authorization-code")
+                        .param("state", state)
+                        .session(session))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        MockHttpSession authenticatedSession = (MockHttpSession) callbackResult.getRequest().getSession(false);
+        assertThat(authenticatedSession).isNotNull();
+        return authenticatedSession;
+    }
+
+    private static MultiValueMap<String, String> queryParams(MvcResult result) {
+        return UriComponentsBuilder.fromUriString(result.getResponse().getRedirectedUrl())
+                .build()
+                .getQueryParams();
+    }
+}
