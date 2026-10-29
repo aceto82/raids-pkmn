@@ -16,12 +16,12 @@ services:
       - keycloak-db-data:/var/lib/postgresql
     command:
       - -p 5433
-    #healthcheck:
-    #  test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5433 -U \"$$POSTGRES_USER\" -d db_keycloak"]
-    #  interval: 10s
-    #  timeout: 10s
-    #  retries: 30
-    #  start_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5433 -U \"$$POSTGRES_USER\" -d db_keycloak"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
 
   ### Keycloak
   keycloak:
@@ -34,16 +34,15 @@ services:
     expose:
       - 8181
     depends_on:
-      - db-keycloak
+      db-keycloak:
+        condition: service_healthy
     environment:
-      DB_VENDOR: POSTGRES
-      DB_ADDR: db-keycloak
-      DB_DATABASE: db_keycloak
-      DB_PORT: 5433
-      DB_USER: ${DB_USERNAME}
-      DB_PASSWORD: ${DB_PASSWORD}
-      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db-keycloak:5433/db_keycloak
+      KC_DB_USERNAME: ${DB_USERNAME}
+      KC_DB_PASSWORD: ${DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KEYCLOAK_REALM: ${KEYCLOAK_REALM}
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
