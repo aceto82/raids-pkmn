@@ -43,8 +43,8 @@ El sistema SHALL mostrar en el formulario el nombre del gimnasio, su dirección 
 - **WHEN** el usuario abre el formulario con un gimnasio seleccionado
 - **THEN** el formulario muestra un mapa centrado en las coordenadas del gimnasio cargado desde el endpoint de embedding de OpenStreetMap, sin errores de Content Security Policy en la consola
 
-### Requirement: Rellenar el formulario de la raid
-El sistema SHALL exponer un formulario con los campos: jefe de incursión, nivel, tipo (normal/oscuro), color del gimnasio, clima, ronda, hora y cantidad confirmados.
+### Requirement: Formulario de la raid
+El sistema SHALL exponer un formulario con los campos: jefe de incursión, nivel, tipo (normal/oscuro), color del gimnasio, clima, ronda, hora y cantidad confirmados. El selector de nivel muestra la descripción del nivel (por ejemplo "Nivel 3", "MEGA" o "ELITE") y el formulario no precarga ningún nivel a partir del gimnasio seleccionado.
 
 #### Scenario: Campo de jefe con búsqueda
 - **WHEN** el usuario escribe un nombre en el campo de jefe
@@ -54,9 +54,9 @@ El sistema SHALL exponer un formulario con los campos: jefe de incursión, nivel
 - **WHEN** el usuario selecciona un jefe
 - **THEN** el formulario muestra la imagen del jefe; si se activa el toggler "shiny", muestra la imagen shiny
 
-#### Scenario: Nivel precargado desde el gimnasio
-- **WHEN** el usuario abre el formulario con un gimnasio cuyo `raidLevel` es 3
-- **THEN** el campo de nivel se prellena con el nivel cuyo número es 3 (usando la lista de niveles del backend)
+#### Scenario: Selector de nivel por descripción
+- **WHEN** el usuario abre el desplegable de nivel
+- **THEN** la app muestra las opciones con la descripción del nivel (incluidas MEGA y ELITE) y permite seleccionar una
 
 #### Scenario: Tipo de incursión
 - **WHEN** el usuario selecciona el tipo "Oscuro"
