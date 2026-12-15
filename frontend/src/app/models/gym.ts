@@ -4,11 +4,11 @@ export interface GpsCoordinates {
 }
 
 export interface Gym {
-  id: number;
+  /** Identificador UUID asignado por la base de datos (change migrate-gyms-to-postgres). */
+  id: string;
   name: string;
   address: string;
   city: string;
-  raidLevel: number;
   coordinates: GpsCoordinates;
 }
 

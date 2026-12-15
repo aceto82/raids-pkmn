@@ -7,22 +7,26 @@ describe('FormatService', () => {
   let service: FormatService;
 
   const gym: Gym = {
-    id: 1,
+    id: 'c6a9f5fa-86cd-56b4-948b-0daa8e106eee',
     name: 'Gimnasio Central',
     address: 'Calle Mayor 10',
     city: 'Barranca Bermeja',
-    raidLevel: 5,
     coordinates: { latitude: 40.4153, longitude: -3.6845 },
   };
 
-  const nivel: Nivel = { id: 5, nivel: 5, descripcion: 'Máxima', icono: '🥇' };
+  const nivel: Nivel = {
+    id: '3996a99c-2151-50b0-b8a6-108de0bd3c61',
+    descripcion: 'Máxima',
+    icono: '🥇',
+    estado: 'A',
+  };
 
   const baseData: RaidFormData = {
     bossId: 1,
     bossName: 'Charizard',
     bossShiny: false,
     bossOscuro: false,
-    levelId: 5,
+    levelId: '3996a99c-2151-50b0-b8a6-108de0bd3c61',
     gymColor: 'yellow',
     weather: '',
     round: 0,
@@ -50,7 +54,7 @@ describe('FormatService', () => {
       expect(text).toBe(
         [
           '*RAID POKEMON GO BARRANCA BERMEJA*',
-          'Nivel: 5',
+          'Nivel: Máxima',
           'Jefe: Charizard',
           'Lugar: Calle Mayor 10',
           'Gimnasio: Gimnasio Central 💛',

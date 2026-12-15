@@ -91,7 +91,7 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
             <mat-select [formControl]="levelIdControl" required>
               @for (nivel of niveles(); track nivel.id) {
                 <mat-option [value]="nivel.id">
-                  {{ nivel.nivel }} - {{ nivel.descripcion }}
+                  {{ nivel.descripcion }}
                 </mat-option>
               }
             </mat-select>
@@ -272,7 +272,7 @@ export class GymComponent {
   bossNameControl = new FormControl('', [Validators.required]);
   bossShinyControl = new FormControl(false);
   bossOscuroControl = new FormControl(false);
-  levelIdControl = new FormControl(0, [Validators.required]);
+  levelIdControl = new FormControl<string | null>(null, [Validators.required]);
   gymColorControl = new FormControl('', [Validators.required]);
   weatherControl = new FormControl('');
   roundControl = new FormControl(0);
@@ -341,26 +341,11 @@ export class GymComponent {
     this.nivelesService.getNiveles().subscribe({
       next: (niveles) => {
         this.niveles.set(niveles);
-        this.prefillLevel();
       },
       error: (e) => {
         this.niveles.set([]);
       },
     });
-  }
-
-  /**
-   * Precarga el nivel a partir del `raidLevel` del gimnasio (ver decisión D8).
-   */
-  private prefillLevel(): void {
-    const gym = this.gym();
-    if (!gym) {
-      return;
-    }
-    const nivel = this.niveles().find((n) => n.nivel === gym.raidLevel);
-    if (nivel) {
-      this.levelIdControl.setValue(nivel.id);
-    }
   }
 
   onPokemonSelected(pokemon: Pokemon | null): void {
@@ -392,7 +377,7 @@ export class GymComponent {
       bossName: this.bossNameControl.value ?? '',
       bossShiny: this.bossShinyControl.value ?? false,
       bossOscuro: this.bossOscuroControl.value ?? false,
-      levelId: this.levelIdControl.value ?? 0,
+      levelId: this.levelIdControl.value ?? '',
       gymColor: this.gymColorControl.value as GymColor,
       weather: this.weatherControl.value ?? '',
       round: Number(this.roundControl.value || 0),
