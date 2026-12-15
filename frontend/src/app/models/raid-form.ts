@@ -18,7 +18,7 @@ export interface RaidFormData {
   bossName: string;
   bossShiny: boolean;
   bossOscuro: boolean;
-  levelId: number;
+  levelId: string;
   gymColor: GymColor;
   weather: string;
   round: number;

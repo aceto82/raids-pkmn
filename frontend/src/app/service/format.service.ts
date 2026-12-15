@@ -30,7 +30,7 @@ export class FormatService {
     const lines: string[] = [];
 
     lines.push(`*RAID POKEMON GO ${gym.city.toUpperCase()}*`);
-    lines.push(`Nivel: ${nivel.nivel}`);
+    lines.push(`Nivel: ${nivel.descripcion}`);
     lines.push(this.buildBossLine(data));
     lines.push(`Lugar: ${gym.address}`);
     lines.push(`Gimnasio: ${gym.name} ${GYM_COLOR_EMOJI[data.gymColor]}`);
