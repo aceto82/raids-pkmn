@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationEntryPointFailureHandler;
 import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
@@ -89,21 +90,29 @@ public class KeycloakSecurityConfig {
     /**
      * Tras invalidar la sesión local, redirige al endpoint de logout de Keycloak para
      * cerrar también la sesión del proveedor (single sign-out).
+     *
+     * Envía {@code id_token_hint} (el ID token del usuario) para que Keycloak cierre la
+     * sesión SSO sin mostrar una página de confirmación, y {@code post_logout_redirect_uri}
+     * para devolver al usuario al frontend tras el logout (la URI debe estar registrada en
+     * "Valid post logout redirect URIs" del client de Keycloak).
      */
     @Bean
     public LogoutSuccessHandler keycloakLogoutSuccessHandler(
             @Value("${spring.security.oauth2.client.provider.keycloak.logout-uri:}") String logoutUri,
-            @Value("${spring.security.oauth2.client.registration.keycloak.client-id}") String clientId) {
+            @Value("${spring.security.oauth2.client.registration.keycloak.client-id}") String clientId,
+            @Value("${app.security.frontend-origin:http://localhost:4200}") String frontendOrigin) {
         return (request, response, authentication) -> {
             if (!StringUtils.hasText(logoutUri)) {
                 response.sendRedirect("/");
                 return;
             }
-            String redirect = UriComponentsBuilder.fromUriString(logoutUri)
+            UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(logoutUri)
                     .queryParam("client_id", clientId)
-                    .build()
-                    .toUriString();
-            response.sendRedirect(redirect);
+                    .queryParam("post_logout_redirect_uri", frontendOrigin);
+            if (authentication != null && authentication.getPrincipal() instanceof OidcUser oidcUser) {
+                builder.queryParam("id_token_hint", oidcUser.getIdToken().getTokenValue());
+            }
+            response.sendRedirect(builder.build().toUriString());
         };
     }
 }
