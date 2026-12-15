@@ -299,14 +299,23 @@ export class GymComponent {
   pokemon = signal<Pokemon | null>(null);
   generatedText = signal('');
 
-  /** URL del mapa centrado en las coordenadas del gimnasio. */
+  /**
+   * URL del mapa centrado en las coordenadas del gimnasio.
+   *
+   * Usa el endpoint oficial de embedding de OpenStreetMap (`export/embed.html`):
+   * la página principal de OSM envía la CSP `frame-ancestors 'self'` y bloquea
+   * el iframe. El bbox (~500 m) define el zoom del mapa embedido.
+   */
   mapUrl = computed(() => {
     const gym = this.gym();
     if (!gym) {
       return '';
     }
+    const { latitude: lat, longitude: lon } = gym.coordinates;
+    const delta = 0.005;
+    const bbox = `${lon - delta},${lat - delta},${lon + delta},${lat + delta}`;
     return ɵbypassSanitizationTrustResourceUrl(
-      `https://www.openstreetmap.org/?mlat=${gym.coordinates.latitude}&mllon=${gym.coordinates.longitude}&zoom=15`);
+      `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lon}`);
   });
 
   /** Nombre del jefe seleccionado (null-safe para el template). */
