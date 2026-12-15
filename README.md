@@ -2,15 +2,16 @@
 
 Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los datos del gimnasio (ubicación, nivel, horario) para copiarlo y compartirlo en WhatsApp, Discord o Telegram y convocar a otros jugadores.
 
-> **Estado:** el backend expone ya una API REST de gimnasios. La interfaz de usuario todavía no está implementada, así que hoy el flujo completo (armar el texto y copiarlo) no es posible desde el navegador.
+> **Estado:** el backend expone una API REST de gimnasios, Pokémon y niveles. El frontend (Angular 22) permite seleccionar un gimnasio, rellenar los datos de la raid, generar el texto formateado y copiarlo al portapapeles con un clic.
 
 ## Estado del proyecto
 
 | Parte | Estado |
 |-------|--------|
-| Backend — API REST de gimnasios (listado, filtros, detalle) | ✅ Implementado y con tests |
-| Frontend — Angular | 🚧 Solo el esqueleto; sin interfaz ni conexión al backend |
-| Generador del texto de raid y copiado al portapapeles | ⛔ Pendiente |
+| Backend — API REST de gimnasios, Pokémon y niveles (listado, filtros, detalle) | ✅ Implementado y con tests |
+| Frontend — Angular 22 | ✅ Implementado: selección de gimnasio, formulario de raid, generación y copiado |
+| Generador del texto de raid y copiado al portapapeles | ✅ Implementado |
+| Tema claro/oscuro (Material M3) y redirigir a login en 401 | ✅ Implementado |
 
 ## Stack
 
@@ -54,6 +55,8 @@ El endpoint de logout de Keycloak se deriva de `KEYCLOAK_AUTH_URL` y `KEYCLOAK_R
 
 El cliente `raids-pkmn-backend` del realm debe tener registrada la redirect URI `http://localhost:8080/oauth2/callback`.
 
+Para el single sign-out, el backend envía `id_token_hint` y `post_logout_redirect_uri` al endpoint de logout de Keycloak. Por eso el origen del frontend (por defecto `http://localhost:4200`, configurable con `APP_SECURITY_FRONTEND_ORIGIN`) debe estar registrado en **Valid post logout redirect URIs** del cliente. Sin el `id_token_hint`, Keycloak muestra una página de confirmación y la sesión SSO sobrevive al logout.
+
 Variables de entorno:
 
 | Variable | Descripción |
@@ -63,6 +66,7 @@ Variables de entorno:
 | `KEYCLOAK_CLIENT_ID` | Client ID del cliente confidencial |
 | `KEYCLOAK_CLIENT_SECRET` | Client secret del cliente confidencial |
 | `APP_SECURITY_ALLOWED_ORIGINS` | Orígenes del frontend permitidos para CORS con credenciales. Por defecto `http://localhost:4200`; admite varios separados por comas |
+| `APP_SECURITY_FRONTEND_ORIGIN` | Origen del frontend usado como `post_logout_redirect_uri` en el single sign-out. Por defecto `http://localhost:4200` |
 
 CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido y `Access-Control-Allow-Credentials: true`. El frontend debe enviar las peticiones con credenciales (`withCredentials`) para que viaje la cookie de sesión. La protección CSRF se mantiene activa salvo en `/api/**`, que es una API de solo lectura consumida por XHR.
 
@@ -92,7 +96,9 @@ pnpm install
 pnpm start
 ```
 
-Queda en <http://localhost:4200>. Hoy solo muestra el esqueleto de la aplicación.
+Queda en <http://localhost:4200>. El flujo es: elegir un gimnasio → rellenar el formulario de la raid → generar el texto → copiarlo al portapapeles con un clic.
+
+El frontend no guarda tokens: la sesión vive en el backend (cookie `JSESSIONID`). Las peticiones se envían con credenciales y, ante una respuesta `401`, el interceptor redirige a `{backendUrl}/oauth2/authorization/keycloak?returnUrl={frontendUrl}`.
 
 ### Ambos con el script
 
@@ -114,6 +120,9 @@ Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin ses
 |--------|------|-------------|
 | `GET` | `/gyms` | Lista paginada de gimnasios |
 | `GET` | `/gyms/{id}` | Detalle de un gimnasio |
+| `GET` | `/pokemons` | Búsqueda paginada de Pokémon por nombre (filtros `search`, `page`, `size`) |
+| `GET` | `/pokemons/{id}` | Detalle de un Pokémon (con sprites) |
+| `GET` | `/niveles` | Lista de niveles de raid (1-5) |
 
 ### `GET /gyms`
 
@@ -163,6 +172,75 @@ curl 'http://localhost:8080/api/v1/gyms/999'
 
 Una paginación inválida (por ejemplo `?page=-1`) devuelve `400` con el mismo formato de error.
 
+### `GET /pokemons`
+
+Búsqueda paginada de Pokémon por nombre (no distingue mayúsculas).
+
+| Parámetro | Tipo | Por defecto | Descripción |
+|-----------|------|-------------|-------------|
+| `search` | texto | — | Filtro por nombre (opcional) |
+| `page` | entero | `0` | Número de página (base 0) |
+| `size` | entero | `20` | Tamaño de página |
+
+Respuesta `200`:
+
+```bash
+curl 'http://localhost:8080/api/v1/pokemons?search=Pikachu'
+```
+
+```json
+{
+  "content": [
+    {
+      "id": 1,
+      "name": "Pikachu",
+      "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/1.png"
+    }
+  ],
+  "totalPages": 1,
+  "totalElements": 1,
+  "pageNumber": 0,
+  "pageSize": 20
+}
+```
+
+### `GET /pokemons/{id}`
+
+Devuelve el detalle de un Pokémon con sus sprites (normal y shiny) o `404` si no existe:
+
+```bash
+curl 'http://localhost:8080/api/v1/pokemons/1'
+```
+
+```json
+{
+  "id": 1,
+  "name": "Pikachu",
+  "sprites": {
+    "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/1.png",
+    "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/1-shiny.png"
+  }
+}
+```
+
+### `GET /niveles`
+
+Lista de niveles de raid (1-5):
+
+```bash
+curl 'http://localhost:8080/api/v1/niveles'
+```
+
+```json
+[
+  { "id": 1, "nivel": 1, "descripcion": "Raid común", "icono": "🥉" },
+  { "id": 2, "nivel": 2, "descripcion": "Raid avanzada", "icono": "🥈" },
+  { "id": 3, "nivel": 3, "descripcion": "Raid experta", "icono": "🥇" },
+  { "id": 4, "nivel": 4, "descripcion": "Raid máxima", "icono": "💎" },
+  { "id": 5, "nivel": 5, "descripcion": "Raid legendaria", "icono": "🌈" }
+]
+```
+
 ## Datos de ejemplo
 
 El backend precarga 6 gimnasios desde `backend/src/main/resources/gyms.json`, disponibles sin configuración externa.
@@ -173,12 +251,19 @@ Backend:
 
 ```bash
 cd backend
-mvn test        # 21 tests (endpoints de seguridad, repositorio, servicio y carga de datos)
+mvn test        # 44 tests (endpoints de seguridad, repositorios, servicios y carga de datos)
 ```
 
 Los tests de seguridad levantan un servidor OIDC simulado, por lo que no necesitan un Keycloak real ni variables de entorno.
 
-Frontend: todavía no hay tests. El proyecto Angular se generó sin archivos `*.spec.ts` ni las dependencias del runner, así que `pnpm test` aún no funciona.
+Frontend:
+
+```bash
+cd frontend
+pnpm test -- --browsers ChromeHeadless --no-source-map --watch=false
+```
+
+Cubre el servicio de formato (texto completo, secciones opcionales, oscuro/shiny, hora 12h) y el interceptor de autenticación (redirección en 401).
 
 ## Documentación
 
@@ -188,6 +273,4 @@ Frontend: todavía no hay tests. El proyecto Angular se generó sin archivos `*.
 
 ## Qué falta
 
-- Interfaz de usuario para introducir los datos de la raid.
-- Generación del texto formateado.
-- Copiado al portapapeles en un clic.
+- Pruebas E2E automatizadas (Playwright/Cypress) para el flujo completo (login → selección de gimnasio → formulario → generar → copiar). La verificación manual end-to-end ya está realizada y el texto generado coincide con la especificación.
