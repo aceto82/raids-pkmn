@@ -3,15 +3,53 @@
 // El tema se genera con la función CSS `light-dark()`: define a la vez los valores
 // claros y oscuros de cada variable. Alternar `color-scheme` en la raíz del
 // documento (ver ThemeService) activa el tema claro u oscuro de forma nativa.
+//
+// Paleta personalizada (ver decisión D1 del change redesign-ui-frontend):
+// primario índigo/azul eléctrico profundo y terciario teal, construidos
+// sobreescribiendo los tonos de las paletas built-in más cercanas.
+@use 'sass:map';
 @use '@angular/material' as mat;
+
+// Primario: índigo/azul eléctrico. Se sobreescriben los tonos principales de la
+// paleta azul built-in; las sub-paletas (neutral, secondary, error) se conservan.
+$app-primary: map.merge(mat.$blue-palette, (
+  10: #001239,
+  20: #00246f,
+  30: #0038a7,
+  40: #004cf1,
+  50: #3d6bff,
+  60: #5e85ff,
+  70: #7c9dff,
+  80: #a3bcff,
+  90: #cfdcff,
+  95: #e5ecff,
+  99: #f9faff,
+  100: #ffffff,
+));
+
+// Terciario: teal. Se sobreescriben los tonos de la paleta cyan built-in.
+$app-tertiary: map.merge(mat.$cyan-palette, (
+  10: #00201f,
+  20: #003937,
+  30: #00514e,
+  40: #006a66,
+  50: #008580,
+  60: #00a19b,
+  70: #00beb6,
+  80: #00dbd1,
+  90: #4df3e8,
+  95: #b9fff7,
+  99: #eafffc,
+  100: #ffffff,
+));
 
 html {
   color-scheme: light;
 
   @include mat.theme((
     color: (
-      primary: mat.$blue-palette,
-      tertiary: mat.$magenta-palette,
+      primary: $app-primary,
+      tertiary: $app-tertiary,
     ),
     typography: Roboto,
     density: 0,

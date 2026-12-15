@@ -8,3 +8,29 @@ body {
   margin: 0;
   font-family: 'Roboto', 'Helvetica', Arial, sans-serif;
 }
+
+/*
+ * Variables CSS compartidas del rediseño UI (change redesign-ui-frontend).
+ * Los componentes las consumen desde sus styles inline para mantener
+ * consistencia de radios, elevaciones y transiciones.
+ */
+:root {
+  /* Radios */
+  --rp-radius-sm: 8px;
+  --rp-radius-md: 12px;
+  --rp-radius-lg: 16px;
+
+  /* Elevaciones (sombras) */
+  --rp-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --rp-elevation-2: 0 2px 6px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.10);
+  --rp-elevation-3: 0 8px 24px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.10);
+
+  /* Transiciones estándar */
+  --rp-transition-fast: 120ms ease;
+  --rp-transition-normal: 200ms cubic-bezier(0.2, 0, 0, 1);
+  --rp-transition-slow: 300ms cubic-bezier(0.2, 0, 0, 1);
+
+  /* Espaciado de página */
+  --rp-page-max-width: 960px;
+  --rp-page-padding: 24px;
+}

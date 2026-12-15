@@ -5,6 +5,7 @@ import { MatOptionModule } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatIconModule } from '@angular/material/icon';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { Pokemon, PokemonSummary } from '../../models/pokemon';
@@ -26,6 +27,7 @@ import { PokemonsService } from '../../service/pokemons.service';
     MatAutocompleteModule,
     MatOptionModule,
     MatProgressSpinnerModule,
+    MatIconModule,
   ],
   template: `
     <mat-form-field>
@@ -54,10 +56,12 @@ import { PokemonsService } from '../../service/pokemons.service';
       </div>
     } @else if (search().trim() && error()) {
       <div class="search-state error">
+        <mat-icon class="state-icon" aria-hidden="true">cloud_off</mat-icon>
         <p>No se pudo buscar el Pokémon.</p>
       </div>
     } @else if (search().trim() && pokemonOptions().length === 0) {
       <div class="search-state empty">
+        <mat-icon class="state-icon" aria-hidden="true">search_off</mat-icon>
         <p>No hay resultados para «{{ search() }}».</p>
       </div>
     }
@@ -65,13 +69,28 @@ import { PokemonsService } from '../../service/pokemons.service';
   styles: [`
     .search-state {
       display: flex;
+      align-items: center;
       justify-content: center;
+      gap: 8px;
       padding: 8px 0;
+    }
+    .search-state p {
+      margin: 0;
+    }
+    .state-icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+      opacity: 0.6;
+    }
+    .search-state.error .state-icon {
+      color: var(--mat-sys-error);
+      opacity: 0.9;
     }
     .search-state.error,
     .search-state.empty {
       color: var(--mat-sys-on-surface);
-      opacity: 0.8;
+      opacity: 0.85;
       font-size: 0.9rem;
     }
     .spinner {
