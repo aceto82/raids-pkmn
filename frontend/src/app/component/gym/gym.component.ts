@@ -1,4 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { startWith } from 'rxjs';
 import { ɵbypassSanitizationTrustResourceUrl } from '@angular/core';
 import { FormBuilder, FormGroup, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -271,6 +273,14 @@ export class GymComponent {
   bossIdControl = new FormControl(0);
   bossNameControl = new FormControl('', [Validators.required]);
   bossShinyControl = new FormControl(false);
+  /**
+   * Vista reactiva del toggle shiny: un FormControl no es una señal, por lo que un
+   * computed que lea `.value` no se recalcula al cambiarlo. Con toSignal el sprite
+   * del jefe pasa de normal a shiny (y viceversa) al activar el checkbox.
+   */
+  private readonly bossShiny = toSignal(
+    this.bossShinyControl.valueChanges.pipe(startWith(this.bossShinyControl.value)),
+  );
   bossOscuroControl = new FormControl(false);
   levelIdControl = new FormControl<string | null>(null, [Validators.required]);
   gymColorControl = new FormControl('', [Validators.required]);
@@ -328,7 +338,7 @@ export class GymComponent {
       return '';
     }
     return ɵbypassSanitizationTrustResourceUrl(
-      this.bossShinyControl.value ? p.sprites.front_shiny : p.sprites.front_default);
+      this.bossShiny() ? p.sprites.front_shiny : p.sprites.front_default);
   });
 
   constructor() {
