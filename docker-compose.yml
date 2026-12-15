@@ -58,5 +58,26 @@ services:
     #  retries: 30
     #  start_period: 60s
 
+  ### PostgreSQL de la aplicación (gimnasios y niveles; change migrate-gyms-to-postgres)
+  db-raids:
+    container_name: db-raids
+    image: postgres:18.0
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: db_raids
+      POSTGRES_USER: ${RAIDS_DB_USERNAME}
+      POSTGRES_PASSWORD: ${RAIDS_DB_PASSWORD}
+    ports:
+      - "5434:5432"
+    volumes:
+      - raids-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U \"$$POSTGRES_USER\" -d db_raids"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
 volumes:
   keycloak-db-data:
+  raids-db-data:

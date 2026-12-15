@@ -1,16 +1,18 @@
 package com.raids.pkmn.gym.response;
 
+import java.util.UUID;
+
+import com.raids.pkmn.gym.entity.Gym;
 import com.raids.pkmn.gym.model.GpsCoordinates;
-import com.raids.pkmn.gym.model.GymInfoRecord;
 
 /**
- * Respuesta JSON de un gimnasio. Mapea {@link GymInfoRecord} sin envolverlo en el JSON.
+ * Respuesta JSON de un gimnasio. Mapea la entidad {@link Gym} sin envolverla en el JSON.
  */
-public record GymResponse(Long id, String name, String address, String city,
-                          Integer raidLevel, GpsCoordinates coordinates) {
+public record GymResponse(UUID id, String name, String address, String city,
+                          GpsCoordinates coordinates) {
 
-    public static GymResponse from(GymInfoRecord gym) {
-        return new GymResponse(gym.id(), gym.name(), gym.address(), gym.city(),
-                gym.raidLevel(), gym.coordinates());
+    public static GymResponse from(Gym gym) {
+        return new GymResponse(gym.getId(), gym.getName(), gym.getAddress(), gym.getCity(),
+                new GpsCoordinates(gym.getLatitude(), gym.getLongitude()));
     }
 }

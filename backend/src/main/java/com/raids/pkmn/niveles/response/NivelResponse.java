@@ -1,13 +1,15 @@
 package com.raids.pkmn.niveles.response;
 
-import com.raids.pkmn.niveles.model.NivelInfoRecord;
+import java.util.UUID;
+
+import com.raids.pkmn.niveles.entity.Nivel;
 
 /**
  * Respuesta JSON de un nivel de incursión.
  */
-public record NivelResponse(Long id, Integer nivel, String descripcion, String icono) {
+public record NivelResponse(UUID id, String descripcion, String icono, String estado) {
 
-    public static NivelResponse from(NivelInfoRecord nivel) {
-        return new NivelResponse(nivel.id(), nivel.nivel(), nivel.descripcion(), nivel.icono());
+    public static NivelResponse from(Nivel nivel) {
+        return new NivelResponse(nivel.getId(), nivel.getDescripcion(), nivel.getIcono(), nivel.getEstado());
     }
 }

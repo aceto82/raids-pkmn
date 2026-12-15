@@ -1,50 +1,44 @@
 package com.raids.pkmn.gym.service;
 
+import java.util.UUID;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import com.raids.pkmn.gym.entity.Gym;
 import com.raids.pkmn.gym.exception.GymNotFoundException;
-import com.raids.pkmn.gym.model.GymInfoRecord;
-import com.raids.pkmn.gym.repository.GymRepository;
+import com.raids.pkmn.gym.repository.GymJpaRepository;
 
 /**
- * Lógica de uso de gimnasios: paginación, filtrado opcional por ciudad y nivel de raid,
- * y consulta de detalle por ID.
+ * Lógica de uso de gimnasios: búsqueda paginada por ciudad y detalle por UUID
+ * sobre la base de datos PostgreSQL (change migrate-gyms-to-postgres).
  */
 @Service
 public class GymService {
 
-    private final GymRepository gymRepository;
+    private final GymJpaRepository gymRepository;
 
-    public GymService(GymRepository gymRepository) {
+    public GymService(GymJpaRepository gymRepository) {
         this.gymRepository = gymRepository;
     }
 
     /**
-     * Busca gimnasios paginados aplicando los filtros opcionales de ciudad y nivel de raid.
+     * Gimnasios paginados, con filtrado opcional por ciudad (coincidencia exacta).
      */
-    public Page<GymInfoRecord> search(String city, Integer level, int page, int size) {
+    public Page<Gym> search(String city, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
-        if (city != null && level != null) {
-            return gymRepository.findAllByCityAndLevel(city, level, pageable);
-        }
         if (city != null) {
-            return gymRepository.findAllByCity(city, pageable);
-        }
-        if (level != null) {
-            return gymRepository.findAllByRaidLevel(level, pageable);
+            return gymRepository.findByCity(city, pageable);
         }
         return gymRepository.findAll(pageable);
     }
 
     /**
-     * Devuelve el detalle de un gimnasio por su ID.
-     *
-     * @throws GymNotFoundException si no existe un gimnasio con ese ID.
+     * Gimnasio por su UUID; lanza {@link GymNotFoundException} si no existe.
      */
-    public GymInfoRecord getGym(Long id) {
+    public Gym getGym(UUID id) {
         return gymRepository.findById(id)
                 .orElseThrow(() -> new GymNotFoundException(id));
     }
