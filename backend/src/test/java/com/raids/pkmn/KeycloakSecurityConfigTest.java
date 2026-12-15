@@ -30,7 +30,7 @@ import com.raids.pkmn.support.MockAuthorizationServer;
  * Tests de integración de la seguridad: acceso sin sesión, redirección al login,
  * establecimiento de sesión tras el callback, CORS con credenciales y logout.
  */
-@SpringBootTest
+@SpringBootTest(properties = "pokemon.api.base-url=http://127.0.0.1:1")
 @AutoConfigureMockMvc
 class KeycloakSecurityConfigTest {
 
