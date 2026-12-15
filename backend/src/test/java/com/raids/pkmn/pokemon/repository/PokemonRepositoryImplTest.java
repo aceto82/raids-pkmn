@@ -1,0 +1,103 @@
+package com.raids.pkmn.pokemon.repository;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+
+import com.raids.pkmn.pokemon.data.PokemonDataLoader;
+import com.raids.pkmn.pokemon.model.PokemonInfoRecord;
+import com.raids.pkmn.pokemon.model.PokemonSprites;
+
+/**
+ * Test unitario de {@link PokemonRepositoryImpl} sobre datos en memoria.
+ */
+class PokemonRepositoryImplTest {
+
+    private static final PokemonSprites SPRITES =
+            new PokemonSprites("https://cdn.example.com/1.png", "https://cdn.example.com/1-shiny.png");
+
+    private static final List<PokemonInfoRecord> FIXTURE = List.of(
+            new PokemonInfoRecord(1L, "Pikachu", "https://cdn.example.com/1.png", SPRITES),
+            new PokemonInfoRecord(25L, "Charizard", "https://cdn.example.com/25.png", SPRITES),
+            new PokemonInfoRecord(150L, "Mewtwo", "https://cdn.example.com/150.png", SPRITES),
+            new PokemonInfoRecord(151L, "Mew", "https://cdn.example.com/151.png", SPRITES));
+
+    private static final Pageable PAGE = PageRequest.of(0, 10);
+
+    private PokemonRepositoryImpl repository;
+
+    @BeforeEach
+    void setUp() {
+        PokemonDataLoader dataLoader = mock(PokemonDataLoader.class);
+        when(dataLoader.getPokemons()).thenReturn(FIXTURE);
+        repository = new PokemonRepositoryImpl(dataLoader);
+    }
+
+    @Test
+    void findAllReturnsAllItems() {
+        Page<PokemonInfoRecord> result = repository.findAll(PAGE);
+
+        assertThat(result.getContent()).hasSize(4);
+        assertThat(result.getTotalElements()).isEqualTo(4);
+        assertThat(result.getTotalPages()).isEqualTo(1);
+    }
+
+    @Test
+    void findAllBySearchIsCaseInsensitive() {
+        Page<PokemonInfoRecord> result = repository.findAllBySearch("chari", PAGE);
+
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getContent().get(0).name()).isEqualTo("Charizard");
+    }
+
+    @Test
+    void findAllBySearchMatchesPartialNames() {
+        Page<PokemonInfoRecord> result = repository.findAllBySearch("MEW", PAGE);
+
+        assertThat(result.getContent()).hasSize(2);
+        assertThat(result.getContent()).allSatisfy(pokemon ->
+                assertThat(pokemon.name()).contains("Mew"));
+    }
+
+    @Test
+    void findAllBySearchReturnsEmptyWhenNoMatch() {
+        Page<PokemonInfoRecord> result = repository.findAllBySearch("xxxxnoexiste", PAGE);
+
+        assertThat(result.getContent()).isEmpty();
+        assertThat(result.getTotalElements()).isEqualTo(0);
+    }
+
+    @Test
+    void findByIdReturnsPokemonWhenItExists() {
+        Optional<PokemonInfoRecord> result = repository.findById(25L);
+
+        assertThat(result).isPresent();
+        assertThat(result.get().name()).isEqualTo("Charizard");
+    }
+
+    @Test
+    void findByIdReturnsEmptyWhenItDoesNotExist() {
+        Optional<PokemonInfoRecord> result = repository.findById(999999L);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void findAllPaginatesResults() {
+        Page<PokemonInfoRecord> result = repository.findAll(PageRequest.of(1, 2));
+
+        assertThat(result.getContent()).hasSize(2);
+        assertThat(result.getTotalElements()).isEqualTo(4);
+        assertThat(result.getTotalPages()).isEqualTo(2);
+        assertThat(result.getContent().get(0).id()).isEqualTo(150L);
+    }
+}

@@ -1,0 +1,236 @@
+[
+  {
+    "id": 1,
+    "name": "Pikachu",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/1.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/1.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/1-shiny.png"
+    }
+  },
+  {
+    "id": 4,
+    "name": "Charmander",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/4.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/4.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/4-shiny.png"
+    }
+  },
+  {
+    "id": 6,
+    "name": "Gengar",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/6.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/6.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/6-shiny.png"
+    }
+  },
+  {
+    "id": 25,
+    "name": "Charizard",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/25.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/25.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/25-shiny.png"
+    }
+  },
+  {
+    "id": 38,
+    "name": "Vaporeon",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/38.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/38.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/38-shiny.png"
+    }
+  },
+  {
+    "id": 44,
+    "name": "Lapras",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/44.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/44.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/44-shiny.png"
+    }
+  },
+  {
+    "id": 50,
+    "name": "Alakazam",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/50.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/50.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/50-shiny.png"
+    }
+  },
+  {
+    "id": 58,
+    "name": "Machamp",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/58.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/58.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/58-shiny.png"
+    }
+  },
+  {
+    "id": 100,
+    "name": "Snorlax",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/100.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/100.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/100-shiny.png"
+    }
+  },
+  {
+    "id": 133,
+    "name": "Eevee",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/133.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/133.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/133-shiny.png"
+    }
+  },
+  {
+    "id": 139,
+    "name": "Magneton",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/139.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/139.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/139-shiny.png"
+    }
+  },
+  {
+    "id": 140,
+    "name": "Magnezone",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/140.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/140.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/140-shiny.png"
+    }
+  },
+  {
+    "id": 141,
+    "name": "Zapdos",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/141.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/141.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/141-shiny.png"
+    }
+  },
+  {
+    "id": 142,
+    "name": "Articuno",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/142.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/142.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/142-shiny.png"
+    }
+  },
+  {
+    "id": 150,
+    "name": "Mewtwo",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/150.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/150.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/150-shiny.png"
+    }
+  },
+  {
+    "id": 151,
+    "name": "Mew",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/151.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/151.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/151-shiny.png"
+    }
+  },
+  {
+    "id": 155,
+    "name": "Tyranitar",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/155.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/155.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/155-shiny.png"
+    }
+  },
+  {
+    "id": 156,
+    "name": "Kyogre",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/156.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/156.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/156-shiny.png"
+    }
+  },
+  {
+    "id": 157,
+    "name": "Groudon",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/157.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/157.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/157-shiny.png"
+    }
+  },
+  {
+    "id": 483,
+    "name": "Dialga",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/483.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/483.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/483-shiny.png"
+    }
+  },
+  {
+    "id": 484,
+    "name": "Palkia",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/484.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/484.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/484-shiny.png"
+    }
+  },
+  {
+    "id": 485,
+    "name": "Heatran",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/485.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/485.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/485-shiny.png"
+    }
+  },
+  {
+    "id": 486,
+    "name": "Regigigas",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/486.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/486.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/486-shiny.png"
+    }
+  },
+  {
+    "id": 493,
+    "name": "Arceus",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/493.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/493.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/493-shiny.png"
+    }
+  },
+  {
+    "id": 494,
+    "name": "Zekrom",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/494.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/494.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/494-shiny.png"
+    }
+  },
+  {
+    "id": 495,
+    "name": "Reshiram",
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/495.png",
+    "sprites": {
+      "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/495.png",
+      "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/495-shiny.png"
+    }
+  }
+]
