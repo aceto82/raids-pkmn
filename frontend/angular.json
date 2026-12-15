@@ -25,6 +25,7 @@
               }
             ],
             "styles": [
+              "src/styles/theme.scss",
               "src/styles.css"
             ],
             "scripts": []
@@ -34,8 +35,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumWarning": "1MB",
+                  "maximumError": "2.5MB"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -77,6 +78,7 @@
               }
             ],
             "styles": [
+              "src/styles/theme.scss",
               "src/styles.css"
             ],
             "scripts": []

@@ -1,0 +1,16 @@
+// Tema claro de Angular Material (M3).
+// Se genera el tema completo (variables CSS) para la aplicación.
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+
+  @include mat.theme((
+    color: (
+      primary: mat.$indigo-palette,
+      tertiary: mat.$pink-palette,
+    ),
+    typography: Roboto,
+    density: 0,
+  ));
+}

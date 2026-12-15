@@ -1,0 +1,59 @@
+import { HttpEvent, HttpInterceptorFn, HttpHandlerFn } from '@angular/common/http';
+import { catchError, of, throwError } from 'rxjs';
+
+import { environment } from '../../environments/environment';
+
+/**
+ * Devuelve la URL de login del backend (Keycloak) con el frontend como `returnUrl`.
+ *
+ * La función es pura para facilitar la cobertura unitaria; el interceptor la usa
+ * para redirigir al login cuando una petición recibe una respuesta 401.
+ */
+export function getLoginUrl(): string {
+  return `${environment.backendUrl}/oauth2/authorization/keycloak?returnUrl=${encodeURIComponent(
+    environment.frontendUrl,
+  )}`;
+}
+
+/**
+ * Función de navegación a login. Por defecto usa `window.location.href`.
+ *
+ * Se puede sustituir (vía `setNavigateToLogin`) en tests para evitar la
+ * navegación real del navegador.
+ */
+let navigateToLogin: (url: string) => void = (url) => {
+  window.location.href = url;
+};
+
+/**
+ * Sustituye la función de navegación a login. Se usa en tests.
+ */
+export function setNavigateToLogin(fn: (url: string) => void): void {
+  navigateToLogin = fn;
+}
+
+/**
+ * Interceptor de autenticación.
+ *
+ * La sesión vive en el backend (cookie JSESSIONID, enviada vía `credentialsInterceptor`).
+ * Este interceptor intercepta las respuestas 401 y redirige al login del backend:
+ *
+ *   {backendUrl}/oauth2/authorization/keycloak?returnUrl={frontendUrl}
+ *
+ * El parámetro `returnUrl` hace que, tras autenticarse en Keycloak, el usuario
+ * vuelva al frontend.
+ */
+export const authInterceptor: HttpInterceptorFn = (req, next: HttpHandlerFn) =>
+  next(req).pipe(
+    catchError((error: unknown) => {
+      // Comprobamos el `status` en lugar de `instanceof HttpResponse` porque, en
+      // algunos builds, el objeto de error es una instancia de una copia distinta
+      // de la clase (duplicación de módulos), lo que haría fallar el `instanceof`.
+      const status = (error as { status?: number })?.status;
+      if (status === 401) {
+        navigateToLogin(getLoginUrl());
+        return of(error as HttpEvent<unknown>);
+      }
+      return throwError(error);
+    }),
+  );

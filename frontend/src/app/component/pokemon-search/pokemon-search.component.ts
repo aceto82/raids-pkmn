@@ -1,0 +1,151 @@
+import { Component, Input, inject, output, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
+import { MatOptionModule } from '@angular/material/core';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
+
+import { Pokemon, PokemonSummary } from '../../models/pokemon';
+import { PokemonsService } from '../../service/pokemons.service';
+
+/**
+ * Búsqueda de Pokémon por nombre (autocomplete) reutilizable.
+ *
+ * Filtra el catálogo del backend por nombre (con debounce) y, al seleccionar un
+ * Pokémon, obtiene su detalle (con sprites) y lo emite mediante `selectedPokemon`.
+ */
+@Component({
+  selector: 'app-pokemon-search',
+  standalone: true,
+  imports: [
+    ReactiveFormsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatAutocompleteModule,
+    MatOptionModule,
+    MatProgressSpinnerModule,
+  ],
+  template: `
+    <mat-form-field>
+      <label matFormFieldLabel for="pokemon-search">Jefe de incursión</label>
+      <input
+        matInput
+        [matAutocomplete]="autocomplete"
+        id="pokemon-search"
+        [formControl]="searchControl"
+        [disabled]="disabled"
+      />
+      <mat-autocomplete
+        #autocomplete
+        [displayWith]="pokemonDisplayName"
+        (optionSelected)="onOptionSelected($event)"
+      >
+        @for (p of pokemonOptions(); track p.id) {
+          <mat-option [value]="p">{{ p.name }}</mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+
+    @if (search().trim() && loading()) {
+      <div class="search-state">
+        <mat-spinner diameter="24" class="spinner"></mat-spinner>
+      </div>
+    } @else if (search().trim() && error()) {
+      <div class="search-state error">
+        <p>No se pudo buscar el Pokémon.</p>
+      </div>
+    } @else if (search().trim() && pokemonOptions().length === 0) {
+      <div class="search-state empty">
+        <p>No hay resultados para «{{ search() }}».</p>
+      </div>
+    }
+  `,
+  styles: [`
+    .search-state {
+      display: flex;
+      justify-content: center;
+      padding: 8px 0;
+    }
+    .search-state.error,
+    .search-state.empty {
+      color: var(--mat-sys-on-surface);
+      opacity: 0.8;
+      font-size: 0.9rem;
+    }
+    .spinner {
+      color: var(--mat-sys-primary);
+    }
+  `]
+})
+export class PokemonSearchComponent {
+  pokemonsService = inject(PokemonsService);
+
+  /** Control del input de búsqueda. */
+  searchControl = new FormControl('');
+
+  /** Término de búsqueda (se mantiene en sync con el control). */
+  search = signal('');
+
+  /** Resultados de la búsqueda. */
+  pokemonOptions = signal<PokemonSummary[]>([]);
+
+  /** Estado de carga de la búsqueda. */
+  loading = signal(false);
+
+  /** Estado de error de la búsqueda. */
+  error = signal(false);
+
+  /** Emite el Pokémon seleccionado (con sprites) al seleccionar una opción. */
+  selectedPokemon = output<Pokemon | null>();
+
+  /** Si es true, deshabilita la búsqueda. */
+  @Input()
+  disabled = false;
+
+  constructor() {
+    this.searchControl.valueChanges.pipe(
+      debounceTime(300),
+      distinctUntilChanged(),
+    ).subscribe((query) => {
+      // Al seleccionar una opción el control recibe el objeto completo; el término de
+      // búsqueda siempre se mantiene como string para no romper el template ni la API.
+      const term = typeof query === 'string' ? query : '';
+      this.search.set(term);
+      if (!term.trim()) {
+        this.pokemonOptions.set([]);
+        this.loading.set(false);
+        this.error.set(false);
+        return;
+      }
+      this.loading.set(true);
+      this.error.set(false);
+      this.pokemonsService.searchPokemons(term).subscribe({
+        next: (page) => {
+          this.pokemonOptions.set(page.content);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.pokemonOptions.set([]);
+          this.loading.set(false);
+          this.error.set(true);
+        },
+      });
+    });
+  }
+
+  /** Muestra el nombre del Pokémon en el input cuando hay una opción seleccionada. */
+  pokemonDisplayName = (pokemon: PokemonSummary | null): string => pokemon?.name ?? '';
+
+  onOptionSelected(event: MatAutocompleteSelectedEvent): void {
+    const summary = event.option.value as PokemonSummary;
+    if (!summary) {
+      return;
+    }
+    this.pokemonsService.getPokemon(summary.id).subscribe({
+      next: (pokemon) => this.selectedPokemon.emit(pokemon),
+      error: () => this.selectedPokemon.emit(null),
+    });
+  }
+}
