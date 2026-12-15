@@ -1,6 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { ThemeService } from '../../service/theme.service';
 import { environment } from '../../../environments/environment';
@@ -11,15 +13,30 @@ import { environment } from '../../../environments/environment';
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [MatButtonModule, MatToolbarModule],
+  imports: [MatButtonModule, MatToolbarModule, MatIconModule, MatTooltipModule],
   template: `
     <mat-toolbar class="app-header">
-      <span class="brand">Raids PKMN</span>
+      <div class="brand">
+        <mat-icon class="brand-icon" aria-hidden="true">stadia_controller</mat-icon>
+        <span class="brand-name">Raids PKMN</span>
+      </div>
       <div class="header-actions">
-        <button mat-button (click)="themeService.toggle()" [attr.title]="'Cambiar tema'">
-          {{ themeService.theme() === 'dark' ? '☀️ Claro' : '🌙 Oscuro' }}
+        <button
+          mat-icon-button
+          (click)="themeService.toggle()"
+          [matTooltip]="themeService.theme() === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'"
+          aria-label="Cambiar tema"
+        >
+          <mat-icon>{{ themeService.theme() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
         </button>
-        <button mat-button (click)="logout()">Cerrar sesión</button>
+        <button
+          mat-icon-button
+          (click)="logout()"
+          matTooltip="Cerrar sesión"
+          aria-label="Cerrar sesión"
+        >
+          <mat-icon>logout</mat-icon>
+        </button>
       </div>
     </mat-toolbar>
   `,
@@ -29,8 +46,24 @@ import { environment } from '../../../environments/environment';
       align-items: center;
       justify-content: space-between;
       padding: 0 20px;
+      background: var(--mat-sys-surface-container);
+      box-shadow: var(--rp-elevation-1);
+      position: sticky;
+      top: 0;
+      z-index: 10;
     }
     .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      color: var(--mat-sys-primary);
+      font-size: 28px;
+      width: 28px;
+      height: 28px;
+    }
+    .brand-name {
       font-size: 1.25rem;
       font-weight: 700;
       letter-spacing: 0.5px;

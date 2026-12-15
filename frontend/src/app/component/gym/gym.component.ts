@@ -11,6 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatOptionModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatIconModule } from '@angular/material/icon';
 
 import { Gym } from '../../models/gym';
 import { Nivel } from '../../models/nivel';
@@ -38,6 +39,7 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
     MatOptionModule,
     MatSelectModule,
     PokemonSearchComponent,
+    MatIconModule,
   ],
   template: `
     <div class="gym-page">
@@ -45,7 +47,10 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
         <h1>{{ gym()?.name }}</h1>
         <p class="address">{{ gym()?.address }}</p>
         <p class="city">{{ gym()?.city }}</p>
-        <button mat-button (click)="goBack()">← Volver</button>
+        <button mat-button (click)="goBack()">
+          <mat-icon aria-hidden="true">arrow_back</mat-icon>
+          Volver
+        </button>
       </div>
 
       <div class="map">
@@ -63,8 +68,10 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
         <app-pokemon-search (selectedPokemon)="onPokemonSelected($event)"></app-pokemon-search>
 
         <div class="boss">
-          @if (pokemon()) {
-            <img [src]="bossSprite()" [alt]="pokemonName()" />
+          @if (pokemon(); as p) {
+            @for (selected of [p]; track selected.id) {
+              <img class="boss-sprite" [src]="bossSprite()" [alt]="pokemonName()" />
+            }
             <div>
               <h3>{{ pokemonName() }}</h3>
               <div class="boss-toggles">
@@ -73,6 +80,7 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
               </div>
             </div>
           } @else {
+            <mat-icon class="boss-empty-icon" aria-hidden="true">pest_control</mat-icon>
             <p class="boss-empty">Selecciona un jefe de incursión.</p>
           }
         </div>
@@ -123,7 +131,9 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
         </div>
 
         <div class="form-actions">
-          <button mat-button type="submit" (click)="generate()" [disabled]="!form.valid">Generar formato</button>
+          <button mat-flat-button color="primary" type="submit" (click)="generate()" [disabled]="!form.valid">
+            Generar formato
+          </button>
         </div>
       </form>
 
@@ -137,37 +147,62 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
   `,
   styles: [`
     .gym-page {
-      max-width: 800px;
+      max-width: var(--rp-page-max-width);
       margin: 0 auto;
-      padding: 20px;
+      padding: var(--rp-page-padding);
     }
     .gym-summary {
-      margin-bottom: 16px;
+      margin-bottom: 20px;
     }
     .gym-summary h1 {
       margin: 0 0 4px;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
     }
     .gym-summary p {
       margin: 2px 0;
+      opacity: 0.85;
     }
+
+    /* Mapa integrado: radio mayor y sombra (D5). */
     .map {
-      margin-bottom: 20px;
-      border-radius: 8px;
+      margin-bottom: 24px;
+      border-radius: var(--rp-radius-lg);
       overflow: hidden;
+      box-shadow: var(--rp-elevation-2);
     }
     .map iframe {
       display: block;
     }
+
     .boss {
       display: flex;
       align-items: center;
       gap: 16px;
-      margin-bottom: 16px;
+      margin-bottom: 20px;
+      padding: 12px 16px;
+      background: var(--mat-sys-surface-container);
+      border-radius: var(--rp-radius-md);
     }
-    .boss img {
+
+    /* Transición suave del sprite al seleccionar un jefe: el @for con track
+       recrea la imagen cuando cambia el jefe y la animación se ejecuta de nuevo. */
+    .boss-sprite {
       width: 80px;
       height: 80px;
       object-fit: contain;
+      animation: sprite-in var(--rp-transition-slow);
+    }
+    @keyframes sprite-in {
+      from {
+        opacity: 0;
+        transform: scale(0.8);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
     }
     .boss h3 {
       margin: 0 0 8px;
@@ -178,27 +213,49 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
     }
     .boss-empty {
       opacity: 0.7;
+      margin: 0;
+    }
+    .boss-empty-icon {
+      font-size: 40px;
+      width: 40px;
+      height: 40px;
+      opacity: 0.4;
     }
     .form-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 16px;
-      margin-bottom: 16px;
+      margin-bottom: 20px;
+      align-items: center;
     }
     .form-actions {
       display: flex;
       justify-content: flex-start;
     }
+    .form-actions button {
+      border-radius: var(--rp-radius-sm);
+      padding: 0 24px;
+    }
+
+    /* Sección de texto generado: fondo elevado y fuente monoespaciada (D5). */
     .generated {
-      margin-top: 20px;
+      margin-top: 24px;
+    }
+    .generated h2 {
+      font-size: 1.2rem;
+      margin: 0 0 8px;
     }
     .generated pre {
-      background: var(--mat-sys-surface);
-      border: 1px solid var(--mat-sys-outline);
-      border-radius: 8px;
+      background: var(--mat-sys-surface-container-high);
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--rp-radius-md);
+      box-shadow: var(--rp-elevation-1);
       padding: 16px;
       white-space: pre-wrap;
       overflow-x: auto;
+      font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+      line-height: 1.5;
     }
   `],
 })
