@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "nivel": 1,
+    "descripcion": "Raid común",
+    "icono": "🥉"
+  },
+  {
+    "id": 2,
+    "nivel": 2,
+    "descripcion": "Raid avanzada",
+    "icono": "🥈"
+  },
+  {
+    "id": 3,
+    "nivel": 3,
+    "descripcion": "Raid experta",
+    "icono": "🥇"
+  },
+  {
+    "id": 4,
+    "nivel": 4,
+    "descripcion": "Raid máxima",
+    "icono": "💎"
+  },
+  {
+    "id": 5,
+    "nivel": 5,
+    "descripcion": "Raid legendaria",
+    "icono": "🌈"
+  }
+]
