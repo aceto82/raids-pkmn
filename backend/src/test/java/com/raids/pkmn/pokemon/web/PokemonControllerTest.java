@@ -1,0 +1,100 @@
+package com.raids.pkmn.pokemon.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.MvcResult;
+
+import com.raids.pkmn.pokemon.web.PokemonController;
+
+/**
+ * Tests de integración de {@link PokemonController}: listado, búsqueda, detalle,
+ * no encontrado y autenticación.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class PokemonControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    private static final RequestPostProcessor AUTHENTICATED =
+            SecurityMockMvcRequestPostProcessors.user("test-user");
+
+    @Test
+    void listPokemonsReturnsPaginatedContent() throws Exception {
+        mockMvc.perform(get("/api/v1/pokemons").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.content.length()").value(greaterThan(0)))
+                .andExpect(jsonPath("$.content[0].id").exists())
+                .andExpect(jsonPath("$.content[0].name").exists())
+                .andExpect(jsonPath("$.content[0].spriteUrl").exists())
+                .andExpect(jsonPath("$.totalElements").isNumber())
+                .andExpect(jsonPath("$.totalPages").isNumber())
+                .andExpect(jsonPath("$.pageNumber").isNumber())
+                .andExpect(jsonPath("$.pageSize").isNumber());
+    }
+
+    @Test
+    void searchPokemonsFiltersByNameCaseInsensitive() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/pokemons").param("search", "charizard")
+                        .with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(greaterThan(0)))
+                .andReturn();
+
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).contains("Charizard");
+    }
+
+    @Test
+    void searchPokemonsReturnsEmptyListWhenNoMatch() throws Exception {
+        mockMvc.perform(get("/api/v1/pokemons").param("search", "xxxxnoexiste")
+                        .with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.content.length()").value(0))
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void getPokemonReturnsDetailWithSprites() throws Exception {
+        mockMvc.perform(get("/api/v1/pokemons/1").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.name").value("Pikachu"))
+                .andExpect(jsonPath("$.sprites.front_default").exists())
+                .andExpect(jsonPath("$.sprites.front_shiny").exists());
+    }
+
+    @Test
+    void getPokemonReturnsNotFoundWhenItDoesNotExist() throws Exception {
+        mockMvc.perform(get("/api/v1/pokemons/999999").with(AUTHENTICATED))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void unauthenticatedRequestReturnsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/v1/pokemons"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void unauthenticatedDetailRequestReturnsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/v1/pokemons/1"))
+                .andExpect(status().isUnauthorized());
+    }
+}
