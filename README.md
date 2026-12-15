@@ -15,7 +15,7 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 
 ## Stack
 
-- **Backend:** Java 21, Spring Boot 4.1.1, Maven. Datos en memoria (sin base de datos) y autenticación contra Keycloak.
+- **Backend:** Java 21, Spring Boot 4.1.1, Maven. Gimnasios y niveles persistidos en PostgreSQL (Spring Data JPA + Flyway);Pokémon sigue en memoria. Autenticación contra Keycloak.
 - **Frontend:** Angular 22, gestionado con pnpm.
 
 ## Estructura del repositorio
@@ -24,6 +24,8 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 .
 ├── backend/          # API REST (Java 21 + Spring Boot)
 ├── frontend/         # Aplicación Angular
+├── docker-compose.yml  # Keycloak (+ PostgreSQL de Keycloak) y PostgreSQL de la app (db-raids)
+├── Gimnasios.xlsx    # Fuente histórica del catálogo sembrado en la base de datos
 ├── deploy.sh         # Script de arranque/despliegue
 ├── AGENTS.md         # Convenciones del proyecto para agentes
 └── openspec/         # Especificaciones y cambios del proyecto
@@ -33,12 +35,14 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 
 ### Backend con Keycloak
 
-El backend gestiona el flujo OAuth 2.0 / OpenID Connect (authorization code) contra Keycloak y autoriza las peticiones con una sesión de servidor (cookie `JSESSIONID`). Asegúrate de que el contenedor de Keycloak esté corriendo y de que las variables `KEYCLOAK_AUTH_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` estén configuradas (por defecto en `docker-compose.yml` / `.env`). Luego ejecuta:
+El backend gestiona el flujo OAuth 2.0 / OpenID Connect (authorization code) contra Keycloak y autoriza las peticiones con una sesión de servidor (cookie `JSESSIONID`). Asegúrate de que los contenedores estén corriendo (Keycloak y la base de datos de la aplicación, `db-raids`) y de que las variables `KEYCLOAK_AUTH_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` y `RAIDS_DB_USERNAME`/`RAIDS_DB_PASSWORD` estén configuradas (por defecto en `docker-compose.yml` / `.env`). Luego ejecuta:
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ./deploy.sh backend
 ```
+
+Al arrancar, Flyway aplica las migraciones de `backend/src/main/resources/db/migration` (esquema + catálogo sembrado desde `Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja y 8 niveles). La base de datos es de solo lectura para la aplicación: no hay endpoints de escritura.
 
 El backend carga automáticamente el archivo `.env` de la raíz del repositorio al arrancar desde `backend/` o desde la raíz; las variables exportadas en el entorno tienen prioridad sobre el archivo. Si alguna variable de Keycloak falta, se usan los valores locales por defecto (`http://localhost:8181`, realm `raid-pkm-realm`, cliente `raids-pkmn-backend`).
 
@@ -67,6 +71,8 @@ Variables de entorno:
 | `KEYCLOAK_CLIENT_SECRET` | Client secret del cliente confidencial |
 | `APP_SECURITY_ALLOWED_ORIGINS` | Orígenes del frontend permitidos para CORS con credenciales. Por defecto `http://localhost:4200`; admite varios separados por comas |
 | `APP_SECURITY_FRONTEND_ORIGIN` | Origen del frontend usado como `post_logout_redirect_uri` en el single sign-out. Por defecto `http://localhost:4200` |
+| `RAIDS_DB_HOST` / `RAIDS_DB_PORT` / `RAIDS_DB_NAME` | Conexión a PostgreSQL de la app. Por defecto `localhost` / `5434` / `db_raids` |
+| `RAIDS_DB_USERNAME` / `RAIDS_DB_PASSWORD` | Credenciales de la base de datos de la app (definidas en `.env`) |
 
 CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido y `Access-Control-Allow-Credentials: true`. El frontend debe enviar las peticiones con credenciales (`withCredentials`) para que viaje la cookie de sesión. La protección CSRF se mantiene activa salvo en `/api/**`, que es una API de solo lectura consumida por XHR.
 
@@ -86,7 +92,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-Queda escuchando en <http://localhost:8080>. Los gimnasios de ejemplo se cargan al arrancar. La configuración de Keycloak se toma del `.env` del repositorio o de las variables exportadas en el entorno (con valores locales por defecto).
+Queda escuchando en <http://localhost:8080>. Requiere que `db-raids` esté corriendo (`docker compose up -d db-raids`): Flyway crea el esquema y siembra el catálogo al arrancar. La configuración de Keycloak y de la base de datos se toma del `.env` del repositorio o de las variables exportadas en el entorno (con valores locales por defecto).
 
 ### Frontend
 
@@ -119,40 +125,38 @@ Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin ses
 | Método | Ruta | Descripción |
 |--------|------|-------------|
 | `GET` | `/gyms` | Lista paginada de gimnasios |
-| `GET` | `/gyms/{id}` | Detalle de un gimnasio |
+| `GET` | `/gyms/{id}` | Detalle de un gimnasio por UUID |
 | `GET` | `/pokemons` | Búsqueda paginada de Pokémon por nombre (filtros `search`, `page`, `size`) |
 | `GET` | `/pokemons/{id}` | Detalle de un Pokémon (con sprites) |
-| `GET` | `/niveles` | Lista de niveles de raid (1-5) |
+| `GET` | `/niveles` | Lista de niveles de raid activos (incluye MEGA y ELITE) |
 
 ### `GET /gyms`
 
 | Parámetro | Tipo | Por defecto | Descripción |
 |-----------|------|-------------|-------------|
-| `city` | texto | — | Filtra por ciudad |
-| `level` | entero | — | Filtra por nivel de raid |
+| `city` | texto | — | Filtra por ciudad (coincidencia exacta) |
 | `page` | entero | `0` | Número de página (base 0) |
 | `size` | entero | `20` | Tamaño de página |
 
-Los filtros `city` y `level` son opcionales y se pueden combinar. Respuesta `200`:
+El filtro `city` es opcional. Respuesta `200`:
 
 ```bash
-curl 'http://localhost:8080/api/v1/gyms?city=Madrid&level=5'
+curl 'http://localhost:8080/api/v1/gyms?city=Barrancabermeja'
 ```
 
 ```json
 {
   "content": [
     {
-      "id": 1,
-      "name": "Parque del Retiro - Palacio de Cristal",
-      "address": "P.º de España, 5, 28008 Madrid",
-      "city": "Madrid",
-      "raidLevel": 5,
-      "coordinates": { "latitude": 40.4153, "longitude": -3.6845 }
+      "id": "c6a9f5fa-86cd-56b4-948b-0daa8e106eee",
+      "name": "A M D I S",
+      "address": "Calle 54 con Cra 36 (Barrio 1ro de mayo)",
+      "city": "Barrancabermeja",
+      "coordinates": { "latitude": 7.06396, "longitude": -73.83995 }
     }
   ],
-  "totalPages": 1,
-  "totalElements": 1,
+  "totalPages": 5,
+  "totalElements": 87,
   "pageNumber": 0,
   "pageSize": 20
 }
@@ -160,14 +164,14 @@ curl 'http://localhost:8080/api/v1/gyms?city=Madrid&level=5'
 
 ### `GET /gyms/{id}`
 
-Devuelve el detalle de un gimnasio o `404` si no existe:
+Devuelve el detalle de un gimnasio por su UUID o `404` si no existe:
 
 ```bash
-curl 'http://localhost:8080/api/v1/gyms/999'
+curl 'http://localhost:8080/api/v1/gyms/00000000-0000-0000-0000-000000000000'
 ```
 
 ```json
-{ "status": 404, "message": "No se encontró el gimnasio con id 999" }
+{ "status": 404, "message": "No se encontró el gimnasio con id 00000000-0000-0000-0000-000000000000" }
 ```
 
 Una paginación inválida (por ejemplo `?page=-1`) devuelve `400` con el mismo formato de error.
@@ -225,7 +229,8 @@ curl 'http://localhost:8080/api/v1/pokemons/1'
 
 ### `GET /niveles`
 
-Lista de niveles de raid (1-5):
+Lista los niveles de raid **activos** (los inactivos del catálogo se filtran). Incluye
+niveles numéricos y especiales (MEGA, ELITE); no hay campo numérico de nivel:
 
 ```bash
 curl 'http://localhost:8080/api/v1/niveles'
@@ -233,17 +238,20 @@ curl 'http://localhost:8080/api/v1/niveles'
 
 ```json
 [
-  { "id": 1, "nivel": 1, "descripcion": "Raid común", "icono": "🥉" },
-  { "id": 2, "nivel": 2, "descripcion": "Raid avanzada", "icono": "🥈" },
-  { "id": 3, "nivel": 3, "descripcion": "Raid experta", "icono": "🥇" },
-  { "id": 4, "nivel": 4, "descripcion": "Raid máxima", "icono": "💎" },
-  { "id": 5, "nivel": 5, "descripcion": "Raid legendaria", "icono": "🌈" }
+  { "id": "<uuid>", "descripcion": "Nivel 1", "icono": "1️⃣", "estado": "A" },
+  { "id": "<uuid>", "descripcion": "Nivel 3", "icono": "3️⃣", "estado": "A" },
+  { "id": "<uuid>", "descripcion": "MEGA", "icono": "Ⓜ️🧬", "estado": "A" },
+  { "id": "<uuid>", "descripcion": "ELITE", "icono": "💥Elite", "estado": "A" }
 ]
 ```
 
-## Datos de ejemplo
+## Datos de la aplicación
 
-El backend precarga 6 gimnasios desde `backend/src/main/resources/gyms.json`, disponibles sin configuración externa.
+Gimnasios y niveles viven en PostgreSQL (`db-raids`, BD `db_raids`) y se siembran con
+las migraciones Flyway generadas desde `Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja
+y 8 niveles (la API solo expone los activos). Los IDs son UUID estables (generados con
+uuid5 a partir del nombre, mismos entre entornos). El catálogo Pokémon (`pokemons.json`)
+sigue cargándose en memoria al arrancar.
 
 ## Tests
 
@@ -251,8 +259,10 @@ Backend:
 
 ```bash
 cd backend
-mvn test        # 44 tests (endpoints de seguridad, repositorios, servicios y carga de datos)
+mvn test        # 42 tests (endpoints de seguridad, servicios, controladores y configuración)
 ```
+
+El test de integración de `NivelesController` requiere la base de datos `db-raids` en ejecución (Flyway siembra el catálogo que el test verifica).
 
 Los tests de seguridad levantan un servidor OIDC simulado, por lo que no necesitan un Keycloak real ni variables de entorno.
 
@@ -260,7 +270,8 @@ Frontend:
 
 ```bash
 cd frontend
-pnpm test -- --browsers ChromeHeadless --no-source-map --watch=false
+# ChromeHeadless necesita CHROME_BIN apuntando a un Chromium/Chrome instalado
+CHROME_BIN=/usr/bin/chromium pnpm exec ng test --watch=false --browsers=ChromeHeadless
 ```
 
 Cubre el servicio de formato (texto completo, secciones opcionales, oscuro/shiny, hora 12h) y el interceptor de autenticación (redirección en 401).
@@ -268,7 +279,7 @@ Cubre el servicio de formato (texto completo, secciones opcionales, oscuro/shiny
 ## Documentación
 
 - `AGENTS.md` — stack, convenciones y reglas para agentes.
-- `openspec/specs/` — especificaciones vivas: `project-structure`, `deployment` y `gym-service`.
+- `openspec/specs/` — especificaciones vivas: `project-structure`, `deployment`, `backend-api-security`, `gym-service`, `niveles-service`, `pokemon-service` y `frontend`.
 - `openspec/changes/archive/` — historial de cambios ya implementados.
 
 ## Qué falta
