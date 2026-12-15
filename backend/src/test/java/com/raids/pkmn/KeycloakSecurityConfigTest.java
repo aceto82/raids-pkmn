@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import com.raids.pkmn.security.ReturnUrlFilter;
 import com.raids.pkmn.support.MockAuthorizationServer;
 
 /**
@@ -104,6 +105,38 @@ class KeycloakSecurityConfigTest {
     }
 
     @Test
+    void homeRedirectsToFrontendWhenReturnUrlInSession() throws Exception {
+        MockHttpSession session = login();
+        session.setAttribute(ReturnUrlFilter.SESSION_ATTRIBUTE, FRONTEND_ORIGIN);
+
+        MvcResult result = mockMvc.perform(get("/").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        assertThat(result.getResponse().getRedirectedUrl()).isEqualTo(FRONTEND_ORIGIN);
+    }
+
+    @Test
+    void homeRedirectsToDefaultFrontendOriginWhenNoReturnUrl() throws Exception {
+        MockHttpSession session = login();
+
+        MvcResult result = mockMvc.perform(get("/").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        assertThat(result.getResponse().getRedirectedUrl()).isEqualTo(FRONTEND_ORIGIN);
+    }
+
+    @Test
+    void homeRedirectsToLoginWhenUnauthenticated() throws Exception {
+        MvcResult result = mockMvc.perform(get("/"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("/oauth2/authorization/keycloak");
+    }
+
+    @Test
     void logoutInvalidatesSessionAndRedirectsToKeycloak() throws Exception {
         MockHttpSession session = login();
 
@@ -118,6 +151,25 @@ class KeycloakSecurityConfigTest {
 
         mockMvc.perform(get("/api/v1/gyms"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutRedirectIncludesIdTokenHintAndPostLogoutRedirectUri() throws Exception {
+        MockHttpSession session = login();
+
+        MvcResult result = mockMvc.perform(get("/logout").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        MultiValueMap<String, String> queryParams = queryParams(result);
+        assertThat(result.getResponse().getRedirectedUrl())
+                .contains("/realms/" + MockAuthorizationServer.REALM + "/protocol/openid-connect/logout");
+        assertThat(queryParams.getFirst("client_id")).isEqualTo(MockAuthorizationServer.CLIENT_ID);
+        // Sin id_token_hint, Keycloak muestra una página de confirmación y la sesión SSO
+        // sobrevive; post_logout_redirect_uri devuelve al usuario al frontend.
+        assertThat(queryParams.getFirst("id_token_hint")).isNotBlank();
+        assertThat(queryParams.getFirst("post_logout_redirect_uri")).isEqualTo(FRONTEND_ORIGIN);
+        assertThat(session.isInvalid()).isTrue();
     }
 
     @Test

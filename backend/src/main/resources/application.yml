@@ -30,3 +30,5 @@ spring:
 app:
   security:
     allowed-origins: ${APP_SECURITY_ALLOWED_ORIGINS:http://localhost:4200}
+    # Origen del frontend usado como post_logout_redirect_uri en el single sign-out.
+    frontend-origin: ${APP_SECURITY_FRONTEND_ORIGIN:http://localhost:4200}
