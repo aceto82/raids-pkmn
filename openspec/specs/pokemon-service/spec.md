@@ -40,9 +40,21 @@ El sistema SHALL exponer un endpoint GET que devuelva el detalle de un Pokémon 
 - **WHEN** un usuario autenticado realiza GET `/api/v1/pokemons/999999` y no existe
 - **THEN** la respuesta es HTTP 404 con un mensaje de error descriptivo
 
-### Requirement: Catálogo de Pokémon disponible al inicio
-El sistema SHALL exponer un catálogo de Pokémon disponible al arrancar la aplicación, sin depender de servicios externos en tiempo de ejecución.
+### Requirement: Catálogo de Pokémon desde PokeAPI
+El sistema SHALL cargar el catálogo de Pokémon desde la PokeAPI (`/api/v2/pokemon`) al arrancar la aplicación, incluyendo el Pokédex completo que la API devuelve (identificador numérico y nombre), y SHALL derivar las URLs de los sprites (normal y shiny) determinísticamente a partir del identificador.
 
-#### Scenario: Lista de Pokémon disponible al inicio
-- **WHEN** la aplicación arranca
-- **THEN** el endpoint `/api/v1/pokemons` devuelve una lista no vacía de Pokémon
+#### Scenario: Catálogo completo al arrancar
+- **WHEN** la aplicación arranca con la PokeAPI disponible
+- **THEN** el endpoint `/api/v1/pokemons` devuelve el catálogo completo de Pokémon obtenido de la PokeAPI, con una lista no vacía
+
+#### Scenario: Sprites válidos derivados del id
+- **WHEN** un usuario autenticado consulta la lista o el detalle de un Pokémon del catálogo
+- **THEN** las URLs `front_default` y `front_shiny` apuntan a rutas existentes del repositorio de sprites de PokeAPI y corresponden al identificador del Pokémon
+
+#### Scenario: Fallback cuando PokeAPI no está disponible
+- **WHEN** la aplicación arranca y la PokeAPI no responde
+- **THEN** el sistema carga el snapshot de Pokémon empaquetado como fallback y el endpoint `/api/v1/pokemons` devuelve una lista no vacía sin fallar el arranque
+
+#### Scenario: Búsqueda y detalle sin cambios
+- **WHEN** un usuario autenticado realiza GET `/api/v1/pokemons?search=<texto>` o GET `/api/v1/pokemons/{id}`
+- **THEN** la respuesta mantiene el comportamiento actual: filtrado por nombre sin distinguir mayúsculas y detalle con sprites, con 404 para identificadores inexistentes
