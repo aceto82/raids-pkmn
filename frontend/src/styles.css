@@ -1,0 +1,10 @@
+/* Estilos base de la aplicación. El tema de Angular Material se carga en theme.scss. */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Roboto', 'Helvetica', Arial, sans-serif;
+}

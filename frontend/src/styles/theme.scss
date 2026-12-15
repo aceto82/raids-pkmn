@@ -1,0 +1,19 @@
+// Tema de Angular Material (M3) para la aplicación.
+//
+// El tema se genera con la función CSS `light-dark()`: define a la vez los valores
+// claros y oscuros de cada variable. Alternar `color-scheme` en la raíz del
+// documento (ver ThemeService) activa el tema claro u oscuro de forma nativa.
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+
+  @include mat.theme((
+    color: (
+      primary: mat.$blue-palette,
+      tertiary: mat.$magenta-palette,
+    ),
+    typography: Roboto,
+    density: 0,
+  ));
+}
