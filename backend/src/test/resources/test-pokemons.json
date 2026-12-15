@@ -1,0 +1,11 @@
+[
+  {
+    "id": 1,
+    "name": "bulbasaur",
+    "spriteUrl": "https://cdn.example.com/1.png",
+    "sprites": {
+      "front_default": "https://cdn.example.com/1.png",
+      "front_shiny": "https://cdn.example.com/shiny/1.png"
+    }
+  }
+]
