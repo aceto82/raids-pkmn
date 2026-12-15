@@ -1,24 +1,28 @@
 schema: spec-driven
 skillsScope: project
 
-# Project context (optional)
-# This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
+# Project context (shown to AI when creating artifacts).
+context: |
+  Tech stack: backend Java 21 + Spring Boot 4; frontend Angular 22 + Angular Material (M3).
+  Los artifacts de OpenSpec (proposal, specs, design, tasks) se escriben en español.
+  Durante las pruebas E2E/manuales, pedir al usuario el usuario y la contraseña con
+  los que debe autenticarse; no usar credenciales asumidas ni escritas en el repositorio.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always include a "Non-goals" section
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+rules:
+  proposal:
+    - No registrar credenciales, contraseñas, tokens ni secretos (incluso de usuarios
+      de prueba) en el artifact; referirse a ellos de forma genérica (p. ej.
+      "usuario de pruebas de Keycloak") y mantener los valores fuera de openspec/.
+  design:
+    - No registrar credenciales, contraseñas, tokens ni secretos (incluso de usuarios
+      de prueba) en el artifact; referirse a ellos de forma genérica y mantener los
+      valores fuera de openspec/.
+  tasks:
+    - No registrar credenciales, contraseñas, tokens ni secretos (incluso de usuarios
+      de prueba) en el artifact; referirse a ellos de forma genérica y mantener los
+      valores fuera de openspec/.
 
 # Per-operation guidance (optional)
 # Add advisory guidance for how apply and archive work should be conducted.
