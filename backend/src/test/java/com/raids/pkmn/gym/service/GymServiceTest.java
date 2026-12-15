@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,87 +17,66 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
+import com.raids.pkmn.gym.entity.Gym;
 import com.raids.pkmn.gym.exception.GymNotFoundException;
-import com.raids.pkmn.gym.model.GpsCoordinates;
-import com.raids.pkmn.gym.model.GymInfoRecord;
-import com.raids.pkmn.gym.repository.GymRepository;
+import com.raids.pkmn.gym.repository.GymJpaRepository;
 
 /**
- * Test unitario de {@link GymService}: dispatch de filtros al repositorio y detalle por ID.
+ * Test unitario de {@link GymService}: dispatch de filtros al repositorio JPA y detalle por UUID.
  */
 class GymServiceTest {
 
-    private static final GymInfoRecord GYM =
-            new GymInfoRecord(1L, "Retiro", "Calle A", "Madrid", 5, new GpsCoordinates(40.4, -3.6));
+    private static final UUID GYM_ID = UUID.fromString("c6a9f5fa-86cd-56b4-948b-0daa8e106eee");
+
+    private static final Gym GYM = new Gym(GYM_ID, "A M D I S", "Calle 54", "Barrancabermeja", 7.06, -73.83);
 
     private static final Pageable PAGE = PageRequest.of(0, 20);
 
-    private GymRepository gymRepository;
+    private GymJpaRepository gymRepository;
     private GymService gymService;
 
     @BeforeEach
     void setUp() {
-        gymRepository = mock(GymRepository.class);
+        gymRepository = mock(GymJpaRepository.class);
         gymService = new GymService(gymRepository);
     }
 
     @Test
     void searchWithoutFiltersDelegatesToFindAll() {
-        Page<GymInfoRecord> expected = new PageImpl<>(List.of(GYM));
+        Page<Gym> expected = new PageImpl<>(List.of(GYM));
         when(gymRepository.findAll(PAGE)).thenReturn(expected);
 
-        Page<GymInfoRecord> result = gymService.search(null, null, 0, 20);
+        Page<Gym> result = gymService.search(null, 0, 20);
 
         assertThat(result).isSameAs(expected);
         verify(gymRepository).findAll(PAGE);
     }
 
     @Test
-    void searchWithCityOnlyDelegatesToFindAllByCity() {
-        Page<GymInfoRecord> expected = new PageImpl<>(List.of(GYM));
-        when(gymRepository.findAllByCity("Madrid", PAGE)).thenReturn(expected);
+    void searchWithCityDelegatesToFindByCity() {
+        Page<Gym> expected = new PageImpl<>(List.of(GYM));
+        when(gymRepository.findByCity("Barrancabermeja", PAGE)).thenReturn(expected);
 
-        Page<GymInfoRecord> result = gymService.search("Madrid", null, 0, 20);
-
-        assertThat(result).isSameAs(expected);
-        verify(gymRepository).findAllByCity("Madrid", PAGE);
-    }
-
-    @Test
-    void searchWithLevelOnlyDelegatesToFindAllByRaidLevel() {
-        Page<GymInfoRecord> expected = new PageImpl<>(List.of(GYM));
-        when(gymRepository.findAllByRaidLevel(5, PAGE)).thenReturn(expected);
-
-        Page<GymInfoRecord> result = gymService.search(null, 5, 0, 20);
+        Page<Gym> result = gymService.search("Barrancabermeja", 0, 20);
 
         assertThat(result).isSameAs(expected);
-        verify(gymRepository).findAllByRaidLevel(5, PAGE);
-    }
-
-    @Test
-    void searchWithCityAndLevelDelegatesToFindAllByCityAndLevel() {
-        Page<GymInfoRecord> expected = new PageImpl<>(List.of(GYM));
-        when(gymRepository.findAllByCityAndLevel("Madrid", 5, PAGE)).thenReturn(expected);
-
-        Page<GymInfoRecord> result = gymService.search("Madrid", 5, 0, 20);
-
-        assertThat(result).isSameAs(expected);
-        verify(gymRepository).findAllByCityAndLevel("Madrid", 5, PAGE);
+        verify(gymRepository).findByCity("Barrancabermeja", PAGE);
     }
 
     @Test
     void getGymReturnsGymWhenItExists() {
-        when(gymRepository.findById(1L)).thenReturn(Optional.of(GYM));
+        when(gymRepository.findById(GYM_ID)).thenReturn(Optional.of(GYM));
 
-        assertThat(gymService.getGym(1L)).isEqualTo(GYM);
+        assertThat(gymService.getGym(GYM_ID)).isEqualTo(GYM);
     }
 
     @Test
     void getGymThrowsWhenItDoesNotExist() {
-        when(gymRepository.findById(99L)).thenReturn(Optional.empty());
+        UUID missing = UUID.fromString("00000000-0000-0000-0000-000000000000");
+        when(gymRepository.findById(missing)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> gymService.getGym(99L))
+        assertThatThrownBy(() -> gymService.getGym(missing))
                 .isInstanceOf(GymNotFoundException.class)
-                .hasMessageContaining("99");
+                .hasMessageContaining(missing.toString());
     }
 }

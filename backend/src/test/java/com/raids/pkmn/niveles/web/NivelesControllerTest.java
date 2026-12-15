@@ -28,15 +28,19 @@ class NivelesControllerTest {
             SecurityMockMvcRequestPostProcessors.user("test-user");
 
     @Test
-    void listNivelesReturnsCatalog() throws Exception {
+    void listNivelesReturnsActiveCatalog() throws Exception {
+        // Catálogo sembrado por Flyway desde Gimnasios.xlsx: 8 niveles, 7 activos
+        // ("Nivel 2" está inactiva) en el orden del archivo.
         mockMvc.perform(get("/api/v1/niveles").with(AUTHENTICATED))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(5))
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].nivel").value(1))
-                .andExpect(jsonPath("$[0].descripcion").exists())
+                .andExpect(jsonPath("$.length()").value(7))
+                .andExpect(jsonPath("$[0].id").exists())
+                .andExpect(jsonPath("$[0].nivel").doesNotExist())
+                .andExpect(jsonPath("$[0].descripcion").value("Nivel 1"))
                 .andExpect(jsonPath("$[0].icono").exists())
-                .andExpect(jsonPath("$[4].nivel").value(5));
+                .andExpect(jsonPath("$[0].estado").value("A"))
+                .andExpect(jsonPath("$[4].descripcion").value("MEGA"))
+                .andExpect(jsonPath("$[6].descripcion").value("Nivel 6"));
     }
 
     @Test

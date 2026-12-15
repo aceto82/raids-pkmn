@@ -4,25 +4,29 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 
-import com.raids.pkmn.niveles.data.NivelesDataLoader;
-import com.raids.pkmn.niveles.model.NivelInfoRecord;
+import com.raids.pkmn.niveles.entity.Nivel;
+import com.raids.pkmn.niveles.repository.NivelJpaRepository;
 
 /**
- * Lógica de uso de niveles de incursión: consulta del catálogo disponible.
+ * Lógica de uso de niveles de incursión: consulta del catálogo activo
+ * sobre la base de datos PostgreSQL (change migrate-gyms-to-postgres).
  */
 @Service
 public class NivelesService {
 
-    private final NivelesDataLoader nivelesDataLoader;
+    /** Estado de un nivel activo en el catálogo. */
+    private static final String ESTADO_ACTIVO = "A";
 
-    public NivelesService(NivelesDataLoader nivelesDataLoader) {
-        this.nivelesDataLoader = nivelesDataLoader;
+    private final NivelJpaRepository nivelRepository;
+
+    public NivelesService(NivelJpaRepository nivelRepository) {
+        this.nivelRepository = nivelRepository;
     }
 
     /**
-     * Devuelve la lista de niveles de incursión disponibles.
+     * Devuelve los niveles de incursión con estado activo, en el orden del catálogo.
      */
-    public List<NivelInfoRecord> getNiveles() {
-        return nivelesDataLoader.getNiveles();
+    public List<Nivel> getNiveles() {
+        return nivelRepository.findByEstadoOrderByOrdenAsc(ESTADO_ACTIVO);
     }
 }
