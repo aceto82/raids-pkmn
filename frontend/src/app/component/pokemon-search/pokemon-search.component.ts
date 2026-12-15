@@ -37,7 +37,6 @@ import { PokemonsService } from '../../service/pokemons.service';
         [matAutocomplete]="autocomplete"
         id="pokemon-search"
         [formControl]="searchControl"
-        [disabled]="disabled"
       />
       <mat-autocomplete
         #autocomplete
@@ -119,9 +118,19 @@ export class PokemonSearchComponent {
   /** Emite el Pokémon seleccionado (con sprites) al seleccionar una opción. */
   selectedPokemon = output<Pokemon | null>();
 
-  /** Si es true, deshabilita la búsqueda. */
+  /**
+   * Si es true, deshabilita la búsqueda. El estado se aplica al control de forma
+   * programática (disable/enable) para evitar el atributo `disabled` en el DOM
+   * sobre un input con directiva de formulario reactivo.
+   */
   @Input()
-  disabled = false;
+  set disabled(value: boolean) {
+    value ? this.searchControl.disable() : this.searchControl.enable();
+  }
+
+  get disabled(): boolean {
+    return this.searchControl.disabled;
+  }
 
   constructor() {
     this.searchControl.valueChanges.pipe(
