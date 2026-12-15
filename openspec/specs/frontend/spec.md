@@ -1,0 +1,111 @@
+# frontend Specification
+
+## Purpose
+
+Definir el comportamiento de la aplicación web en Angular 22: seleccionar un gimnasio, rellenar los datos de la raid, generar un texto formateado y copiarlo al portapapeles, con autenticación fina y tema oscuro.
+
+## Requirements
+
+### Requirement: Listar y buscar gimnasios
+El sistema SHALL mostrar una página inicial que liste los gimnasios obtenidos del backend, permitiendo buscarlos por nombre o dirección.
+
+#### Scenario: Listar gimnasios
+- **WHEN** un usuario autenticado abre la página inicial
+- **THEN** la app muestra los gimnasios disponibles (nombre, dirección, ciudad y coordenadas)
+
+#### Scenario: Buscar gimnasio por nombre
+- **WHEN** un usuario escribe un término en el campo de búsqueda
+- **THEN** la app muestra solo los gimnasios cuyo nombre o dirección contiene ese término, sin distinguir mayúsculas de minúsculas
+
+#### Scenario: Sin coincidencias
+- **WHEN** un usuario escribe un término que no coincide con ningún gimnasio
+- **THEN** la app muestra una lista vacía o un mensaje de "no hay resultados"
+
+### Requirement: Seleccionar gimnasio y pasar al formulario
+El sistema SHALL permitir seleccionar un gimnasio y, al hacerlo, navegar a la página del formulario de la raid con ese gimnasio cargado.
+
+#### Scenario: Seleccionar gimnasio
+- **WHEN** un usuario selecciona un gimnasio de la lista
+- **THEN** la app navega a la página del formulario y esta carga los datos de ese gimnasio
+
+#### Scenario: Copiar coordenadas de un gimnasio
+- **WHEN** un usuario pulsa el botón de copiar coordenadas de un gimnasio
+- **THEN** las coordenadas del gimnasio se copian al portapapeles
+
+### Requirement: Mostrar el gimnasio en el formulario
+El sistema SHALL mostrar en el formulario el nombre del gimnasio, su dirección y un mapa centrado en sus coordenadas.
+
+#### Scenario: Mapa centrado en el gimnasio
+- **WHEN** el usuario abre el formulario con un gimnasio seleccionado
+- **THEN** el formulario muestra un mapa centrado en las coordenadas del gimnasio
+
+### Requirement: Rellenar el formulario de la raid
+El sistema SHALL exponer un formulario con los campos: jefe de incursión, nivel, tipo (normal/oscuro), color del gimnasio, clima, ronda, hora y cantidad confirmados.
+
+#### Scenario: Campo de jefe con búsqueda
+- **WHEN** el usuario escribe un nombre en el campo de jefe
+- **THEN** la app muestra una lista de Pokémon buscables por nombre y permite seleccionar uno
+
+#### Scenario: Sprite del jefe seleccionado
+- **WHEN** el usuario selecciona un jefe
+- **THEN** el formulario muestra la imagen del jefe; si se activa el toggler "shiny", muestra la imagen shiny
+
+#### Scenario: Nivel precargado desde el gimnasio
+- **WHEN** el usuario abre el formulario con un gimnasio cuyo `raidLevel` es 3
+- **THEN** el campo de nivel se prellena con el nivel cuyo número es 3 (usando la lista de niveles del backend)
+
+#### Scenario: Tipo de incursión
+- **WHEN** el usuario selecciona el tipo "Oscuro"
+- **THEN** la línea de jefe de raid del texto generado incluye el sufijo " oscuro"
+
+### Requirement: Generar texto formateado de la raid
+El sistema SHALL generar un texto formateado con la información de la raid a partir de los datos del formulario, listo para copiar y compartir.
+
+#### Scenario: Texto con los campos principales
+- **WHEN** el usuario pulsa "Generar formato" con un gimnasio, un jefe, un nivel, una hora y un color seleccionados
+- **THEN** el texto generado contiene, en orden: el título "*RAID POKEMON GO BARRANCABERMEJA*", la línea de nivel, la línea de jefe de raid, la línea de lugar (dirección), la línea de gimnasio (nombre + emoji de color), la línea de hora y la línea de coordenadas, seguida de la línea de confirmación
+
+#### Scenario: Secciones opcionales incluidas
+- **WHEN** el usuario activa el clima, selecciona una ronda, activa "URL mapa" y pone una cantidad mayor que 0
+- **THEN** el texto incluye las líneas de clima, ronda, URL mapa y cantidad confirmados
+
+#### Scenario: Secciones opcionales omitidas
+- **WHEN** el usuario no activa el clima, no selecciona ronda, no activa "URL mapa" y la cantidad es 0
+- **THEN** el texto no incluye las líneas de clima, ronda, URL mapa ni de cantidad confirmados
+
+#### Scenario: Jefe oscuro y shiny
+- **WHEN** el usuario selecciona un jefe con tipo Oscuro y activa shiny
+- **THEN** la línea de jefe de raid incluye el sufijo " oscuro" y el símbolo "✨"
+
+#### Scenario: Hora en formato 12 horas PM
+- **WHEN** el usuario introduce la hora 21:30
+- **THEN** la línea de hora muestra "9:30 PM"
+
+#### Scenario: Hora en formato 12 horas AM
+- **WHEN** el usuario introduce la hora 9:30
+- **THEN** la línea de hora muestra "9:30 AM"
+
+### Requirement: Copiar el texto al portapapeles
+El sistema SHALL copiar el texto generado al portapapeles y avisar al usuario de la acción.
+
+#### Scenario: Copiar y avisar
+- **WHEN** el usuario pulsa "Generar formato"
+- **THEN** el texto generado se copia al portapapeles y se muestra un aviso (toast) indicando que fue copiado
+
+### Requirement: Autenticación fina
+El sistema SHALL redirigir al usuario al login de Keycloak cuando una llamada a la API devuelve 401, y ofrecer una acción de cierre de sesión.
+
+#### Scenario: Redirigir al login ante 401
+- **WHEN** una llamada a la API devuelve HTTP 401
+- **THEN** la app redirige el navegador al endpoint de login del backend
+
+#### Scenario: Cerrar sesión
+- **WHEN** un usuario autenticado pulsa "Cerrar sesión"
+- **THEN** la app llama al endpoint de logout del backend
+
+### Requirement: Tema oscuro
+El sistema SHALL permitir alternar entre el tema claro y el tema oscuro.
+
+#### Scenario: Alternar tema
+- **WHEN** un usuario pulsa el botón de tema
+- **THEN** la app cambia entre el tema claro y el tema oscuro
