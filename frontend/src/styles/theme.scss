@@ -9,6 +9,7 @@
 // sobreescribiendo los tonos de las paletas built-in más cercanas.
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use 'theme-fractal';
 
 // Primario: índigo/azul eléctrico. Se sobreescriben los tonos principales de la
 // paleta azul built-in; las sub-paletas (neutral, secondary, error) se conservan.

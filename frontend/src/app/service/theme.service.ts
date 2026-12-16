@@ -43,6 +43,8 @@ export class ThemeService {
   private apply(): void {
     if (typeof document !== 'undefined') {
       document.documentElement.style.colorScheme = this.theme();
+      // Hook de scope para las paletas del tema fractal (theme-fractal.scss).
+      document.documentElement.setAttribute('data-theme', this.theme());
     }
   }
 

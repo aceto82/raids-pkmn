@@ -184,7 +184,9 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
       gap: 16px;
       margin-bottom: 20px;
       padding: 12px 16px;
-      background: var(--mat-sys-surface-container);
+      /* Superficie semitransparente del lenguaje fractal (ambos temas). */
+      background: var(--rp-surface);
+      border: 1px solid var(--rp-outline);
       border-radius: var(--rp-radius-md);
     }
 
@@ -248,8 +250,8 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
       margin: 0 0 8px;
     }
     .generated pre {
-      background: var(--mat-sys-surface-container-high);
-      border: 1px solid var(--mat-sys-outline-variant);
+      background: var(--rp-surface);
+      border: 1px solid var(--rp-outline);
       border-radius: var(--rp-radius-md);
       box-shadow: var(--rp-elevation-1);
       padding: 16px;

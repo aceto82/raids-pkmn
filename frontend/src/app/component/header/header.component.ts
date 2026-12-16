@@ -8,7 +8,11 @@ import { ThemeService } from '../../service/theme.service';
 import { environment } from '../../../environments/environment';
 
 /**
- * Cabecera de la aplicación: marca, toggle de tema claro/oscuro y cierre de sesión.
+ * Cabecera de la aplicación: logotipo, toggle de tema claro/oscuro y cierre de
+ * sesión. Aplica el fondo "fractal-glass" del rediseño
+ * (change ui-redesign-dark-hybrid) en ambos temas: halos violeta + tiras
+ * verticales con backdrop-blur y mix-blend-overlay, reproducidos en CSS puro
+ * contra los tokens de theme-fractal.scss.
  */
 @Component({
   selector: 'app-header',
@@ -17,7 +21,24 @@ import { environment } from '../../../environments/environment';
   template: `
     <mat-toolbar class="app-header">
       <div class="brand">
-        <mat-icon class="brand-icon" aria-hidden="true">stadia_controller</mat-icon>
+        <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="Raids PKMN">
+          <defs>
+            <linearGradient id="rp-logo-gradient" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#8b5cf6" />
+              <stop offset="1" stop-color="#611dd0" />
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="14" fill="url(#rp-logo-gradient)" />
+          <text
+            x="32"
+            y="43"
+            font-family="Inter, Roboto, Arial, sans-serif"
+            font-size="28"
+            font-weight="700"
+            fill="#ffffff"
+            text-anchor="middle"
+          >RP</text>
+        </svg>
         <span class="brand-name">Raids PKMN</span>
       </div>
       <div class="header-actions">
@@ -46,22 +67,24 @@ import { environment } from '../../../environments/environment';
       align-items: center;
       justify-content: space-between;
       padding: 0 20px;
-      background: var(--mat-sys-surface-container);
-      box-shadow: var(--rp-elevation-1);
+      background: var(--rp-header-bg);
+      border-bottom: 1px solid var(--rp-outline);
       position: sticky;
       top: 0;
       z-index: 10;
+      isolation: isolate;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 10px;
+      position: relative;
+      z-index: 1;
     }
-    .brand-icon {
-      color: var(--mat-sys-primary);
-      font-size: 28px;
+    .brand-logo {
       width: 28px;
       height: 28px;
+      display: block;
     }
     .brand-name {
       font-size: 1.25rem;
@@ -71,6 +94,57 @@ import { environment } from '../../../environments/environment';
     .header-actions {
       display: flex;
       gap: 8px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Fractal-glass: ::before aporta los halos violeta; ::after las tiras
+       verticales con blur y gradiente en mix-blend-overlay, como las 13 tiras
+       del diseño. Los tintes viven en tokens por tema. */
+    .app-header::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(560px 280px at 72% -20%, var(--rp-halo-strong), transparent 70%),
+        radial-gradient(420px 220px at 18% -30%, var(--rp-halo-soft), transparent 70%);
+    }
+    .app-header::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          var(--rp-strip) 0 54px,
+          rgba(0, 0, 0, 0) 54px 110px
+        ),
+        linear-gradient(
+          100deg,
+          rgba(255, 255, 255, 0.008) -20%,
+          rgba(40, 40, 40, 0.093) 76%,
+          rgba(255, 255, 255, 0.008) 124%
+        );
+      mix-blend-mode: overlay;
+      -webkit-backdrop-filter: blur(16px) saturate(1.25);
+      backdrop-filter: blur(16px) saturate(1.25);
+    }
+
+    /* Fallback para navegadores sin backdrop-filter: fondo sólido y sin tiras. */
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .app-header {
+        background: var(--rp-bg-2);
+      }
+      .app-header::after {
+        display: none;
+      }
+    }
+
+    /* Acento violeta en las acciones. */
+    .header-actions mat-icon-button:hover mat-icon {
+      color: var(--rp-accent-bright);
     }
   `],
 })
