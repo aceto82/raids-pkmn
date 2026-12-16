@@ -30,8 +30,8 @@ import { PokemonsService } from '../../service/pokemons.service';
     MatIconModule,
   ],
   template: `
-    <mat-form-field>
-      <label matFormFieldLabel for="pokemon-search">Jefe de incursión</label>
+    <mat-form-field appearance="outline">
+      <mat-label>Jefe de incursión</mat-label>
       <input
         matInput
         [matAutocomplete]="autocomplete"

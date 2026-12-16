@@ -40,6 +40,22 @@
   --rp-accent-bright: #8b5cf6;
   --mat-sys-primary: #6d28d9;
   --mat-sys-on-primary: #ffffff;
+
+}
+
+// Campos de texto unificados (diseño Raycast de referencia, change
+// redesign-text-field-inputs): altura de contenedor 49px y variables de la
+// apariencia outline que se resuelven por tema (--rp-field-border,
+// --rp-outline, --rp-text-faint). `html:root` eleva la especificidad para
+// ganar a los valores por defecto que `mat.theme()` escribe en `html`.
+html:root {
+  --mat-form-field-container-height: 49px;
+  --mat-form-field-container-vertical-padding: 12.5px;
+  --mat-form-field-outlined-outline-width: 1px;
+  --mat-form-field-outlined-container-shape: var(--rp-radius-sm);
+  --mat-form-field-outlined-outline-color: var(--rp-field-border);
+  --mat-form-field-outlined-hover-outline-color: var(--rp-outline);
+  --mat-form-field-outlined-input-text-placeholder-color: var(--rp-text-faint);
 }
 
 html[data-theme='dark'] {
@@ -49,6 +65,7 @@ html[data-theme='dark'] {
   --rp-surface: rgba(255, 255, 255, 0.05);
   --rp-surface-strong: rgba(255, 255, 255, 0.1);
   --rp-outline: rgba(255, 255, 255, 0.16);
+  --rp-field-border: rgba(255, 255, 255, 0.1);
   --rp-text: rgba(255, 255, 255, 0.92);
   --rp-text-muted: rgba(255, 255, 255, 0.6);
   --rp-text-faint: rgba(255, 255, 255, 0.4);
@@ -87,6 +104,7 @@ html[data-theme='light'] {
   --rp-surface: rgba(7, 3, 22, 0.05);
   --rp-surface-strong: rgba(7, 3, 22, 0.1);
   --rp-outline: rgba(7, 3, 22, 0.16);
+  --rp-field-border: rgba(7, 3, 22, 0.1);
   --rp-text: rgba(7, 3, 22, 0.92);
   --rp-text-muted: rgba(7, 3, 22, 0.6);
   --rp-text-faint: rgba(7, 3, 22, 0.4);
@@ -137,10 +155,19 @@ html[data-theme='light'] body {
 // por eso estas reglas viven en la hoja global.
 
 // Inputs y buscador: superficie semitransparente y radios redondeados.
-.mat-mdc-form-field-flex {
+.mdc-text-field--outlined {
   background: var(--rp-surface);
-  border-radius: var(--rp-radius-sm);
+  border-radius: var(--rp-radius-sm) !important;
 }
+
+.mat-mdc-form-field-icon-suffix, [dir=rtl] .mat-mdc-form-field-icon-prefix {
+    padding: 0 4px 0 4px !important;
+}
+
+// .mat-mdc-form-field-flex {
+//   // background: var(--rp-surface);
+//   // border-radius: var(--rp-radius-sm);
+// }
 .mat-mdc-input-element::placeholder {
   color: var(--rp-text-faint);
 }
@@ -164,6 +191,15 @@ html[data-theme='light'] body {
 .mat-mdc-autocomplete-panel {
   background: var(--rp-bg-2);
   border-radius: var(--rp-radius-md);
+}
+
+// El transform del label flotado en outline trae un valor fijo (-34.75px)
+// calibrado para 56px; se deriva de la misma variable de altura para que el
+// label quede siempre sobre el borde a cualquier altura de contenedor.
+// El prefijo `html` eleva la especificidad por encima de la regla de Material.
+html .mdc-text-field--outlined .mdc-notched-outline--upgraded .mdc-floating-label--float-above,
+html .mdc-text-field--outlined.mdc-notched-outline--upgraded .mdc-floating-label--float-above {
+  transform: translateY(calc(calc(6.75px + var(--mat-form-field-container-height, 56px) / 2) * -1)) scale(0.75);
 }
 
 // Botón primario de alto contraste: claro con texto oscuro en dark,
