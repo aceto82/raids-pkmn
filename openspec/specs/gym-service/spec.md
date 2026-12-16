@@ -25,8 +25,8 @@ El sistema SHALL requiere que todos los endpoints del gym-service sean accedidos
 - **WHEN** an authenticated client performs `GET /api/v1/gyms/1`
 - **THEN** the system SHALL respond with HTTP 200 and gym details.
 
-### Requirement: Listar gimnasios con filtrado por ciudad
-El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de gimnasios, con filtrado opcional por ciudad.
+### Requirement: Listar gimnasios con filtrado por ciudad y búsqueda de texto
+El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de gimnasios, con filtrado opcional por ciudad y búsqueda opcional de texto sobre nombre y dirección (sin distinguir mayúsculas). Ambos parámetros SHALL ser combinables.
 
 #### Scenario: Listar todos los gimnasios
 - **WHEN** un usuario realiza GET `/api/v1/gyms?page=0&size=20`
@@ -35,6 +35,14 @@ El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de gimn
 #### Scenario: Filtrar gimnasios por ciudad
 - **WHEN** un usuario realiza GET `/api/v1/gyms?city=Barrancabermeja`
 - **THEN** la respuesta contiene únicamente gimnasios cuya ciudad coincide con "Barrancabermeja"
+
+#### Scenario: Buscar gimnasios por nombre o dirección
+- **WHEN** un usuario realiza GET `/api/v1/gyms?search=centro`
+- **THEN** la respuesta contiene únicamente los gimnasios cuyo nombre o dirección contiene "centro", sin distinguir mayúsculas de minúsculas
+
+#### Scenario: Combinar búsqueda y ciudad
+- **WHEN** un usuario realiza GET `/api/v1/gyms?city=Barrancabermeja&search=centro`
+- **THEN** la respuesta contiene únicamente los gimnasios de la ciudad "Barrancabermeja" cuyo nombre o dirección contiene "centro"
 
 #### Scenario: Respuesta paginada incluye metadata
 - **WHEN** un usuario realiza GET `/api/v1/gyms?page=1&size=10`
