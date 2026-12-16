@@ -26,12 +26,13 @@ class PokemonDataLoaderTest {
 
     private static final String BASE_URL = "http://pokeapi.test";
     private static final String SPRITES_BASE =
-            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/";
+            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/";
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private PokemonDataLoader newLoader(RestClient.Builder builder) {
         return new PokemonDataLoader(new DefaultResourceLoader(), OBJECT_MAPPER,
-                "classpath:test-pokemons.json", 2, builder.baseUrl(BASE_URL).build());
+                "classpath:test-pokemons.json", "classpath:pokemon-types.json", 2,
+                builder.baseUrl(BASE_URL).build());
     }
 
     @Test
@@ -66,6 +67,7 @@ class PokemonDataLoaderTest {
             assertThat(pokemon.spriteUrl()).isEqualTo(SPRITES_BASE + "1.png");
             assertThat(pokemon.sprites().frontDefault()).isEqualTo(SPRITES_BASE + "1.png");
             assertThat(pokemon.sprites().frontShiny()).isEqualTo(SPRITES_BASE + "shiny/1.png");
+            assertThat(pokemon.types()).containsExactly("grass", "poison");
         });
         assertThat(pokemons.get(2).id()).isEqualTo(25L);
         server.verify();
@@ -84,6 +86,7 @@ class PokemonDataLoaderTest {
 
         assertThat(loader.getPokemons()).isNotEmpty();
         assertThat(loader.getPokemons().get(0).name()).isEqualTo("bulbasaur");
+        assertThat(loader.getPokemons().get(0).types()).containsExactly("grass", "poison");
         server.verify();
     }
 }

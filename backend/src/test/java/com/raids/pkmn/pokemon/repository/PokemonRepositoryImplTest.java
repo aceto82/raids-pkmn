@@ -26,10 +26,10 @@ class PokemonRepositoryImplTest {
             new PokemonSprites("https://cdn.example.com/1.png", "https://cdn.example.com/1-shiny.png");
 
     private static final List<PokemonInfoRecord> FIXTURE = List.of(
-            new PokemonInfoRecord(1L, "Pikachu", "https://cdn.example.com/1.png", SPRITES),
-            new PokemonInfoRecord(25L, "Charizard", "https://cdn.example.com/25.png", SPRITES),
-            new PokemonInfoRecord(150L, "Mewtwo", "https://cdn.example.com/150.png", SPRITES),
-            new PokemonInfoRecord(151L, "Mew", "https://cdn.example.com/151.png", SPRITES));
+            new PokemonInfoRecord(1L, "Pikachu", List.of("electric"), "https://cdn.example.com/1.png", SPRITES),
+            new PokemonInfoRecord(25L, "Charizard", List.of("fire", "flying"), "https://cdn.example.com/25.png", SPRITES),
+            new PokemonInfoRecord(150L, "Mewtwo", List.of("psychic"), "https://cdn.example.com/150.png", SPRITES),
+            new PokemonInfoRecord(151L, "Mew", List.of("psychic"), "https://cdn.example.com/151.png", SPRITES));
 
     private static final Pageable PAGE = PageRequest.of(0, 10);
 
