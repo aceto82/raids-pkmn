@@ -29,16 +29,18 @@ public class GymController {
     }
 
     /**
-     * Lista gimnasios con paginación y filtrado opcional por ciudad.
+     * Lista gimnasios con paginación, filtrado opcional por ciudad y búsqueda
+     * opcional de texto sobre nombre y dirección (change paginate-gyms-list).
      */
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public GymPageResponse listGyms(
             @RequestParam(name = "city", required = false) String city,
+            @RequestParam(name = "search", required = false) String search,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) int size) {
 
-        return GymPageResponse.from(gymService.search(city, page, size));
+        return GymPageResponse.from(gymService.search(city, search, page, size));
     }
 
     /**

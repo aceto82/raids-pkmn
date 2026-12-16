@@ -2,6 +2,8 @@ package com.raids.pkmn.gym.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,6 +18,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import com.raids.pkmn.gym.entity.Gym;
 import com.raids.pkmn.gym.exception.GymNotFoundException;
@@ -46,7 +49,7 @@ class GymServiceTest {
         Page<Gym> expected = new PageImpl<>(List.of(GYM));
         when(gymRepository.findAll(PAGE)).thenReturn(expected);
 
-        Page<Gym> result = gymService.search(null, 0, 20);
+        Page<Gym> result = gymService.search(null, null, 0, 20);
 
         assertThat(result).isSameAs(expected);
         verify(gymRepository).findAll(PAGE);
@@ -57,10 +60,32 @@ class GymServiceTest {
         Page<Gym> expected = new PageImpl<>(List.of(GYM));
         when(gymRepository.findByCity("Barrancabermeja", PAGE)).thenReturn(expected);
 
-        Page<Gym> result = gymService.search("Barrancabermeja", 0, 20);
+        Page<Gym> result = gymService.search("Barrancabermeja", null, 0, 20);
 
         assertThat(result).isSameAs(expected);
         verify(gymRepository).findByCity("Barrancabermeja", PAGE);
+    }
+
+    @Test
+    void searchWithSearchTermDelegatesToSpecification() {
+        Page<Gym> expected = new PageImpl<>(List.of(GYM));
+        when(gymRepository.findAll(any(Specification.class), eq(PAGE))).thenReturn(expected);
+
+        Page<Gym> result = gymService.search(null, "amd", 0, 20);
+
+        assertThat(result).isSameAs(expected);
+        verify(gymRepository).findAll(any(Specification.class), eq(PAGE));
+    }
+
+    @Test
+    void searchWithCityAndSearchCombinesBothFiltersInSpecification() {
+        Page<Gym> expected = new PageImpl<>(List.of(GYM));
+        when(gymRepository.findAll(any(Specification.class), eq(PAGE))).thenReturn(expected);
+
+        Page<Gym> result = gymService.search("Barrancabermeja", "calle", 0, 20);
+
+        assertThat(result).isSameAs(expected);
+        verify(gymRepository).findAll(any(Specification.class), eq(PAGE));
     }
 
     @Test
