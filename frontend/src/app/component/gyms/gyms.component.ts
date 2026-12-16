@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 
 import { Gym } from '../../models/gym';
 import { GymsService } from '../../service/gyms.service';
@@ -28,6 +29,7 @@ import { GymSelectionService } from '../../service/gym-selection.service';
     MatProgressSpinnerModule,
     MatRippleModule,
     MatIconModule,
+    MatSnackBarModule,
   ],
   template: `
     <div class="gyms-page">
@@ -90,11 +92,19 @@ import { GymSelectionService } from '../../service/gym-selection.service';
                   <mat-icon class="meta-icon" aria-hidden="true">location_city</mat-icon>
                   {{ gym.city }}
                 </span>
-                <span class="meta-item">
+                <!-- Coordenadas fusionadas con el botón de copiado:
+                     el texto visible son las coordenadas y el tooltip
+                     es "Copiar coordenadas" (title + aria-label). -->
+                <button
+                  type="button"
+                  class="meta-item meta-copy"
+                  title="Copiar coordenadas"
+                  aria-label="Copiar coordenadas"
+                  (click)="copyCoordinates(gym); $event.stopPropagation()"
+                >
                   <mat-icon class="meta-icon" aria-hidden="true">pin_drop</mat-icon>
                   {{ gym.coordinates.latitude }}, {{ gym.coordinates.longitude }}
-                </span>
-                <button class="gym-copy" (click)="copyCoordinates(gym); $event.stopPropagation()">Copiar coords</button>
+                </button>
               </div>
             </mat-card>
           }
@@ -338,15 +348,17 @@ import { GymSelectionService } from '../../service/gym-selection.service';
       opacity: 0.8;
     }
 
-    .gym-copy {
+    /* Coordenadas como botón de copiado: aspecto muted del meta
+       (heredado de .meta-item) con hover que aclara el texto. */
+    .meta-copy {
       margin-left: auto;
-      border: 1px solid var(--rp-outline);
+      border: none;
       background: transparent;
-      color: var(--rp-text-muted);
-      border-radius: var(--rp-radius-pill);
-      padding: 5px 12px;
-      font: 500 12px 'Inter', 'Roboto', sans-serif;
       cursor: pointer;
+      transition: color 0.15s ease;
+    }
+    .meta-copy:hover {
+      color: var(--rp-text);
     }
     .state {
       display: flex;
@@ -384,6 +396,7 @@ export class GymsComponent {
   gymSelection = inject(GymSelectionService);
   router = inject(Router);
   clipboard = inject(Clipboard);
+  snackBar = inject(MatSnackBar);
 
   @ViewChild('searchInput', { static: true }) searchInput?: ElementRef<HTMLInputElement>;
 
@@ -489,5 +502,6 @@ export class GymsComponent {
   copyCoordinates(gym: Gym): void {
     const text = `${gym.coordinates.latitude}, ${gym.coordinates.longitude}`;
     this.clipboard.copy(text);
+    this.snackBar.open('Coordenadas copiadas al portapapeles');
   }
 }
