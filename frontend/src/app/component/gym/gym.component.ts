@@ -88,7 +88,7 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
         </div>
 
         <div class="form-grid">
-          <mat-form-field>
+          <mat-form-field appearance="outline">
             <mat-label>Nivel</mat-label>
             <mat-select [formControl]="levelIdControl" required>
               @for (nivel of niveles(); track nivel.id) {
@@ -99,7 +99,7 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
             </mat-select>
           </mat-form-field>
 
-          <mat-form-field>
+          <mat-form-field appearance="outline">
             <mat-label>Color del gimnasio</mat-label>
             <mat-select [formControl]="gymColorControl" required>
               <mat-option value="yellow">💛 Amarillo</mat-option>
