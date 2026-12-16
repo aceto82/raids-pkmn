@@ -31,6 +31,15 @@ import { FormatService } from '../../service/format.service';
 import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.component';
 
 /**
+ * Pone en mayúscula la primera letra de un nombre (la API de Pokémon devuelve
+ * los nombres en minúsculas). No se usa titlecase para no alterar nombres
+ * compuestos como "Mr. Mime".
+ */
+function capitalizeName(name: string): string {
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/**
  * Rechaza valores que no son un número finito (p. ej. texto pegado en un input
  * numérico). Los valores vacíos los cubren `required`/`min`, por eso se ignoran.
  */
@@ -105,6 +114,7 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
               <div class="boss-toggles">
                 <mat-checkbox [formControl]="bossShinyControl">Shiny</mat-checkbox>
                 <mat-checkbox [formControl]="bossOscuroControl">Oscuro</mat-checkbox>
+                <mat-checkbox [formControl]="weatherControl">Clima potenciado</mat-checkbox>
               </div>
             </div>
             <div class="boss-panel" [style.background]="panelColor()">
@@ -141,16 +151,11 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
           <mat-form-field appearance="outline">
             <mat-label>Color del gimnasio</mat-label>
             <mat-select [formControl]="gymColorControl" required>
-              <mat-option value="yellow">💛 Amarillo</mat-option>
-              <mat-option value="blue">💙 Azul</mat-option>
-              <mat-option value="red">❤ Rojo</mat-option>
-              <mat-option value="white">🤍 Blanco</mat-option>
+              <mat-option value="yellow">Amarillo</mat-option>
+              <mat-option value="blue">Azul</mat-option>
+              <mat-option value="red">Rojo</mat-option>
+              <mat-option value="white">Blanco</mat-option>
             </mat-select>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>Clima</mat-label>
-            <input matInput [formControl]="weatherControl" placeholder="Soleado, lluvia..." autocomplete="off"/>
           </mat-form-field>
 
           <mat-form-field appearance="outline">
@@ -307,7 +312,8 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
     }
     .boss-toggles {
       display: flex;
-      gap: 16px;
+      flex-wrap: wrap;
+      gap: 4px 16px;
     }
     .boss-panel {
       position: relative;
@@ -319,6 +325,16 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+    /* Móvil: la card se apila (información arriba, panel del sprite centrado
+       debajo) para que los checkboxes no desborden sobre el sprite. */
+    @media (max-width: 520px) {
+      .boss-card {
+        flex-direction: column;
+      }
+      .boss-panel {
+        align-self: center;
+      }
     }
     /* Marca de agua: el icono del tipo, grande y en un tinte más claro del
        color del panel, como el mockup de Figma. */
@@ -425,7 +441,8 @@ export class GymComponent {
   bossOscuroControl = new FormControl(false);
   levelIdControl = new FormControl<string | null>(null, [Validators.required]);
   gymColorControl = new FormControl('', [Validators.required]);
-  weatherControl = new FormControl('');
+  /** Checkbox "Clima potenciado": marca al jefe como potenciado por el clima. */
+  weatherControl = new FormControl(false);
   roundControl = new FormControl(1, [Validators.required, Validators.min(1), Validators.max(6), onlyNumeric]);
   mapUrlControl = new FormControl(false);
   timeControl = new FormControl('', [Validators.required]);
@@ -438,7 +455,7 @@ export class GymComponent {
     bossOscuro: this.bossOscuroControl,
     levelId: this.levelIdControl,
     gymColor: this.gymColorControl,
-    weather: this.weatherControl,
+    weatherBoosted: this.weatherControl,
     round: this.roundControl,
     mapUrl: this.mapUrlControl,
     time: this.timeControl,
@@ -469,8 +486,8 @@ export class GymComponent {
       `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=transportmap&marker=${lat},${lon}`);
   });
 
-  /** Nombre del jefe seleccionado (null-safe para el template). */
-  pokemonName = computed(() => this.pokemon()?.name ?? '');
+  /** Nombre del jefe seleccionado con mayúscula inicial (null-safe para el template). */
+  pokemonName = computed(() => capitalizeName(this.pokemon()?.name ?? ''));
 
   /** Sprite roto: activa el fallback al sprite clásico derivado del id. */
   private readonly spriteBroken = signal(false);
@@ -558,7 +575,7 @@ export class GymComponent {
     this.spriteBroken.set(false);
     if (pokemon) {
       this.bossIdControl.setValue(pokemon.id);
-      this.bossNameControl.setValue(pokemon.name);
+      this.bossNameControl.setValue(capitalizeName(pokemon.name));
     } else {
       this.bossIdControl.setValue(0);
       this.bossNameControl.setValue('');
@@ -581,11 +598,12 @@ export class GymComponent {
     const data: RaidFormData = {
       bossId: this.bossIdControl.value ?? 0,
       bossName: this.bossNameControl.value ?? '',
+      bossTypes: this.pokemon()?.types ?? [],
       bossShiny: this.bossShinyControl.value ?? false,
       bossOscuro: this.bossOscuroControl.value ?? false,
       levelId: this.levelIdControl.value ?? '',
       gymColor: this.gymColorControl.value as GymColor,
-      weather: this.weatherControl.value ?? '',
+      weatherBoosted: this.weatherControl.value ?? false,
       round: Number(this.roundControl.value || 0),
       mapUrl: this.mapUrlControl.value ?? false,
       time: this.timeControl.value ?? '',
@@ -595,7 +613,7 @@ export class GymComponent {
     const text = this.formatService.buildFormat(data, gym, nivel);
     this.generatedText.set(text);
     this.clipboard.copy(text);
-    this.snackBar.open('Texto copiado al portapapeles');
+    this.snackBar.open('Texto copiado al portapapeles', 'Cerrar', { duration: 5000 });
   }
 
   goBack(): void {

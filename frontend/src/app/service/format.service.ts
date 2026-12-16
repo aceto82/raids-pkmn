@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 
 import { Gym } from '../models/gym';
 import { Nivel } from '../models/nivel';
-import { GYM_COLOR_EMOJI, GymColor, RaidFormData } from '../models/raid-form';
+import { GYM_COLOR_EMOJI, GymColor, RaidFormData, WEATHER_BOOST_ICONS } from '../models/raid-form';
 
 /**
  * Genera el texto formateado de la raid listo para copiar y compartir.
@@ -12,12 +12,12 @@ import { GYM_COLOR_EMOJI, GymColor, RaidFormData } from '../models/raid-form';
  *
  *   1. Título: *RAID POKEMON GO {CIUDAD})*
  *   2. Nivel
- *   3. Jefe (con sufijo " oscuro" y "✨" cuando aplique)
+ *   3. Jefe (con sufijo " oscuro", "✨" e iconos de clima potenciado cuando aplique)
  *   4. Lugar (dirección)
  *   5. Gimnasio (nombre + emoji de color)
  *   6. Hora (formato 12h)
  *   7. Coordenadas
- *   8. Opcionales: clima, ronda, mapa, confirmados
+ *   8. Opcionales: ronda, mapa, confirmados
  *   9. Línea de confirmación
  */
 @Injectable({ providedIn: 'root' })
@@ -37,9 +37,6 @@ export class FormatService {
     lines.push(`Hora: ${formatTime12h(data.time)}`);
     lines.push(`Coordenadas: ${gym.coordinates.latitude}, ${gym.coordinates.longitude}`);
 
-    if (data.weather) {
-      lines.push(`Clima: ${data.weather}`);
-    }
     if (data.round > 0) {
       lines.push(`Ronda: ${data.round}`);
     }
@@ -56,7 +53,9 @@ export class FormatService {
   }
 
   /**
-   * Línea del jefe de raid. Añade " oscuro" y "✨" cuando aplique.
+   * Línea del jefe de raid. Añade " oscuro", "✨" y, cuando el checkbox
+   * "Clima potenciado" está activo, "⬆️" seguido de los iconos de clima
+   * derivados de los tipos del jefe (máximo dos, deduplicados).
    */
   buildBossLine(data: RaidFormData): string {
     let line = `Jefe: ${data.bossName}`;
@@ -65,6 +64,9 @@ export class FormatService {
     }
     if (data.bossShiny) {
       line += ' ✨';
+    }
+    if (data.weatherBoosted) {
+      line += ` ⬆️${weatherBoostIcons(data.bossTypes)}`;
     }
     return line;
   }
@@ -79,6 +81,22 @@ export function formatTime12h(time: string): string {
   const period = hour >= 12 ? 'PM' : 'AM';
   const hour12 = hour % 12 === 0 ? 12 : hour % 12;
   return `${hour12}:${String(minute).padStart(2, '0')} ${period}`;
+}
+
+/**
+ * Iconos de clima potenciado de los tipos del jefe: un icono por tipo
+ * (máximo dos), deduplicados cuando comparten clima. Los tipos desconocidos
+ * se ignoran; si ninguno es reconocible se devuelve una cadena vacía.
+ */
+export function weatherBoostIcons(types: string[]): string {
+  const icons: string[] = [];
+  for (const type of types.slice(0, 2)) {
+    const icon = (WEATHER_BOOST_ICONS as Record<string, string | undefined>)[type];
+    if (icon && !icons.includes(icon)) {
+      icons.push(icon);
+    }
+  }
+  return icons.join('');
 }
 
 /**

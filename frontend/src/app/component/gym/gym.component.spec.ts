@@ -12,6 +12,124 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Gym } from '../../models/gym';
 import { Nivel } from '../../models/nivel';
 
+describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
+  const gym: Gym = {
+    id: 'gym-1',
+    name: 'Gimnasio Norte',
+    address: 'Av. Siempreviva 742',
+    city: 'Barrancabermeja',
+    coordinates: { latitude: 7, longitude: -73 },
+  };
+
+  const nivel: Nivel = { id: 'nivel-3', descripcion: 'Nivel 3', icono: 'star', estado: 'A' };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [GymComponent],
+      providers: [
+        { provide: NivelesService, useValue: { getNiveles: () => of([nivel]) } },
+        {
+          provide: PokemonsService,
+          useValue: {
+            searchPokemons: () => of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
+            getPokemon: () => of(null),
+          },
+        },
+        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
+        { provide: Clipboard, useValue: { copy: jasmine.createSpy('copy').and.returnValue(true) } },
+        { provide: MatSnackBar, useValue: { open: jasmine.createSpy('open') } },
+        provideNoopAnimations(),
+      ],
+    });
+    TestBed.inject(GymSelectionService).select(gym);
+  });
+
+  it('muestra el clima como checkbox dentro de la card del jefe, junto a Shiny y Oscuro', () => {
+    const fixture = TestBed.createComponent(GymComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onPokemonSelected({
+      id: 6,
+      name: 'charizard',
+      types: ['fire', 'flying'],
+      sprites: { front_default: 'a.png', front_shiny: 'b.png' },
+    } as never);
+    fixture.detectChanges();
+
+    const toggles = fixture.nativeElement.querySelector('.boss-toggles');
+    const checkboxLabels = Array.from(
+      toggles.querySelectorAll('mat-checkbox label') as NodeListOf<Element>,
+    ).map((l) => l.textContent?.trim());
+    expect(checkboxLabels).toEqual(['Shiny', 'Oscuro', 'Clima potenciado']);
+    expect(component.weatherControl.value).toBeFalse();
+
+    // El checkbox de clima ya no está en la rejilla del formulario y no existe
+    // ningún campo de texto para el clima.
+    const fieldLabels = Array.from(
+      fixture.nativeElement.querySelectorAll('mat-form-field mat-label') as NodeListOf<Element>,
+    ).map((l) => l.textContent?.trim());
+    expect(fieldLabels).not.toContain('Clima');
+    const formGridCheckboxes = Array.from(
+      fixture.nativeElement.querySelectorAll('.form-grid > mat-checkbox label') as NodeListOf<Element>,
+    ).map((l) => l.textContent?.trim());
+    expect(formGridCheckboxes).toEqual(['URL mapa']);
+  });
+
+  it('las opciones de color del gimnasio no incluyen emojis', () => {
+    const fixture = TestBed.createComponent(GymComponent);
+    fixture.detectChanges();
+    const fields = Array.from(
+      fixture.nativeElement.querySelectorAll('mat-form-field') as NodeListOf<Element>,
+    );
+    const colorField = fields.find(
+      (f) => f.querySelector('mat-label')?.textContent?.trim() === 'Color del gimnasio',
+    );
+    const selectEl = colorField?.querySelector('mat-select') as HTMLElement | null;
+    selectEl?.click();
+    fixture.detectChanges();
+
+    const options = Array.from(document.querySelectorAll('mat-option'))
+      .map((o) => o.textContent?.trim());
+    expect(options).toEqual(['Amarillo', 'Azul', 'Rojo', 'Blanco']);
+  });
+
+  it('el nombre del jefe se muestra con mayúscula inicial en la card', () => {
+    const fixture = TestBed.createComponent(GymComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.onPokemonSelected({
+      id: 25,
+      name: 'pikachu',
+      types: ['electric'],
+      sprites: { front_default: 'a.png', front_shiny: 'b.png' },
+    } as never);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.boss-name')?.textContent?.trim()).toBe('Pikachu');
+  });
+
+  it('el aviso de copiado incluye la acción Cerrar', () => {
+    const fixture = TestBed.createComponent(GymComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onPokemonSelected({
+      id: 25,
+      name: 'pikachu',
+      types: ['electric'],
+      sprites: { front_default: 'a.png', front_shiny: 'b.png' },
+    } as never);
+    component.levelIdControl.setValue(nivel.id);
+    component.gymColorControl.setValue('yellow');
+    component.timeControl.setValue('21:30');
+
+    component.generate();
+
+    const open = TestBed.inject(MatSnackBar).open as unknown as jasmine.Spy;
+    const args = open.calls.mostRecent().args;
+    expect(args[0]).toBe('Texto copiado al portapapeles');
+    expect(args[1]).toBe('Cerrar');
+  });
+});
+
 describe('GymComponent - validaciones de ronda y confirmados', () => {
   const gym: Gym = {
     id: 'gym-1',
