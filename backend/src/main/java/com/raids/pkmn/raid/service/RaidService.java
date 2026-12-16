@@ -1,0 +1,305 @@
+package com.raids.pkmn.raid.service;
+
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.raids.pkmn.gym.entity.Gym;
+import com.raids.pkmn.gym.repository.GymJpaRepository;
+import com.raids.pkmn.gym.response.GymResponse;
+import com.raids.pkmn.niveles.entity.Nivel;
+import com.raids.pkmn.niveles.repository.NivelJpaRepository;
+import com.raids.pkmn.niveles.response.NivelResponse;
+import com.raids.pkmn.pokemon.model.PokemonInfoRecord;
+import com.raids.pkmn.pokemon.repository.PokemonRepository;
+import com.raids.pkmn.raid.entity.Raid;
+import com.raids.pkmn.raid.entity.RaidConfirmation;
+import com.raids.pkmn.raid.exception.RaidNotFoundException;
+import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
+import com.raids.pkmn.raid.repository.RaidJpaRepository;
+import com.raids.pkmn.raid.response.RaidResponse;
+import com.raids.pkmn.raid.web.RaidCreateRequest;
+
+/**
+ * Lógica de uso de las raids convocadas (change add-raid-persistence-and-realtime):
+ * publicación validada, listado de activas, confirmación de asistencia por usuario,
+ * borrado por el creador y limpieza de la retención de 24 horas.
+ *
+ * El ciclo de vida se gobierna contra el reloj del servidor: una raid está activa
+ * hasta 20 minutos después de su hora establecida; la limpieza elimina las raids
+ * cuya hora ocurrió hace más de 24 horas.
+ */
+@Service
+public class RaidService {
+
+    /** Una raid está activa hasta este margen después de su hora establecida. */
+    public static final Duration ACTIVE_WINDOW = Duration.ofMinutes(20);
+    /** Ventana máxima de publicación: hasta 3 horas por delante del reloj del servidor. */
+    public static final Duration MAX_SCHEDULE_AHEAD = Duration.ofHours(3);
+    /** Retención: las raids se eliminan 24 horas después de su hora establecida. */
+    public static final Duration RETENTION = Duration.ofHours(24);
+
+    private final RaidJpaRepository raidRepository;
+    private final RaidConfirmationJpaRepository confirmationRepository;
+    private final GymJpaRepository gymRepository;
+    private final NivelJpaRepository nivelRepository;
+    private final PokemonRepository pokemonRepository;
+    private final RaidEventStreamRegistry eventStream;
+
+    public RaidService(RaidJpaRepository raidRepository,
+                       RaidConfirmationJpaRepository confirmationRepository,
+                       GymJpaRepository gymRepository,
+                       NivelJpaRepository nivelRepository,
+                       PokemonRepository pokemonRepository,
+                       RaidEventStreamRegistry eventStream) {
+        this.raidRepository = raidRepository;
+        this.confirmationRepository = confirmationRepository;
+        this.gymRepository = gymRepository;
+        this.nivelRepository = nivelRepository;
+        this.pokemonRepository = pokemonRepository;
+        this.eventStream = eventStream;
+    }
+
+    /**
+     * Publica una raid validando la hora contra el reloj del servidor: debe ser
+     * posterior o igual a {@code now} y no superar las 3 horas por delante.
+     * Difunde el evento {@code raid_created} a los clientes conectados.
+     */
+    @Transactional
+    public RaidResponse create(RaidCreateRequest request, String username) {
+        OffsetDateTime now = OffsetDateTime.now();
+        validateSchedule(request.raidTime(), now);
+        if (!gymRepository.existsById(request.gymId())) {
+            throw new IllegalArgumentException("El gimnasio no existe");
+        }
+        if (!nivelRepository.existsById(request.nivelId())) {
+            throw new IllegalArgumentException("El nivel no existe");
+        }
+        Raid raid = new Raid(
+                UUID.randomUUID(),
+                request.gymId(),
+                username,
+                request.bossId(),
+                request.bossName(),
+                String.join(",", request.bossTypes() == null ? List.of() : request.bossTypes()),
+                request.bossShiny(),
+                request.bossDark(),
+                request.nivelId(),
+                request.gymColor(),
+                request.weatherBoosted(),
+                request.round(),
+                request.initialConfirmed(),
+                request.raidTime(),
+                now);
+        Raid saved = raidRepository.save(raid);
+        RaidResponse response = toResponse(saved, username);
+        eventStream.broadcast(RaidEvent.created(response));
+        return response;
+    }
+
+    /**
+     * Raids activas (hora establecida + 20 minutos posterior a {@code now}), con
+     * los datos de gimnasio, nivel y sprite del jefe resueltos en lote y el
+     * conteo de confirmados marcado para el usuario actual.
+     */
+    @Transactional(readOnly = true)
+    public List<RaidResponse> listActive(String username) {
+        OffsetDateTime now = OffsetDateTime.now();
+        List<Raid> raids = raidRepository.findByRaidTimeAfter(now.minus(ACTIVE_WINDOW));
+        if (raids.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> raidIds = raids.stream().map(Raid::getId).toList();
+        Map<UUID, Long> confirmedCounts = confirmationRepository.findByRaidIdIn(raidIds).stream()
+                .collect(Collectors.groupingBy(RaidConfirmation::getRaidId, Collectors.counting()));
+        Set<UUID> confirmedByMe = confirmationRepository.findByRaidIdInAndUsername(raidIds, username).stream()
+                .map(RaidConfirmation::getRaidId)
+                .collect(Collectors.toSet());
+        Map<UUID, Gym> gyms = gymRepository.findAllById(
+                        raids.stream().map(Raid::getGymId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Gym::getId, Function.identity()));
+        Map<UUID, Nivel> niveles = nivelRepository.findAllById(
+                        raids.stream().map(Raid::getNivelId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Nivel::getId, Function.identity()));
+        Map<Integer, PokemonInfoRecord> pokemons = pokemonCatalog(raids);
+
+        return raids.stream()
+                .map(raid -> {
+                    PokemonInfoRecord pokemon = pokemons.get(raid.getBossId());
+                    int confirmedCount = (int) (raid.getInitialConfirmed()
+                            + confirmedCounts.getOrDefault(raid.getId(), 0L));
+                    return toResponse(raid,
+                            gymResponse(gyms.get(raid.getGymId())),
+                            nivelResponse(niveles.get(raid.getNivelId())),
+                            pokemon == null ? null : pokemon.spriteUrl(),
+                            pokemon == null || pokemon.sprites() == null ? null : pokemon.sprites().frontShiny(),
+                            splitTypes(raid.getBossTypes()),
+                            confirmedCount,
+                            confirmedByMe.contains(raid.getId()), username);
+                })
+                .toList();
+    }
+
+    /**
+     * Confirma la asistencia del usuario a una raid activa. Idempotente: si ya
+     * había confirmado, no duplica el conteo. Difunde
+     * {@code raid_attendance_changed} solo cuando el conteo cambia.
+     */
+    @Transactional
+    public RaidResponse confirm(UUID raidId, String username) {
+        Raid raid = requireActiveRaid(raidId);
+        boolean newlyConfirmed = !confirmationRepository.existsByRaidIdAndUsername(raidId, username);
+        if (newlyConfirmed) {
+            confirmationRepository.save(new RaidConfirmation(raidId, username, OffsetDateTime.now()));
+        }
+        RaidResponse response = toResponse(raid, username);
+        if (newlyConfirmed) {
+            eventStream.broadcast(RaidEvent.attendanceChanged(raidId, response.confirmedCount()));
+        }
+        return response;
+    }
+
+    /**
+     * Quita la confirmación de asistencia del usuario. Idempotente: si no había
+     * confirmado, no modifica el conteo ni difunde eventos.
+     */
+    @Transactional
+    public RaidResponse unconfirm(UUID raidId, String username) {
+        Raid raid = requireActiveRaid(raidId);
+        long removed = confirmationRepository.deleteByRaidIdAndUsername(raidId, username);
+        RaidResponse response = toResponse(raid, username);
+        if (removed > 0) {
+            eventStream.broadcast(RaidEvent.attendanceChanged(raidId, response.confirmedCount()));
+        }
+        return response;
+    }
+
+    /**
+     * Elimina una raid y sus confirmaciones. Solo el creador puede eliminarla;
+     * los demás usuarios reciben {@link AccessDeniedException} (403). Difunde
+     * {@code raid_deleted}.
+     */
+    @Transactional
+    public void delete(UUID raidId, String username) {
+        Raid raid = raidRepository.findById(raidId)
+                .orElseThrow(() -> new RaidNotFoundException(raidId));
+        if (!raid.getCreatedBy().equals(username)) {
+            throw new AccessDeniedException("Solo el creador de la raid puede eliminarla");
+        }
+        confirmationRepository.deleteByRaidId(raidId);
+        raidRepository.delete(raid);
+        eventStream.broadcast(RaidEvent.deleted(raidId));
+    }
+
+    /**
+     * Limpieza de retención: elimina las raids cuya hora establecida ocurrió
+     * hace más de 24 horas, junto con sus confirmaciones. La invoca el job
+     * programado ({@code RaidCleanupJob}).
+     */
+    @Transactional
+    public int cleanupExpired() {
+        OffsetDateTime cutoff = OffsetDateTime.now().minus(RETENTION);
+        List<UUID> expiredIds = raidRepository.findByRaidTimeBefore(cutoff).stream()
+                .map(Raid::getId)
+                .toList();
+        if (expiredIds.isEmpty()) {
+            return 0;
+        }
+        confirmationRepository.deleteByRaidIdIn(expiredIds);
+        raidRepository.deleteAllById(expiredIds);
+        return expiredIds.size();
+    }
+
+    /** Una raid está activa si su hora establecida más la ventana de 20 minutos es posterior a {@code now}. */
+    public boolean isActive(Raid raid, OffsetDateTime now) {
+        return raid.getRaidTime().plus(ACTIVE_WINDOW).isAfter(now);
+    }
+
+    private void validateSchedule(OffsetDateTime raidTime, OffsetDateTime now) {
+        if (raidTime == null) {
+            throw new IllegalArgumentException("La hora de la raid es obligatoria");
+        }
+        if (raidTime.isBefore(now)) {
+            throw new IllegalArgumentException(
+                    "La hora de la raid no puede ser anterior a la hora actual del servidor");
+        }
+        if (raidTime.isAfter(now.plus(MAX_SCHEDULE_AHEAD))) {
+            throw new IllegalArgumentException(
+                    "La hora de la raid no puede ser más de 3 horas posterior a la hora actual del servidor");
+        }
+    }
+
+    private Raid requireActiveRaid(UUID raidId) {
+        Raid raid = raidRepository.findById(raidId)
+                .orElseThrow(() -> new RaidNotFoundException(raidId));
+        if (!isActive(raid, OffsetDateTime.now())) {
+            throw new RaidNotFoundException("La raid no está activa o no existe");
+        }
+        return raid;
+    }
+
+    /**
+     * Respuesta de una sola raid con sus datos dependientes resueltos por
+     * consulta individual (creación, confirmación y borrado).
+     */
+    private RaidResponse toResponse(Raid raid, String username) {
+        Gym gym = gymRepository.findById(raid.getGymId()).orElse(null);
+        Nivel nivel = nivelRepository.findById(raid.getNivelId()).orElse(null);
+        PokemonInfoRecord pokemon = pokemonRepository.findById((long) raid.getBossId()).orElse(null);
+        int confirmedCount = (int) (raid.getInitialConfirmed() + confirmationRepository.countByRaidId(raid.getId()));
+        boolean confirmedByMe = confirmationRepository.existsByRaidIdAndUsername(raid.getId(), username);
+        return toResponse(raid,
+                gymResponse(gym),
+                nivelResponse(nivel),
+                pokemon == null ? null : pokemon.spriteUrl(),
+                pokemon == null || pokemon.sprites() == null ? null : pokemon.sprites().frontShiny(),
+                splitTypes(raid.getBossTypes()),
+                confirmedCount,
+                confirmedByMe, username);
+    }
+
+    private RaidResponse toResponse(Raid raid, GymResponse gym, NivelResponse nivel, String spriteUrl,
+                                    String shinySpriteUrl, List<String> bossTypes, int confirmedCount,
+                                    boolean confirmedByMe, String username) {
+        boolean canDelete = username != null && username.equals(raid.getCreatedBy());
+        return RaidResponse.of(raid, gym, nivel, spriteUrl, shinySpriteUrl, bossTypes, confirmedCount,
+                confirmedByMe, canDelete);
+    }
+
+    private Map<Integer, PokemonInfoRecord> pokemonCatalog(List<Raid> raids) {
+        Map<Integer, PokemonInfoRecord> catalog = new HashMap<>();
+        for (int bossId : raids.stream().map(Raid::getBossId).distinct().toList()) {
+            pokemonRepository.findById((long) bossId).ifPresent(pokemon -> catalog.put(bossId, pokemon));
+        }
+        return catalog;
+    }
+
+    private GymResponse gymResponse(Gym gym) {
+        return gym == null ? null : GymResponse.from(gym);
+    }
+
+    private NivelResponse nivelResponse(Nivel nivel) {
+        return nivel == null ? null : NivelResponse.from(nivel);
+    }
+
+    private List<String> splitTypes(String bossTypes) {
+        if (bossTypes == null || bossTypes.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(bossTypes.split(","))
+                .map(String::trim)
+                .filter(type -> !type.isEmpty())
+                .toList();
+    }
+}

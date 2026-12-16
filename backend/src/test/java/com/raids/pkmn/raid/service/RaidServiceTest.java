@@ -1,0 +1,367 @@
+package com.raids.pkmn.raid.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+
+import com.raids.pkmn.gym.entity.Gym;
+import com.raids.pkmn.gym.repository.GymJpaRepository;
+import com.raids.pkmn.niveles.entity.Nivel;
+import com.raids.pkmn.niveles.repository.NivelJpaRepository;
+import com.raids.pkmn.pokemon.model.PokemonInfoRecord;
+import com.raids.pkmn.pokemon.model.PokemonSprites;
+import com.raids.pkmn.pokemon.repository.PokemonRepository;
+import com.raids.pkmn.raid.entity.Raid;
+import com.raids.pkmn.raid.entity.RaidConfirmation;
+import com.raids.pkmn.raid.exception.RaidNotFoundException;
+import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
+import com.raids.pkmn.raid.repository.RaidJpaRepository;
+import com.raids.pkmn.raid.response.RaidResponse;
+import com.raids.pkmn.raid.web.RaidCreateRequest;
+
+/**
+ * Tests unitarios de {@link RaidService} (change add-raid-persistence-and-realtime,
+ * tasks 2.1, 2.3, 2.4 y 2.5): validación de horario, listado de activas,
+ * confirmaciones idempotentes, borrado por el creador y limpieza de retención.
+ */
+@ExtendWith(MockitoExtension.class)
+class RaidServiceTest {
+
+    private static final UUID GYM_ID = UUID.randomUUID();
+    private static final UUID NIVEL_ID = UUID.randomUUID();
+    private static final String USER = "ana";
+
+    @Mock
+    private RaidJpaRepository raidRepository;
+
+    @Mock
+    private RaidConfirmationJpaRepository confirmationRepository;
+
+    @Mock
+    private GymJpaRepository gymRepository;
+
+    @Mock
+    private NivelJpaRepository nivelRepository;
+
+    @Mock
+    private PokemonRepository pokemonRepository;
+
+    @Mock
+    private RaidEventStreamRegistry eventStream;
+
+    @InjectMocks
+    private RaidService raidService;
+
+    private Gym gym() {
+        return new Gym(GYM_ID, "Gym Centro", "Calle 10", "Barrancabermeja", 7.06, -73.85);
+    }
+
+    private Nivel nivel() {
+        return new Nivel(NIVEL_ID, "Nivel 5", "icono", "A", 5);
+    }
+
+    private PokemonInfoRecord pokemon() {
+        return new PokemonInfoRecord(150L, "mewtwo", List.of("psychic", "fighting"),
+                "https://sprite/front.png", new PokemonSprites("https://sprite/front.png", "https://sprite/shiny.png"));
+    }
+
+    private Raid raid(UUID id, OffsetDateTime raidTime, String createdBy) {
+        return new Raid(id, GYM_ID, createdBy, 150, "Mewtwo", "psychic,fighting",
+                false, true, NIVEL_ID, "yellow", false, 1, 2, raidTime, OffsetDateTime.now());
+    }
+
+    private RaidCreateRequest request(OffsetDateTime raidTime) {
+        return new RaidCreateRequest(GYM_ID, 150, "Mewtwo", List.of("psychic", "fighting"),
+                false, true, NIVEL_ID, "yellow", false, 1, 2, raidTime);
+    }
+
+    private void stubSingleRaidLookups(Raid raid, long confirmationCount, boolean confirmedByMe) {
+        when(gymRepository.findById(raid.getGymId())).thenReturn(Optional.of(gym()));
+        when(nivelRepository.findById(raid.getNivelId())).thenReturn(Optional.of(nivel()));
+        when(pokemonRepository.findById((long) raid.getBossId())).thenReturn(Optional.of(pokemon()));
+        when(confirmationRepository.countByRaidId(raid.getId())).thenReturn(confirmationCount);
+        when(confirmationRepository.existsByRaidIdAndUsername(raid.getId(), USER)).thenReturn(confirmedByMe);
+    }
+
+    // --- 2.1 creación validada y listado ---
+
+    @Test
+    void createWithValidSchedulePersistsAndBroadcastsRaidCreated() {
+        OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
+        Raid raid = raid(UUID.randomUUID(), raidTime, USER);
+        when(gymRepository.existsById(GYM_ID)).thenReturn(true);
+        when(nivelRepository.existsById(NIVEL_ID)).thenReturn(true);
+        when(raidRepository.save(any(Raid.class))).thenReturn(raid);
+        stubSingleRaidLookups(raid, 0, false);
+
+        RaidResponse response = raidService.create(request(raidTime), USER);
+
+        assertThat(response.id()).isEqualTo(raid.getId());
+        assertThat(response.gym().name()).isEqualTo("Gym Centro");
+        assertThat(response.nivel().descripcion()).isEqualTo("Nivel 5");
+        assertThat(response.bossTypes()).containsExactly("psychic", "fighting");
+        assertThat(response.shinySpriteUrl()).isEqualTo("https://sprite/shiny.png");
+        assertThat(response.confirmedCount()).isEqualTo(2);
+        ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
+        verify(eventStream).broadcast(captor.capture());
+        assertThat(captor.getValue().type()).isEqualTo("raid_created");
+        assertThat(captor.getValue().data()).isSameAs(response);
+    }
+
+    @Test
+    void createWithPastTimeRejectsAndDoesNotPersist() {
+        OffsetDateTime past = OffsetDateTime.now().minusMinutes(1);
+        assertThatThrownBy(() -> raidService.create(request(past), USER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("anterior");
+        verifyNoInteractions(raidRepository);
+        verifyNoInteractions(eventStream);
+    }
+
+    @Test
+    void createWithTimeMoreThanThreeHoursAheadRejects() {
+        OffsetDateTime farFuture = OffsetDateTime.now().plusHours(3).plusMinutes(1);
+        assertThatThrownBy(() -> raidService.create(request(farFuture), USER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("3 horas");
+        verifyNoInteractions(raidRepository);
+    }
+
+    @Test
+    void createAtExactlyThreeHoursAheadIsAccepted() {
+        OffsetDateTime limit = OffsetDateTime.now().plus(RaidService.MAX_SCHEDULE_AHEAD).minusSeconds(30);
+        when(gymRepository.existsById(GYM_ID)).thenReturn(true);
+        when(nivelRepository.existsById(NIVEL_ID)).thenReturn(true);
+        Raid raid = raid(UUID.randomUUID(), limit, USER);
+        when(raidRepository.save(any(Raid.class))).thenReturn(raid);
+        stubSingleRaidLookups(raid, 0, false);
+
+        assertThat(raidService.create(request(limit), USER).id()).isNotNull();
+    }
+
+    @Test
+    void createWithUnknownGymOrNivelRejects() {
+        OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
+        when(gymRepository.existsById(GYM_ID)).thenReturn(false);
+        assertThatThrownBy(() -> raidService.create(request(raidTime), USER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("gimnasio");
+
+        when(gymRepository.existsById(GYM_ID)).thenReturn(true);
+        when(nivelRepository.existsById(NIVEL_ID)).thenReturn(false);
+        assertThatThrownBy(() -> raidService.create(request(raidTime), USER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("nivel");
+        verifyNoInteractions(eventStream);
+    }
+
+    @Test
+    void listActiveReturnsOnlyRaidsInsideTheWindowWithCountsAndMineFlag() {
+        OffsetDateTime now = OffsetDateTime.now();
+        Raid first = raid(UUID.randomUUID(), now.plusMinutes(30), "ana");
+        Raid second = raid(UUID.randomUUID(), now.minusMinutes(10), "luis");
+        when(raidRepository.findByRaidTimeAfter(any(OffsetDateTime.class))).thenReturn(List.of(first, second));
+        when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of(
+                new RaidConfirmation(first.getId(), "pedro", now),
+                new RaidConfirmation(first.getId(), "luis", now),
+                new RaidConfirmation(second.getId(), "pedro", now)));
+        when(confirmationRepository.findByRaidIdInAndUsername(anyList(), eq(USER)))
+                .thenReturn(List.of(new RaidConfirmation(second.getId(), USER, now)));
+        when(gymRepository.findAllById(any())).thenReturn(List.of(gym()));
+        when(nivelRepository.findAllById(any())).thenReturn(List.of(nivel()));
+        when(pokemonRepository.findById(150L)).thenReturn(Optional.of(pokemon()));
+
+        List<RaidResponse> result = raidService.listActive(USER);
+
+        assertThat(result).hasSize(2);
+        RaidResponse firstResponse = result.stream().filter(r -> r.id().equals(first.getId())).findFirst().orElseThrow();
+        RaidResponse secondResponse = result.stream().filter(r -> r.id().equals(second.getId())).findFirst().orElseThrow();
+        // initial_confirmed (2) + confirmaciones en la app (2 y 1).
+        assertThat(firstResponse.confirmedCount()).isEqualTo(4);
+        assertThat(firstResponse.confirmedByMe()).isFalse();
+        assertThat(secondResponse.confirmedCount()).isEqualTo(3);
+        assertThat(secondResponse.confirmedByMe()).isTrue();
+        // El corte enviado al repositorio es now - 20 minutos (excluye inactivas).
+        ArgumentCaptor<OffsetDateTime> cutoff = ArgumentCaptor.forClass(OffsetDateTime.class);
+        verify(raidRepository).findByRaidTimeAfter(cutoff.capture());
+        assertThat(cutoff.getValue()).isBetween(now.minusMinutes(21), now.minusMinutes(19));
+    }
+
+    // --- 2.3 confirmación por usuario ---
+
+    @Test
+    void confirmActiveRaidSavesConfirmationAndBroadcastsAttendance() {
+        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
+        // Primera llamada (comprobación en confirm): aún no confirmado; segunda
+        // (toResponse): ya confirmado tras el save.
+        when(confirmationRepository.existsByRaidIdAndUsername(raid.getId(), USER)).thenReturn(false, true);
+        when(gymRepository.findById(raid.getGymId())).thenReturn(Optional.of(gym()));
+        when(nivelRepository.findById(raid.getNivelId())).thenReturn(Optional.of(nivel()));
+        when(pokemonRepository.findById((long) raid.getBossId())).thenReturn(Optional.of(pokemon()));
+        when(confirmationRepository.countByRaidId(raid.getId())).thenReturn(3L);
+
+        RaidResponse response = raidService.confirm(raid.getId(), USER);
+
+        verify(confirmationRepository).save(any(RaidConfirmation.class));
+        assertThat(response.confirmedCount()).isEqualTo(5); // initial 2 + 3 confirmaciones
+        assertThat(response.confirmedByMe()).isTrue();
+        ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
+        verify(eventStream).broadcast(captor.capture());
+        assertThat(captor.getValue().type()).isEqualTo("raid_attendance_changed");
+        assertThat(captor.getValue().data())
+                .isEqualTo(new RaidEvent.AttendancePayload(raid.getId(), 5));
+    }
+
+    @Test
+    void confirmWhenAlreadyConfirmedDoesNotDuplicateNorBroadcast() {
+        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
+        when(confirmationRepository.existsByRaidIdAndUsername(raid.getId(), USER)).thenReturn(true);
+        stubSingleRaidLookups(raid, 3, true);
+
+        raidService.confirm(raid.getId(), USER);
+
+        verify(confirmationRepository, never()).save(any(RaidConfirmation.class));
+        verifyNoInteractions(eventStream);
+    }
+
+    @Test
+    void confirmInactiveRaidReturnsNotFound() {
+        Raid inactive = raid(UUID.randomUUID(), OffsetDateTime.now().minusMinutes(21), "luis");
+        when(raidRepository.findById(inactive.getId())).thenReturn(Optional.of(inactive));
+
+        assertThatThrownBy(() -> raidService.confirm(inactive.getId(), USER))
+                .isInstanceOf(RaidNotFoundException.class)
+                .hasMessageContaining("no está activa");
+        verifyNoInteractions(eventStream);
+    }
+
+    @Test
+    void confirmMissingRaidReturnsNotFound() {
+        UUID missing = UUID.randomUUID();
+        when(raidRepository.findById(missing)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> raidService.confirm(missing, USER))
+                .isInstanceOf(RaidNotFoundException.class);
+    }
+
+    @Test
+    void unconfirmRemovesConfirmationAndBroadcastsAttendance() {
+        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
+        when(confirmationRepository.deleteByRaidIdAndUsername(raid.getId(), USER)).thenReturn(1L);
+        stubSingleRaidLookups(raid, 2, false);
+
+        RaidResponse response = raidService.unconfirm(raid.getId(), USER);
+
+        assertThat(response.confirmedCount()).isEqualTo(4); // initial 2 + 2
+        assertThat(response.confirmedByMe()).isFalse();
+        ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
+        verify(eventStream).broadcast(captor.capture());
+        assertThat(captor.getValue().type()).isEqualTo("raid_attendance_changed");
+        assertThat(captor.getValue().data())
+                .isEqualTo(new RaidEvent.AttendancePayload(raid.getId(), 4));
+    }
+
+    @Test
+    void unconfirmWithoutPreviousConfirmationIsIdempotent() {
+        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
+        when(confirmationRepository.deleteByRaidIdAndUsername(raid.getId(), USER)).thenReturn(0L);
+        stubSingleRaidLookups(raid, 2, false);
+
+        RaidResponse response = raidService.unconfirm(raid.getId(), USER);
+
+        assertThat(response.confirmedCount()).isEqualTo(4);
+        verifyNoInteractions(eventStream);
+    }
+
+    // --- 2.4 borrado por el creador ---
+
+    @Test
+    void deleteByOwnerRemovesRaidAndConfirmationsAndBroadcasts() {
+        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), USER);
+        when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
+
+        raidService.delete(raid.getId(), USER);
+
+        verify(confirmationRepository).deleteByRaidId(raid.getId());
+        verify(raidRepository).delete(raid);
+        ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
+        verify(eventStream).broadcast(captor.capture());
+        assertThat(captor.getValue().type()).isEqualTo("raid_deleted");
+        assertThat(captor.getValue().data()).isEqualTo(new RaidEvent.DeletedPayload(raid.getId()));
+    }
+
+    @Test
+    void deleteByNonOwnerIsForbidden() {
+        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
+
+        assertThatThrownBy(() -> raidService.delete(raid.getId(), USER))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(raidRepository, never()).delete(any(Raid.class));
+        verifyNoInteractions(eventStream);
+    }
+
+    @Test
+    void deleteMissingRaidReturnsNotFound() {
+        UUID missing = UUID.randomUUID();
+        when(raidRepository.findById(missing)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> raidService.delete(missing, USER))
+                .isInstanceOf(RaidNotFoundException.class);
+    }
+
+    // --- 2.5 limpieza programada ---
+
+    @Test
+    void cleanupExpiredRemovesOnlyExpiredRaidsAndTheirConfirmations() {
+        OffsetDateTime now = OffsetDateTime.now();
+        Raid expired1 = raid(UUID.randomUUID(), now.minusHours(25), "ana");
+        Raid expired2 = raid(UUID.randomUUID(), now.minusHours(30), "luis");
+        when(raidRepository.findByRaidTimeBefore(any(OffsetDateTime.class)))
+                .thenReturn(List.of(expired1, expired2));
+
+        int removed = raidService.cleanupExpired();
+
+        assertThat(removed).isEqualTo(2);
+        List<UUID> expectedIds = List.of(expired1.getId(), expired2.getId());
+        verify(confirmationRepository).deleteByRaidIdIn(expectedIds);
+        verify(raidRepository).deleteAllById(expectedIds);
+        // El corte es now - 24 horas.
+        ArgumentCaptor<OffsetDateTime> cutoff = ArgumentCaptor.forClass(OffsetDateTime.class);
+        verify(raidRepository).findByRaidTimeBefore(cutoff.capture());
+        assertThat(cutoff.getValue()).isBetween(now.minusHours(24), now.minusHours(24).plus(1, ChronoUnit.MINUTES));
+    }
+
+    @Test
+    void cleanupExpiredWithNothingToDoChangesNothing() {
+        when(raidRepository.findByRaidTimeBefore(any(OffsetDateTime.class))).thenReturn(List.of());
+
+        assertThat(raidService.cleanupExpired()).isZero();
+        verify(confirmationRepository, never()).deleteByRaidIdIn(anyList());
+        verify(raidRepository, never()).deleteAllById(anyList());
+    }
+}
