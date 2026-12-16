@@ -124,6 +124,9 @@ import { GymSelectionService } from '../../service/gym-selection.service';
       position: relative;
       cursor: pointer;
       border-radius: var(--rp-radius-md);
+      /* Superficie semitransparente del lenguaje fractal (ambos temas). */
+      background: var(--rp-surface);
+      border: 1px solid var(--rp-outline);
       box-shadow: var(--rp-elevation-1);
       transition:
         box-shadow var(--rp-transition-normal),
@@ -183,6 +186,9 @@ import { GymSelectionService } from '../../service/gym-selection.service';
       flex-direction: column;
       gap: 8px;
       align-items: flex-end;
+    }
+    .gym-actions button {
+      border-radius: var(--rp-radius-pill);
     }
     .state {
       display: flex;

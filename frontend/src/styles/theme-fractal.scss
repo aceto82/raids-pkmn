@@ -1,0 +1,179 @@
+// Tema fractal (change ui-redesign-dark-hybrid).
+//
+// Sistema de diseño compartido por ambos temas: tipografía Inter, radios,
+// acento violeta y estructura fractal-glass. Paletas:
+//   - dark:  fondo negro casi puro (#05010d) con superposiciones blanco-alpha.
+//   - light: derivada del oscuro invirtiendo las superposiciones (mismos
+//            alfas sobre base clara derivada del fondo oscuro).
+//
+// ThemeService aplica el atributo `data-theme` y `color-scheme` en la raíz
+// del documento; solo las paletas se scopean por tema, los tokens compartidos
+// y los overrides de Material viven en :root / global para que ambos temas
+// los hereden.
+
+:root {
+  // Tipografía compartida: tokens tipográficos M3 en Inter.
+  --mat-sys-display-large-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-display-medium-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-display-small-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-headline-large-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-headline-medium-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-headline-small-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-title-large-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-title-medium-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-title-small-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-body-large-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-body-medium-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-body-small-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-label-large-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-label-medium-font: 'Inter', 'Roboto', sans-serif;
+  --mat-sys-label-small-font: 'Inter', 'Roboto', sans-serif;
+
+  // Radios compartidos (Raycast: 6/10/20px y pill).
+  --rp-radius-sm: 6px;
+  --rp-radius-md: 10px;
+  --rp-radius-lg: 20px;
+  --rp-radius-pill: 9999px;
+
+  // Acento violeta compartido (diseño fractal-glass).
+  --rp-accent: #611dd0;
+  --rp-accent-bright: #8b5cf6;
+  --mat-sys-primary: #6d28d9;
+  --mat-sys-on-primary: #ffffff;
+}
+
+html[data-theme='dark'] {
+  // Paleta oscuro: base negro casi puro con superposiciones blanco-alpha.
+  --rp-bg: #05010d;
+  --rp-bg-2: #070316;
+  --rp-surface: rgba(255, 255, 255, 0.05);
+  --rp-surface-strong: rgba(255, 255, 255, 0.1);
+  --rp-outline: rgba(255, 255, 255, 0.16);
+  --rp-text: rgba(255, 255, 255, 0.92);
+  --rp-text-muted: rgba(255, 255, 255, 0.6);
+  --rp-text-faint: rgba(255, 255, 255, 0.4);
+  --rp-btn-primary-bg: #e9e4f5;
+  --rp-btn-primary-fg: #17102a;
+  --rp-header-bg: rgba(7, 3, 22, 0.55);
+  --rp-halo-strong: rgba(97, 29, 208, 0.45);
+  --rp-halo-soft: rgba(139, 92, 246, 0.22);
+  --rp-strip: rgba(255, 255, 255, 0.07);
+
+  // Superficies M3 casi negras (Raycast: #05010d / #191919).
+  --mat-sys-background: #05010d;
+  --mat-sys-surface: #0a0616;
+  --mat-sys-surface-container-lowest: #070312;
+  --mat-sys-surface-container-low: #0d0819;
+  --mat-sys-surface-container: #120d20;
+  --mat-sys-surface-container-high: #181228;
+  --mat-sys-surface-container-highest: #1e1730;
+  --mat-sys-on-surface: rgba(255, 255, 255, 0.92);
+  --mat-sys-on-surface-variant: rgba(255, 255, 255, 0.6);
+  --mat-sys-outline: rgba(255, 255, 255, 0.28);
+  --mat-sys-outline-variant: rgba(255, 255, 255, 0.12);
+  --mat-sys-primary-container: #2b1a4e;
+  --mat-sys-on-primary-container: #e6dcff;
+
+  --rp-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --rp-elevation-2: 0 2px 6px rgba(0, 0, 0, 0.5), 0 6px 16px rgba(0, 0, 0, 0.4);
+  --rp-elevation-3: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme='light'] {
+  // Paleta claro DERIVADA del oscuro: mismos alfas de superposición,
+  // invertidos sobre base clara derivada del fondo oscuro.
+  --rp-bg: #f6f4fb;
+  --rp-bg-2: #ffffff;
+  --rp-surface: rgba(7, 3, 22, 0.05);
+  --rp-surface-strong: rgba(7, 3, 22, 0.1);
+  --rp-outline: rgba(7, 3, 22, 0.16);
+  --rp-text: rgba(7, 3, 22, 0.92);
+  --rp-text-muted: rgba(7, 3, 22, 0.6);
+  --rp-text-faint: rgba(7, 3, 22, 0.4);
+  --rp-btn-primary-bg: #6d28d9;
+  --rp-btn-primary-fg: #ffffff;
+  --rp-header-bg: rgba(246, 244, 251, 0.7);
+  --rp-halo-strong: rgba(97, 29, 208, 0.16);
+  --rp-halo-soft: rgba(139, 92, 246, 0.1);
+  --rp-strip: rgba(7, 3, 22, 0.04);
+
+  // Superficies M3 claras derivadas de la base clara.
+  --mat-sys-background: #f6f4fb;
+  --mat-sys-surface: #fbfaff;
+  --mat-sys-surface-container-lowest: #ffffff;
+  --mat-sys-surface-container-low: #f2f0f8;
+  --mat-sys-surface-container: #eceaf4;
+  --mat-sys-surface-container-high: #e6e3f0;
+  --mat-sys-surface-container-highest: #e0dcea;
+  --mat-sys-on-surface: rgba(7, 3, 22, 0.92);
+  --mat-sys-on-surface-variant: rgba(7, 3, 22, 0.6);
+  --mat-sys-outline: rgba(7, 3, 22, 0.28);
+  --mat-sys-outline-variant: rgba(7, 3, 22, 0.12);
+  --mat-sys-primary-container: #e6dcff;
+  --mat-sys-on-primary-container: #2b1a4e;
+
+  --rp-elevation-1: 0 1px 2px rgba(23, 16, 42, 0.08), 0 1px 3px rgba(23, 16, 42, 0.06);
+  --rp-elevation-2: 0 2px 6px rgba(23, 16, 42, 0.1), 0 4px 12px rgba(23, 16, 42, 0.08);
+  --rp-elevation-3: 0 8px 24px rgba(23, 16, 42, 0.12);
+}
+
+// Fondo general: base + halo violeta que evoca el ellipse del diseño
+// fractal-glass, en ambos temas.
+html[data-theme='dark'] body {
+  background:
+    radial-gradient(900px 420px at 75% -10%, var(--rp-halo-soft), transparent 70%),
+    var(--rp-bg);
+  color: var(--rp-text);
+}
+html[data-theme='light'] body {
+  background:
+    radial-gradient(900px 420px at 75% -10%, var(--rp-halo-strong), transparent 70%),
+    var(--rp-bg);
+  color: var(--rp-text);
+}
+
+// Overrides de Material contra los tokens --rp-* (compartidos por tema).
+// Los elementos internos de M3 pertenecen a la encapsulación de Material,
+// por eso estas reglas viven en la hoja global.
+
+// Inputs y buscador: superficie semitransparente y radios redondeados.
+.mat-mdc-form-field-flex {
+  background: var(--rp-surface);
+  border-radius: var(--rp-radius-sm);
+}
+.mat-mdc-input-element::placeholder {
+  color: var(--rp-text-faint);
+}
+
+// Campos de formulario (buscador y raid): radios redondeados del lenguaje
+// Raycast, coherentes con la superficie del flex interior.
+.mat-mdc-form-field-wrapper {
+  border-radius: var(--rp-radius-sm);
+}
+.mat-mdc-form-field-outline-start {
+  border-top-left-radius: var(--rp-radius-sm);
+  border-bottom-left-radius: var(--rp-radius-sm);
+}
+.mat-mdc-form-field-outline-end {
+  border-top-right-radius: var(--rp-radius-sm);
+  border-bottom-right-radius: var(--rp-radius-sm);
+}
+
+// Paneles de select/autocomplete sobre la base del tema.
+.mat-mdc-select-panel,
+.mat-mdc-autocomplete-panel {
+  background: var(--rp-bg-2);
+  border-radius: var(--rp-radius-md);
+}
+
+// Botón primario de alto contraste: claro con texto oscuro en dark,
+// violeta con texto blanco en light.
+.mat-mdc-unelevated-button.mat-primary,
+.mat-mdc-raised-button.mat-primary {
+  background: var(--rp-btn-primary-bg);
+  color: var(--rp-btn-primary-fg);
+}
+.mat-mdc-unelevated-button.mat-primary:hover,
+.mat-mdc-raised-button.mat-primary:hover {
+  filter: brightness(0.94);
+}
