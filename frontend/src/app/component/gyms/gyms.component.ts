@@ -69,18 +69,24 @@ import { GymSelectionService } from '../../service/gym-selection.service';
         <div class="gym-grid">
           @for (gym of filteredGyms(); track gym.id) {
             <mat-card matRipple class="gym-card" (click)="select(gym)">
-              <div class="gym-accent" aria-hidden="true"></div>
-              <div class="gym-body">
-                <div class="gym-info">
-                  <h2>{{ gym.name }}</h2>
-                  <p class="address">{{ gym.address }}</p>
-                  <p class="city">{{ gym.city }}</p>
-                  <p class="coords">Coordenadas: {{ gym.coordinates.latitude }}, {{ gym.coordinates.longitude }}</p>
-                </div>
-                <div class="gym-actions">
-                  <button mat-stroked-button (click)="select(gym); $event.stopPropagation()">Seleccionar</button>
-                  <button mat-button (click)="copyCoordinates(gym); $event.stopPropagation()">Copiar coords</button>
-                </div>
+              <div class="gym-head">
+                <span class="gym-icon" aria-hidden="true">
+                  <mat-icon>place</mat-icon>
+                </span>
+                <h2 class="gym-title">{{ gym.name }}</h2>
+                <button class="gym-select" (click)="select(gym); $event.stopPropagation()">Seleccionar</button>
+              </div>
+              <p class="gym-desc">{{ gym.address }}</p>
+              <div class="gym-meta">
+                <span class="meta-item">
+                  <mat-icon class="meta-icon" aria-hidden="true">location_city</mat-icon>
+                  {{ gym.city }}
+                </span>
+                <span class="meta-item">
+                  <mat-icon class="meta-icon" aria-hidden="true">pin_drop</mat-icon>
+                  {{ gym.coordinates.latitude }}, {{ gym.coordinates.longitude }}
+                </span>
+                <button class="gym-copy" (click)="copyCoordinates(gym); $event.stopPropagation()">Copiar coords</button>
               </div>
             </mat-card>
           }
@@ -120,27 +126,21 @@ import { GymSelectionService } from '../../service/gym-selection.service';
       gap: 16px;
     }
 
+    /* Card completa (variante B del diseño Raycast 3003:974): ícono + título
+       + acción arriba, descripción y fila de métricas abajo, contra los
+       tokens fractal (ambos temas). */
     .gym-card {
       position: relative;
       cursor: pointer;
       border-radius: var(--rp-radius-md);
-      /* Superficie semitransparente del lenguaje fractal (ambos temas). */
       background: var(--rp-surface);
       border: 1px solid var(--rp-outline);
       box-shadow: var(--rp-elevation-1);
+      padding: 20px 24px;
       transition:
         box-shadow var(--rp-transition-normal),
         transform var(--rp-transition-normal);
       overflow: hidden;
-    }
-
-    /* Indicador de acento neutral (D3): el modelo Gym no expone color de equipo. */
-    .gym-accent {
-      position: absolute;
-      inset: 0 auto 0 0;
-      width: 4px;
-      background: var(--mat-sys-primary);
-      border-radius: 0 4px 4px 0;
     }
 
     /* Hover: elevación + desplazamiento, solo en dispositivos con mouse. */
@@ -157,38 +157,87 @@ import { GymSelectionService } from '../../service/gym-selection.service';
       box-shadow: var(--rp-elevation-1);
     }
 
-    .gym-body {
+    .gym-head {
       display: flex;
-      justify-content: space-between;
       align-items: center;
       gap: 16px;
-      padding: 4px;
     }
-    .gym-info h2 {
-      margin: 0 0 6px;
-      font-size: 1.15rem;
+
+    /* Ícono de acento (D2): el modelo Gym no expone color de equipo, así que
+       el indicador discreto del acento vive en el ícono. */
+    .gym-icon {
+      flex: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #8b5cf6, var(--rp-accent));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+    }
+    .gym-icon mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+
+    .gym-title {
+      margin: 0;
+      flex: 1;
+      font-size: 16px;
       font-weight: 600;
+      color: var(--rp-text);
     }
-    .gym-info p {
-      margin: 2px 0;
-      font-size: 0.92rem;
+
+    .gym-select {
+      flex: none;
+      border: none;
+      border-radius: var(--rp-radius-sm);
+      background: var(--rp-surface-strong);
+      color: var(--rp-text);
+      padding: 8px 18px;
+      font: 500 14px 'Inter', 'Roboto', sans-serif;
+      letter-spacing: 0.2px;
+      cursor: pointer;
     }
-    .city {
-      opacity: 0.85;
+
+    .gym-desc {
+      margin: 12px 0 0;
+      font-size: 15px;
+      color: var(--rp-text-muted);
     }
-    .coords {
-      font-size: 0.82rem;
-      opacity: 0.65;
+
+    .gym-meta {
+      margin: 16px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--rp-text-muted);
       font-variant-numeric: tabular-nums;
     }
-    .gym-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      align-items: flex-end;
+    .meta-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+      opacity: 0.8;
     }
-    .gym-actions button {
+
+    .gym-copy {
+      margin-left: auto;
+      border: 1px solid var(--rp-outline);
+      background: transparent;
+      color: var(--rp-text-muted);
       border-radius: var(--rp-radius-pill);
+      padding: 5px 12px;
+      font: 500 12px 'Inter', 'Roboto', sans-serif;
+      cursor: pointer;
     }
     .state {
       display: flex;
