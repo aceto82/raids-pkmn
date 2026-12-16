@@ -1,3 +1,5 @@
+import { PokemonTypeName } from './pokemon-type-colors';
+
 /**
  * Colores de gimnasio de Pokémon GO y su emoji correspondiente.
  */
@@ -16,13 +18,41 @@ export const GYM_COLOR_EMOJI: Record<GymColor, string> = {
 export interface RaidFormData {
   bossId: number;
   bossName: string;
+  /** Tipos del jefe (claves en inglés); alimentan los iconos de clima del formato. */
+  bossTypes: string[];
   bossShiny: boolean;
   bossOscuro: boolean;
   levelId: string;
   gymColor: GymColor;
-  weather: string;
+  /** El jefe está potenciado por el clima (checkbox "Clima potenciado"). */
+  weatherBoosted: boolean;
   round: number;
   mapUrl: boolean;
   time: string;
   confirmed: number;
 }
+
+/**
+ * Icono del clima que potenciada cada tipo de Pokémon en Pokémon GO
+ * (tabla de condiciones meteorológicas confirmada por el usuario, design D3).
+ */
+export const WEATHER_BOOST_ICONS: Readonly<Record<PokemonTypeName, string>> = {
+  grass: '☀️',
+  fire: '☀️',
+  ground: '☀️',
+  normal: '⛅',
+  rock: '⛅',
+  fairy: '☁️',
+  fighting: '☁️',
+  poison: '☁️',
+  flying: '🌬️',
+  dragon: '🌬️',
+  psychic: '🌬️',
+  water: '🌧️',
+  electric: '🌧️',
+  bug: '🌧️',
+  dark: '🌫️',
+  ghost: '🌫️',
+  ice: '❄️',
+  steel: '❄️',
+};

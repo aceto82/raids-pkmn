@@ -1,4 +1,4 @@
-import { FormatService, formatTime12h, buildMapUrl } from './format.service';
+import { FormatService, formatTime12h, buildMapUrl, weatherBoostIcons } from './format.service';
 import { Gym } from '../models/gym';
 import { Nivel } from '../models/nivel';
 import { RaidFormData } from '../models/raid-form';
@@ -24,11 +24,12 @@ describe('FormatService', () => {
   const baseData: RaidFormData = {
     bossId: 1,
     bossName: 'Charizard',
+    bossTypes: [],
     bossShiny: false,
     bossOscuro: false,
     levelId: '3996a99c-2151-50b0-b8a6-108de0bd3c61',
     gymColor: 'yellow',
-    weather: '',
+    weatherBoosted: false,
     round: 0,
     mapUrl: false,
     time: '21:30',
@@ -43,7 +44,6 @@ describe('FormatService', () => {
     it('genera el texto completo con todas las secciones opcionales', () => {
       const data: RaidFormData = {
         ...baseData,
-        weather: 'Soleado',
         round: 2,
         mapUrl: true,
         confirmed: 3,
@@ -60,13 +60,23 @@ describe('FormatService', () => {
           'Gimnasio: Gimnasio Central 💛',
           'Hora: 9:30 PM',
           'Coordenadas: 40.4153, -3.6845',
-          'Clima: Soleado',
           'Ronda: 2',
           `Mapa: ${buildMapUrl(gym)}`,
           'Confirmados: 3',
           'Confirma tu asistencia',
         ].join('\n'),
       );
+    });
+
+    it('no incluye ninguna línea Clima aunque el clima esté potenciado', () => {
+      const text = service.buildFormat(
+        { ...baseData, weatherBoosted: true, bossTypes: ['fire'] },
+        gym,
+        nivel,
+      );
+
+      expect(text).not.toContain('Clima:');
+      expect(text).toContain('Jefe: Charizard ⬆️☀️');
     });
 
     it('omite las secciones opcionales cuando no están activas', () => {
@@ -98,6 +108,50 @@ describe('FormatService', () => {
       expect(text).toContain('Jefe: Charizard oscuro ✨');
     });
 
+    it('añade el icono de clima de un único tipo', () => {
+      const text = service.buildFormat({ ...baseData, weatherBoosted: true, bossTypes: ['fire'] }, gym, nivel);
+
+      expect(text).toContain('Jefe: Charizard ⬆️☀️');
+    });
+
+    it('añade un icono por tipo cuando los climas son distintos', () => {
+      const text = service.buildFormat(
+        { ...baseData, weatherBoosted: true, bossTypes: ['water', 'psychic'] },
+        gym,
+        nivel,
+      );
+
+      expect(text).toContain('Jefe: Charizard ⬆️🌧️🌬️');
+    });
+
+    it('deduplica el icono cuando los dos tipos comparten clima', () => {
+      const text = service.buildFormat(
+        { ...baseData, weatherBoosted: true, bossTypes: ['fire', 'grass'] },
+        gym,
+        nivel,
+      );
+
+      expect(text).toContain('Jefe: Charizard ⬆️☀️');
+      expect(text).not.toContain('☀️☀️');
+    });
+
+    it('no añade símbolos de clima cuando el checkbox está inactivo', () => {
+      const text = service.buildFormat({ ...baseData, bossTypes: ['fire'] }, gym, nivel);
+
+      expect(text).toContain('Jefe: Charizard');
+      expect(text).not.toContain('⬆️');
+    });
+
+    it('combina oscuro, shiny y clima en el orden correcto', () => {
+      const text = service.buildFormat(
+        { ...baseData, bossOscuro: true, bossShiny: true, weatherBoosted: true, bossTypes: ['ice'] },
+        gym,
+        nivel,
+      );
+
+      expect(text).toContain('Jefe: Charizard oscuro ✨ ⬆️❄️');
+    });
+
     it('usa el emoji correcto según el color del gimnasio', () => {
       expect(service.buildFormat({ ...baseData, gymColor: 'blue' }, gym, nivel)).toContain('Gimnasio: Gimnasio Central 💙');
       expect(service.buildFormat({ ...baseData, gymColor: 'red' }, gym, nivel)).toContain('Gimnasio: Gimnasio Central ❤');
@@ -120,6 +174,24 @@ describe('FormatService', () => {
 
     it('maneja mediodía (12:xx -> 12:xx PM)', () => {
       expect(formatTime12h('12:00')).toBe('12:00 PM');
+    });
+  });
+
+  describe('weatherBoostIcons', () => {
+    it('mapea un tipo a su icono de clima', () => {
+      expect(weatherBoostIcons(['electric'])).toBe('🌧️');
+      expect(weatherBoostIcons(['fairy'])).toBe('☁️');
+      expect(weatherBoostIcons(['dark'])).toBe('🌫️');
+    });
+
+    it('devuelve un icono por tipo, deduplicados', () => {
+      expect(weatherBoostIcons(['water', 'psychic'])).toBe('🌧️🌬️');
+      expect(weatherBoostIcons(['fire', 'grass'])).toBe('☀️');
+    });
+
+    it('ignora tipos desconocidos y vacío', () => {
+      expect(weatherBoostIcons(['desconocido'])).toBe('');
+      expect(weatherBoostIcons([])).toBe('');
     });
   });
 
