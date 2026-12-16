@@ -15,12 +15,18 @@ export class GymsService {
   private readonly baseUrl = environment.backendUrl;
 
   /**
-   * Lista paginada de gimnasios.
+   * Lista paginada de gimnasios con búsqueda opcional de texto y filtrado
+   * opcional por ciudad (change paginate-gyms-list).
    */
-  listGyms(page = 0, size = 50): Observable<GymPageResponse> {
-    return this.http.get<GymPageResponse>(`${this.baseUrl}/api/v1/gyms`, {
-      params: { page, size },
-    });
+  listGyms(page = 0, size = 8, search?: string, city?: string): Observable<GymPageResponse> {
+    const params: { page: number; size: number; search?: string; city?: string } = { page, size };
+    if (search) {
+      params.search = search;
+    }
+    if (city) {
+      params.city = city;
+    }
+    return this.http.get<GymPageResponse>(`${this.baseUrl}/api/v1/gyms`, { params });
   }
 
   /**

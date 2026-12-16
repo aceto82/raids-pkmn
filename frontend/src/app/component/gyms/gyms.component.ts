@@ -64,7 +64,7 @@ import { GymSelectionService } from '../../service/gym-selection.service';
           <mat-icon class="state-icon" aria-hidden="true">cloud_off</mat-icon>
           <p>No se pudo cargar la lista de gimnasios.</p>
         </div>
-      } @else if (filteredGyms().length === 0) {
+      } @else if (gyms().length === 0) {
         <div class="state empty">
           <mat-icon class="state-icon" aria-hidden="true">search_off</mat-icon>
           @if (search()) {
@@ -75,7 +75,7 @@ import { GymSelectionService } from '../../service/gym-selection.service';
         </div>
       } @else {
         <div class="gym-grid">
-          @for (gym of filteredGyms(); track gym.id) {
+          @for (gym of gyms(); track gym.id) {
             <mat-card matRipple class="gym-card" (click)="select(gym)">
               <div class="gym-head">
                 <span class="gym-icon" aria-hidden="true">
@@ -99,6 +99,38 @@ import { GymSelectionService } from '../../service/gym-selection.service';
             </mat-card>
           }
         </div>
+        <!-- Paginador al estilo del diseño Raycast (nodo 3003:735):
+             ventana de números, raya separadora, total y chevron prev/next. -->
+        @if (totalPages() > 1) {
+          <nav class="pager" aria-label="Paginación de gimnasios">
+            <button
+              class="pager-chevron"
+              (click)="gotoPage(page() - 1)"
+              [disabled]="page() === 0"
+              aria-label="Página anterior"
+            >
+              <mat-icon>chevron_left</mat-icon>
+            </button>
+            @if (hasLeadingGap()) {
+              <span class="pager-dash" aria-hidden="true"></span>
+            }
+            @for (p of pageWindow(); track p) {
+              <button class="pager-number" [class.active]="p === page()" (click)="gotoPage(p)">{{ p + 1 }}</button>
+            }
+            @if (hasTrailingGap()) {
+              <span class="pager-dash" aria-hidden="true"></span>
+              <button class="pager-number" (click)="gotoPage(totalPages() - 1)">{{ totalPages() }}</button>
+            }
+            <button
+              class="pager-chevron"
+              (click)="gotoPage(page() + 1)"
+              [disabled]="page() === totalPages() - 1"
+              aria-label="Página siguiente"
+            >
+              <mat-icon>chevron_right</mat-icon>
+            </button>
+          </nav>
+        }
       }
     </div>
   `,
@@ -144,6 +176,56 @@ import { GymSelectionService } from '../../service/gym-selection.service';
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+
+    /* Paginador Raycast: página activa como cuadrado relleno, inactivas
+       en texto apagado, raya separadora y chevrons en los extremos. */
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 24px;
+    }
+    .pager-number {
+      min-width: 32px;
+      height: 32px;
+      padding: 0 8px;
+      border: none;
+      border-radius: var(--rp-radius-sm);
+      background: transparent;
+      color: var(--rp-text-muted);
+      font: 500 14px 'Inter', 'Roboto', sans-serif;
+      cursor: pointer;
+    }
+    .pager-number:hover {
+      color: var(--rp-text);
+    }
+    .pager-number.active {
+      background: var(--rp-surface-strong);
+      color: var(--rp-text);
+    }
+    .pager-dash {
+      width: 40px;
+      height: 2px;
+      border-radius: 1px;
+      background: var(--rp-outline);
+    }
+    .pager-chevron {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      background: transparent;
+      color: var(--rp-text-muted);
+      cursor: pointer;
+    }
+    .pager-chevron:hover:not(:disabled) {
+      color: var(--rp-text);
+    }
+    .pager-chevron:disabled {
+      opacity: 0.35;
+      cursor: default;
     }
 
     /* Grid responsivo: 1 columna en móvil, 2 en escritorio (D2). */
@@ -321,41 +403,76 @@ export class GymsComponent {
     }
   }
 
+  /** Registros por página por defecto del listado (change paginate-gyms-list). */
+  private static readonly PAGE_SIZE = 8;
+
+  /** Retardo del debounce de búsqueda antes de consultar el servidor (ms). */
+  private static readonly SEARCH_DEBOUNCE_MS = 300;
+
   loading = signal(true);
   error = signal(false);
   gyms = signal<Gym[]>([]);
   search = signal('');
+  page = signal(0);
+  totalPages = signal(0);
 
-  /** Gimnasios filtrados por nombre o dirección (sin distinguir mayúsculas). */
-  filteredGyms = computed(() => {
-    const term = this.search().trim().toLowerCase();
-    if (!term) {
-      return this.gyms();
-    }
-    return this.gyms().filter((g) =>
-      g.name.toLowerCase().includes(term) || g.address.toLowerCase().includes(term),
-    );
-  });
+  private searchTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     this.loadGyms();
   }
 
+  /**
+   * Escribe un término de búsqueda en servidor: resetea a la página 0 y
+   * aplica debounce para no disparar una petición por tecla.
+   */
   onSearchInput(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
+    this.page.set(0);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.loadGyms(), GymsComponent.SEARCH_DEBOUNCE_MS);
   }
 
+  /**
+   * Navega a una página de la paginación del listado.
+   */
+  gotoPage(page: number): void {
+    this.page.set(page);
+    this.loadGyms();
+  }
+
+  /** Ventana de hasta 5 números de página centrada en la actual. */
+  pageWindow = computed(() => {
+    const total = this.totalPages();
+    const start = Math.max(0, Math.min(this.page() - 2, total - 5));
+    return Array.from({ length: Math.min(5, total) }, (_, i) => start + i);
+  });
+
+  /** Hay páginas ocultas antes de la ventana (raya separadora izquierda). */
+  hasLeadingGap = computed(() => this.pageWindow().length > 0 && this.pageWindow()[0] > 0);
+
+  /** Hay páginas ocultas después de la ventana (raya + total). */
+  hasTrailingGap = computed(() => {
+    const window = this.pageWindow();
+    return window.length > 0 && window[window.length - 1] < this.totalPages() - 1;
+  });
+
   private loadGyms(): void {
-    this.gymsService.listGyms(0, 100).subscribe({
-      next: (page) => {
-        this.gyms.set(page.content);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.error.set(true);
-        this.loading.set(false);
-      },
-    });
+    this.loading.set(true);
+    this.error.set(false);
+    this.gymsService
+      .listGyms(this.page(), GymsComponent.PAGE_SIZE, this.search().trim() || undefined)
+      .subscribe({
+        next: (response) => {
+          this.gyms.set(response.content);
+          this.totalPages.set(response.totalPages);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.error.set(true);
+          this.loading.set(false);
+        },
+      });
   }
 
   /**
