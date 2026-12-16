@@ -10,12 +10,14 @@ import { Pokemon, PokemonPageResponse, PokemonSummary } from '../../models/pokem
 const PIKACHU_SUMMARY: PokemonSummary = {
   id: 25,
   name: 'Pikachu',
+  types: ['electric'],
   spriteUrl: 'https://example.com/pikachu.png',
 };
 
 const PIKACHU: Pokemon = {
   id: 25,
   name: 'Pikachu',
+  types: ['electric'],
   spriteUrl: 'https://example.com/pikachu.png',
   sprites: {
     front_default: 'https://example.com/pikachu.png',

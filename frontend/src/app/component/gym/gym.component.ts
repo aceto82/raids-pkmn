@@ -19,6 +19,12 @@ import { Gym } from '../../models/gym';
 import { Nivel } from '../../models/nivel';
 import { Pokemon } from '../../models/pokemon';
 import { GymColor, RaidFormData } from '../../models/raid-form';
+import {
+  POKEMON_TYPE_COLORS,
+  POKEMON_TYPE_LABELS,
+  typeTextColor as textColorFor,
+  typeIconUrl,
+} from '../../models/pokemon-type-colors';
 import { GymSelectionService } from '../../service/gym-selection.service';
 import { NivelesService } from '../../service/niveles.service';
 import { FormatService } from '../../service/format.service';
@@ -77,17 +83,42 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
       <form [formGroup]="form" class="raid-form">
         <app-pokemon-search (selectedPokemon)="onPokemonSelected($event)"></app-pokemon-search>
 
-        <div class="boss">
+        <div class="boss-card" [style.--rp-boss-tint]="firstTypeColor()">
           @if (pokemon(); as p) {
-            @for (selected of [p]; track selected.id) {
-              <img class="boss-sprite" [src]="bossSprite()" [alt]="pokemonName()" />
-            }
-            <div>
-              <h3>{{ pokemonName() }}</h3>
+            <div class="boss-info">
+              <span class="boss-number">N°{{ pokedexNumber() }}</span>
+              <h3 class="boss-name">{{ pokemonName() }}</h3>
+              <div class="boss-types">
+                @for (type of p.types ?? []; track type) {
+                  <span
+                    class="type-pill"
+                    [style.background]="typeColor(type)"
+                    [style.color]="typeTextColor(type)"
+                  >
+                    <span class="type-pill-icon">
+                      <img [src]="typeIcon(type)" alt="" />
+                    </span>
+                    <span class="type-pill-label">{{ typeLabel(type) }}</span>
+                  </span>
+                }
+              </div>
               <div class="boss-toggles">
                 <mat-checkbox [formControl]="bossShinyControl">Shiny</mat-checkbox>
                 <mat-checkbox [formControl]="bossOscuroControl">Oscuro</mat-checkbox>
               </div>
+            </div>
+            <div class="boss-panel" [style.background]="panelColor()">
+              @if (firstType(); as t) {
+                <img class="boss-watermark" [src]="typeIcon(t)" alt="" />
+              }
+              @for (selected of [p]; track selected.id) {
+                <img
+                  class="boss-sprite"
+                  [src]="bossSprite()"
+                  [alt]="pokemonName()"
+                  (error)="onSpriteError()"
+                />
+              }
             </div>
           } @else {
             <mat-icon class="boss-empty-icon" aria-hidden="true">pest_control</mat-icon>
@@ -210,23 +241,102 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
       display: block;
     }
 
-    .boss {
+    /* Card del jefe según el diseño de Figma: información a la izquierda y
+       panel de color del tipo a la derecha, sobre un tinte del mismo color. */
+    .boss-card {
       display: flex;
-      align-items: center;
+      align-items: stretch;
       gap: 16px;
       margin-bottom: 20px;
-      padding: 12px 16px;
-      /* Superficie semitransparente del lenguaje fractal (ambos temas). */
-      background: var(--rp-surface);
+      padding: 16px;
+      background:
+        linear-gradient(
+          color-mix(in srgb, var(--rp-boss-tint, transparent) 16%, transparent),
+          color-mix(in srgb, var(--rp-boss-tint, transparent) 16%, transparent)
+        ),
+        var(--rp-surface);
       border: 1px solid var(--rp-outline);
-      border-radius: var(--rp-radius-md);
+      border-radius: var(--rp-radius-lg);
     }
-
+    .boss-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+    }
+    .boss-number {
+      font-weight: 700;
+      font-size: 0.9rem;
+      opacity: 0.75;
+      letter-spacing: 0.3px;
+    }
+    .boss-name {
+      margin: 0;
+      font-size: 1.6rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .boss-types {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .type-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px 4px 4px;
+      border-radius: var(--rp-radius-pill);
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .type-pill-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+    .type-pill-icon img {
+      width: 16px;
+      height: 16px;
+    }
+    .boss-toggles {
+      display: flex;
+      gap: 16px;
+    }
+    .boss-panel {
+      position: relative;
+      flex: 0 0 148px;
+      align-self: center;
+      height: 148px;
+      border-radius: var(--rp-radius-lg);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* Marca de agua: el icono del tipo, grande y en un tinte más claro del
+       color del panel, como el mockup de Figma. */
+    .boss-watermark {
+      position: absolute;
+      width: 130%;
+      height: 130%;
+      object-fit: contain;
+      opacity: 0.45;
+      filter: brightness(1.7) saturate(0.8);
+      transform: rotate(-8deg);
+    }
     /* Transición suave del sprite al seleccionar un jefe: el @for con track
        recrea la imagen cuando cambia el jefe y la animación se ejecuta de nuevo. */
     .boss-sprite {
-      width: 80px;
-      height: 80px;
+      position: relative;
+      width: 112px;
+      height: 112px;
       object-fit: contain;
       animation: sprite-in var(--rp-transition-slow);
     }
@@ -239,13 +349,6 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
         opacity: 1;
         transform: scale(1);
       }
-    }
-    .boss h3 {
-      margin: 0 0 8px;
-    }
-    .boss-toggles {
-      display: flex;
-      gap: 16px;
     }
     .boss-empty {
       opacity: 0.7;
@@ -369,15 +472,69 @@ export class GymComponent {
   /** Nombre del jefe seleccionado (null-safe para el template). */
   pokemonName = computed(() => this.pokemon()?.name ?? '');
 
-  /** Sprite del jefe: shiny si el toggler está activo, normal en caso contrario. */
+  /** Sprite roto: activa el fallback al sprite clásico derivado del id. */
+  private readonly spriteBroken = signal(false);
+
+  /** Número de Pokédex con cero a la izquierda (N°001). */
+  pokedexNumber = computed(() => {
+    const p = this.pokemon();
+    return p ? String(p.id).padStart(3, '0') : '';
+  });
+
+  /** Primer tipo del jefe: da color al panel, la marca de agua y el tinte. */
+  firstType = computed(() => this.pokemon()?.types?.[0] ?? '');
+
+  firstTypeColor = computed(() => this.colorOf(this.firstType()));
+
+  panelColor = computed(() => {
+    const type = this.firstType();
+    return type ? this.colorOf(type) : 'var(--rp-surface-strong)';
+  });
+
+  typeColor(type: string): string {
+    return this.colorOf(type);
+  }
+
+  typeLabel(type: string): string {
+    return (POKEMON_TYPE_LABELS as Record<string, string>)[type] ?? type;
+  }
+
+  /** Color de texto legible sobre la pastilla del tipo. */
+  typeTextColor(type: string): string {
+    return textColorFor(this.colorOf(type));
+  }
+
+  typeIcon(type: string): string {
+    return typeIconUrl(type);
+  }
+
+  private colorOf(type: string): string {
+    return (POKEMON_TYPE_COLORS as Record<string, string>)[type] ?? '#919AA2';
+  }
+
+  /**
+   * Sprite del jefe: shiny si el toggler está activo, normal en caso contrario.
+   * Si la ilustración oficial no carga, cae al sprite clásico del id.
+   */
   bossSprite = computed(() => {
     const p = this.pokemon();
     if (!p) {
       return '';
     }
-    return ɵbypassSanitizationTrustResourceUrl(
-      this.bossShiny() ? p.sprites.front_shiny : p.sprites.front_default);
+    let url: string;
+    if (this.spriteBroken()) {
+      const classic =
+        'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
+      url = this.bossShiny() ? `${classic}shiny/${p.id}.png` : `${classic}${p.id}.png`;
+    } else {
+      url = this.bossShiny() ? p.sprites.front_shiny : p.sprites.front_default;
+    }
+    return ɵbypassSanitizationTrustResourceUrl(url);
   });
+
+  onSpriteError(): void {
+    this.spriteBroken.set(true);
+  }
 
   constructor() {
     const gym = this.gymSelection.selectedGym();
@@ -398,6 +555,7 @@ export class GymComponent {
 
   onPokemonSelected(pokemon: Pokemon | null): void {
     this.pokemon.set(pokemon);
+    this.spriteBroken.set(false);
     if (pokemon) {
       this.bossIdControl.setValue(pokemon.id);
       this.bossNameControl.setValue(pokemon.name);

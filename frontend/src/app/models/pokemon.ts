@@ -6,6 +6,7 @@ export interface PokemonSprites {
 export interface Pokemon {
   id: number;
   name: string;
+  types: string[];
   spriteUrl: string;
   sprites: PokemonSprites;
 }
@@ -13,6 +14,7 @@ export interface Pokemon {
 export interface PokemonSummary {
   id: number;
   name: string;
+  types: string[];
   spriteUrl: string;
 }
 
