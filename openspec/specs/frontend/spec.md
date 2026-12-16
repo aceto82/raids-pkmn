@@ -28,7 +28,6 @@ El sistema SHALL mostrar una página inicial que liste los gimnasios obtenidos d
 #### Scenario: Acento de color del equipo
 - **WHEN** la página inicial muestra las tarjetas de gimnasio
 - **THEN** cada tarjeta muestra un indicador visual discreto (punto o borde de acento) con el color de acento del tema, ya que el modelo de gimnasio no expone el color del equipo
-
 ### Requirement: Seleccionar gimnasio y pasar al formulario
 El sistema SHALL permitir seleccionar un gimnasio y, al hacerlo, navegar a la página del formulario de la raid con ese gimnasio cargado.
 
@@ -39,16 +38,18 @@ El sistema SHALL permitir seleccionar un gimnasio y, al hacerlo, navegar a la p�
 #### Scenario: Copiar coordenadas de un gimnasio
 - **WHEN** un usuario pulsa el botón de copiar coordenadas de un gimnasio
 - **THEN** las coordenadas del gimnasio se copian al portapapeles
-
 ### Requirement: Mostrar el gimnasio en el formulario
 El sistema SHALL mostrar en el formulario el nombre del gimnasio, su dirección y un mapa centrado en sus coordenadas, incrustado mediante el endpoint de embedding de OpenStreetMap (`export/embed.html`), ya que la página principal de OpenStreetMap bloquea el framing con la CSP `frame-ancestors 'self'`.
 
 #### Scenario: Mapa centrado en el gimnasio
 - **WHEN** el usuario abre el formulario con un gimnasio seleccionado
 - **THEN** el formulario muestra un mapa centrado en las coordenadas del gimnasio cargado desde el endpoint de embedding de OpenStreetMap, sin errores de Content Security Policy en la consola
-
 ### Requirement: Formulario de la raid
 El sistema SHALL exponer un formulario con los campos: jefe de incursión, nivel, tipo (normal/oscuro), color del gimnasio, clima, ronda, hora y cantidad confirmados. El selector de nivel muestra la descripción del nivel (por ejemplo "Nivel 3", "MEGA" o "ELITE") y el formulario no precarga ningún nivel a partir del gimnasio seleccionado.
+
+El campo "Clima" SHALL presentarse como un checkbox etiquetado "Clima potenciado" dentro de la card del jefe, junto a los checkboxes "Shiny" y "Oscuro", en lugar de un campo de texto libre.
+
+Las opciones del selector "Color del gimnasio" SHALL mostrarse sin emojis (solo el nombre del color); los emojis de color se reservan exclusivamente para la línea de gimnasio del texto generado.
 
 Los campos "Ronda" y "Cantidad confirmados" SHALL tener valor por defecto 1, SHALL admitir solo números enteros dentro de sus rangos válidos y SHALL rechazar texto; un valor inválido SHALL impedir generar el texto y mostrar un mensaje de error junto al campo.
 
@@ -68,6 +69,14 @@ Los campos "Ronda" y "Cantidad confirmados" SHALL tener valor por defecto 1, SHA
 - **WHEN** el usuario selecciona el tipo "Oscuro"
 - **THEN** la línea de jefe de raid del texto generado incluye el sufijo " oscuro"
 
+#### Scenario: Clima como checkbox
+- **WHEN** el usuario selecciona un jefe de incursión
+- **THEN** la card del jefe muestra el checkbox "Clima potenciado" junto a los checkboxes "Shiny" y "Oscuro", desmarcado por defecto, y no existe ningún campo de texto para clima
+
+#### Scenario: Opciones de color del gimnasio sin emoji
+- **WHEN** el usuario abre el selector "Color del gimnasio"
+- **THEN** las opciones se muestran como "Amarillo", "Azul", "Rojo" y "Blanco", sin emojis
+
 #### Scenario: Valores por defecto de ronda y confirmados
 - **WHEN** el usuario abre el formulario de la raid
 - **THEN** los campos "Ronda" y "Cantidad confirmados" muestran el valor 1 precargado
@@ -83,11 +92,12 @@ Los campos "Ronda" y "Cantidad confirmados" SHALL tener valor por defecto 1, SHA
 #### Scenario: Ronda y confirmados no admiten texto
 - **WHEN** el usuario intenta introducir texto o letras en "Ronda" o "Cantidad confirmados" (escribiendo o pegando)
 - **THEN** el campo rechaza el valor no numérico, se marca como inválido y el botón "Generar formato" permanece deshabilitado
-
 ### Requirement: Generar texto formateado de la raid
 El sistema SHALL generar un texto formateado con la información de la raid a partir de los datos del formulario, listo para copiar y compartir.
 
-Las líneas de ronda y de cantidad confirmados SHALL incluirse siempre en el texto generado, dado que ambos campos solo admiten valores entre 1 y su máximo. El clima y la URL del mapa siguen siendo opcionales: esas líneas solo se incluyen cuando el usuario las activa.
+Las líneas de ronda y de cantidad confirmados SHALL incluirse siempre en el texto generado, dado que ambos campos solo admiten valores entre 1 y su máximo. La URL del mapa es opcional: esa línea solo se incluye cuando el usuario la activa. El texto generado NO SHALL incluir ninguna línea de clima.
+
+El nombre del jefe en la línea de jefe SHALL empezar con mayúscula inicial.
 
 #### Scenario: Texto con los campos principales
 - **WHEN** el usuario pulsa "Generar formato" con un gimnasio, un jefe, un nivel, una hora y un color seleccionados
@@ -98,16 +108,20 @@ Las líneas de ronda y de cantidad confirmados SHALL incluirse siempre en el tex
 - **THEN** el texto incluye las líneas "Ronda: 1" y "Confirmados: 1"
 
 #### Scenario: Secciones opcionales incluidas
-- **WHEN** el usuario activa el clima y activa "URL mapa"
-- **THEN** el texto incluye las líneas de clima y URL mapa, además de las líneas de ronda y cantidad confirmados
+- **WHEN** el usuario activa "URL mapa"
+- **THEN** el texto incluye la línea de URL mapa, además de las líneas de ronda y cantidad confirmados, y no incluye ninguna línea de clima
 
 #### Scenario: Secciones opcionales omitidas
-- **WHEN** el usuario no activa el clima ni "URL mapa"
-- **THEN** el texto no incluye las líneas de clima ni de URL mapa, pero sí incluye las líneas de ronda y cantidad confirmados
+- **WHEN** el usuario no activa "URL mapa"
+- **THEN** el texto no incluye la línea de URL mapa, pero sí incluye las líneas de ronda y cantidad confirmados, y no incluye ninguna línea de clima
 
 #### Scenario: Jefe oscuro y shiny
 - **WHEN** el usuario selecciona un jefe con tipo Oscuro y activa shiny
 - **THEN** la línea de jefe de raid incluye el sufijo " oscuro" y el símbolo "✨"
+
+#### Scenario: Nombre del jefe con mayúscula inicial
+- **WHEN** el usuario selecciona un jefe de incursión y pulsa "Generar formato"
+- **THEN** la línea de jefe de raid muestra el nombre del jefe con la primera letra en mayúscula
 
 #### Scenario: Hora en formato 12 horas PM
 - **WHEN** el usuario introduce la hora 21:30
@@ -117,13 +131,36 @@ Las líneas de ronda y de cantidad confirmados SHALL incluirse siempre en el tex
 - **WHEN** el usuario introduce la hora 9:30
 - **THEN** la línea de hora muestra "9:30 AM"
 
+### Requirement: Icono de clima potenciado en la línea de jefe
+Cuando el checkbox "Clima potenciado" está activo, la línea de jefe del texto generado SHALL incluir el símbolo "⬆️" seguido del icono de clima correspondiente a cada tipo del jefe, con un máximo de dos iconos de clima; si los tipos del jefe comparten clima, el icono SHALL mostrarse una sola vez. Cuando el checkbox está inactivo, la línea de jefe NO SHALL incluir estos símbolos.
+
+La correspondencia tipo → clima es: soleado/despejado (☀️): planta, fuego, tierra; parcialmente nublado (⛅): normal, roca; cielo cubierto (☁️): hada, lucha, veneno; viento (🌬️): volador, dragón, psíquico; lluvia (🌧️): agua, eléctrico, bicho; niebla (🌫️): siniestro, fantasma; nieve (❄️): hielo, acero.
+
+#### Scenario: Jefe de un tipo con clima activo
+- **WHEN** el usuario activa "Clima potenciado" con un jefe de tipo fuego seleccionado
+- **THEN** la línea de jefe incluye "⬆️☀️" después del nombre (y de los sufijos " oscuro" y "✨" si aplican)
+
+#### Scenario: Jefe de dos tipos con climas distintos
+- **WHEN** el usuario activa "Clima potenciado" con un jefe de tipos agua y psíquico seleccionado
+- **THEN** la línea de jefe incluye "⬆️🌧️🌬️", un icono por tipo
+
+#### Scenario: Jefe de dos tipos con el mismo clima
+- **WHEN** el usuario activa "Clima potenciado" con un jefe de tipos fuego y planta seleccionado
+- **THEN** la línea de jefe incluye "⬆️☀️" una sola vez, sin repetir el icono
+
+#### Scenario: Clima inactivo
+- **WHEN** el usuario desactiva "Clima potenciado" y pulsa "Generar formato"
+- **THEN** la línea de jefe no incluye el símbolo "⬆️" ni ningún icono de clima
 ### Requirement: Copiar el texto al portapapeles
-El sistema SHALL copiar el texto generado al portapapeles y avisar al usuario de la acción.
+El sistema SHALL copiar el texto generado al portapapeles y avisar al usuario de la acción mediante un aviso (toast) que SHALL incluir una acción para cerrarlo manualmente.
 
 #### Scenario: Copiar y avisar
 - **WHEN** el usuario pulsa "Generar formato"
 - **THEN** el texto generado se copia al portapapeles y se muestra un aviso (toast) indicando que fue copiado
 
+#### Scenario: Cerrar el aviso de copiado
+- **WHEN** el usuario pulsa la acción de cierre del aviso "Texto copiado al portapapeles"
+- **THEN** el aviso desaparece de la pantalla
 ### Requirement: Autenticación fina
 El sistema SHALL redirigir al usuario al login de Keycloak cuando una llamada a la API devuelve 401, y ofrecer una acción de cierre de sesión.
 
@@ -134,14 +171,12 @@ El sistema SHALL redirigir al usuario al login de Keycloak cuando una llamada a 
 #### Scenario: Cerrar sesión
 - **WHEN** un usuario autenticado pulsa "Cerrar sesión"
 - **THEN** la app llama al endpoint de logout del backend
-
 ### Requirement: Tema oscuro
 El sistema SHALL permitir alternar entre el tema claro y el tema oscuro.
 
 #### Scenario: Alternar tema
 - **WHEN** un usuario pulsa el botón de tema
 - **THEN** la app cambia entre el tema claro y el tema oscuro
-
 ### Requirement: Retroalimentación visual interactiva en los gimnasios
 El sistema SHALL dar retroalimentación visual al usuario cuando interactúa con las tarjetas de gimnasio: al pasar el mouse sobre una tarjeta y al hacer click en ella.
 
@@ -156,14 +191,12 @@ El sistema SHALL dar retroalimentación visual al usuario cuando interactúa con
 #### Scenario: Sin retroalimentación en dispositivos táctiles
 - **WHEN** el usuario usa la aplicación en un dispositivo sin mouse
 - **THEN** la tarjeta sigue respondiendo al toque con el efecto de pulsación, sin efectos de hover bloqueantes
-
 ### Requirement: Favicon de la aplicación
 La aplicación SHALL servir un favicon SVG con las iniciales "RP" para evitar el error 404 del favicon y mostrar la identidad de la app en la pestaña del navegador.
 
 #### Scenario: Favicon servido sin error
 - **WHEN** el navegador carga la aplicación
 - **THEN** se sirve el favicon SVG desde `public/` y la consola no registra un error 404 de favicon
-
 ### Requirement: Lenguaje visual fractal compartido
 La aplicación SHALL aplicar en ambos temas un lenguaje visual híbrido: cabecera con fondo fractal-glass y acento violeta, superficies semitransparentes y radios redondeados para el buscador y las tarjetas de gimnasio, e inputs con botón primario de alto contraste en el formulario de raid. El tema claro SHALL derivarse del oscuro conservando el mismo lenguaje (acento violeta, radios, tipografía y estructura glass) con paleta de superficies clara.
 
@@ -182,18 +215,16 @@ La aplicación SHALL aplicar en ambos temas un lenguaje visual híbrido: cabecer
 #### Scenario: Tema claro derivado del oscuro
 - **WHEN** un usuario cambia al tema claro
 - **THEN** la interfaz conserva el mismo lenguaje visual (acento violeta, radios, tipografía Inter y cabecera fractal-glass con tinte claro), usando superficies claras derivadas del oscuro por inversión de las superposiciones
-
 ### Requirement: Label flotante sobre el borde a la altura de referencia
 El sistema SHALL presentar todos los campos de texto con la apariencia outline y su label flotante registrado como tal por el componente de formulario (no renderizado en línea dentro del campo), ubicado sobre el borde superior del campo con el notch del borde a su alrededor, a una altura de referencia de 49px según el diseño.
 
 #### Scenario: Campos del formulario con label sobre el borde
 - **WHEN** el usuario abre el formulario de la raid
-- **THEN** cada campo de texto (clima, ronda, hora, cantidad confirmados) muestra su label flotante sobre el borde superior del campo, a ~49px de altura, sin renderizar el label en línea junto al placeholder
+- **THEN** cada campo de texto (ronda, hora, cantidad confirmados) muestra su label flotante sobre el borde superior del campo, a ~49px de altura, sin renderizar el label en línea junto al placeholder
 
 #### Scenario: Placeholder al enfocar un campo vacío
 - **WHEN** el usuario enfoca un campo de texto vacío
 - **THEN** el label flota sobre el borde superior y el placeholder aparece dentro del campo
-
 ### Requirement: Estilo visual unificado de los campos de texto
 El estilo visual unificado SHALL incluir: superficie semitransparente, borde de 1px con opacidad del 10%, radio de 6px y placeholder en tipografía Inter de 15px con opacidad del 40%. El tratamiento SHALL aplicarse en el tema oscuro y en el tema claro, cuya paleta se deriva del oscuro con el mismo patrón de derivación del resto de la aplicación.
 
@@ -204,7 +235,6 @@ El estilo visual unificado SHALL incluir: superficie semitransparente, borde de 
 #### Scenario: Estilo en tema claro
 - **WHEN** el usuario visualiza un campo de texto con el tema claro activo
 - **THEN** el campo muestra el tratamiento equivalente derivado de la paleta clara (mismos radios, superficie y bordes semitransparentes sobre base clara)
-
 ### Requirement: Barra de búsqueda de gimnasios con atajo de teclado
 La búsqueda de gimnasios SHALL presentarse como una barra de búsqueda sin label flotante, mostrando solo su placeholder, con un badge de atajo de teclado a la derecha. El sistema SHALL enfocar el campo de búsqueda cuando el usuario pulse Ctrl+K o Cmd+K, y el badge SHALL reflejar la plataforma (⌘ en macOS, Ctrl en el resto).
 
@@ -221,7 +251,6 @@ La búsqueda de gimnasios SHALL presentarse como una barra de búsqueda sin labe
 - **THEN** el badge muestra el símbolo ⌘ y la tecla K
 - **WHEN** el usuario visualiza la barra de búsqueda en otras plataformas
 - **THEN** el badge muestra Ctrl y la tecla K
-
 ### Requirement: Paginación de la lista de gimnasios
 El sistema SHALL cargar la lista de gimnasios paginada en servidor con 8 registros por página y mostrar un paginador según el diseño de referencia: ventana de hasta 5 números de página, página activa resaltada como cuadrado relleno, raya separadora, total de páginas y chevron anterior/siguiente deshabilitados en los extremos. El paginador SHALL ocultarse cuando haya una sola página.
 
@@ -240,7 +269,6 @@ El sistema SHALL cargar la lista de gimnasios paginada en servidor con 8 registr
 #### Scenario: Paginador oculto con una sola página
 - **WHEN** el resultado de la búsqueda tiene una sola página o ninguna
 - **THEN** la app no muestra el paginador
-
 ### Requirement: Copiar coordenadas desde la tarjeta de gimnasio
 La tarjeta de gimnasio SHALL presentar las coordenadas como el único elemento de copiado de su footer: un botón que muestra las coordenadas con su icono y lleva el tooltip `title="Copiar coordenadas"` y `aria-label="Copiar coordenadas"`. No SHALL existir ningún otro botón de copiado en la tarjeta.
 
@@ -251,7 +279,6 @@ La tarjeta de gimnasio SHALL presentar las coordenadas como el único elemento d
 #### Scenario: Tooltip y etiqueta accesible
 - **WHEN** un usuario pasa el cursor o enfoca el elemento de coordenadas
 - **THEN** el elemento muestra el tooltip "Copiar coordenadas" y expone la misma etiqueta accesible (`aria-label`)
-
 ### Requirement: Selects y panel desplegable con el lenguaje visual unificado
 Los `mat-select` del formulario de la raid SHALL presentarse con la apariencia outline y el mismo tratamiento visual unificado que los campos de texto (49px, label flotante sobre el borde, borde y radio del tema), y su panel desplegable SHALL reflejar el mismo tema que el resto de la aplicación, en oscuro y en claro.
 
@@ -266,7 +293,6 @@ Los `mat-select` del formulario de la raid SHALL presentarse con la apariencia o
 #### Scenario: Tema claro equivalente
 - **WHEN** el usuario visualiza los selects y su panel desplegable con el tema claro activo
 - **THEN** el campo y el panel muestran el tratamiento equivalente derivado de la paleta clara, con los mismos radios, superficies y bordes semitransparentes
-
 ### Requirement: Conservación del estado del listado de gimnasios entre navegaciones
 El sistema SHALL conservar el estado de la última vista del listado de gimnasios cuando el usuario navega al formulario de la raid y vuelve: el texto del filtro de búsqueda, la página actual, la lista de gimnasios de esa página, el total de páginas y la posición de scroll. Al volver al listado, el sistema SHALL restaurar ese estado sin volver a solicitar la lista de gimnasios al servidor.
 
@@ -281,7 +307,6 @@ El sistema SHALL conservar el estado de la última vista del listado de gimnasio
 #### Scenario: Primera visita sin estado guardado
 - **WHEN** un usuario abre el listado por primera vez en la sesión, sin haber navegado antes al formulario
 - **THEN** el sistema carga la primera página normalmente desde el servidor
-
 ### Requirement: Actualización del estado conservado al filtrar o paginar
 El sistema SHALL actualizar el estado conservado del listado cuando el usuario cambia el término de búsqueda o navega a otra página: el cambio de búsqueda SHALL resetear a la página 0 y SHALL reemplazar el estado conservado con los resultados frescos del servidor; el cambio de página SHALL reemplazar el estado conservado con la lista y el total de páginas frescos del servidor.
 
@@ -292,13 +317,12 @@ El sistema SHALL actualizar el estado conservado del listado cuando el usuario c
 #### Scenario: Cambio de página reemplaza la lista conservada
 - **WHEN** un usuario vuelve al listado con estado conservado y pulsa un número de página distinto de la actual
 - **THEN** la app consulta al servidor por esa página y reemplaza el estado conservado con la lista y el total de páginas de esa página
-
 ### Requirement: Card del jefe de incursión
-El sistema SHALL mostrar la card del jefe seleccionado siguiendo el diseño de referencia (Pokédex de la comunidad, nodo `679-12481`): número de Pokédex formateado como `N°001`, nombre en negrita, una pill por tipo con su icono y su color, y un panel lateral redondeado con el color del tipo, una marca de agua del tipo y el sprite (ilustración oficial) centrado. La card NO SHALL incluir el icono de corazón del diseño de referencia.
+El sistema SHALL mostrar la card del jefe seleccionado siguiendo el diseño de referencia (Pokédex de la comunidad, nodo `679-12481`): número de Pokédex formateado como `N°001`, nombre en negrita con la primera letra en mayúscula, una pill por tipo con su icono y su color, y un panel lateral redondeado con el color del tipo, una marca de agua del tipo y el sprite (ilustración oficial) centrado. La card NO SHALL incluir el icono de corazón del diseño de referencia.
 
 #### Scenario: Card con los datos del jefe
 - **WHEN** el usuario selecciona un jefe de incursión
-- **THEN** la card muestra el número de Pokédex, el nombre, una pill por tipo con su icono y color, y el sprite oficial centrado en el panel lateral coloreado con la marca de agua del tipo
+- **THEN** la card muestra el número de Pokédex, el nombre con la primera letra en mayúscula, una pill por tipo con su icono y color, y el sprite oficial centrado en el panel lateral coloreado con la marca de agua del tipo
 
 #### Scenario: Toggler shiny con ilustración oficial shiny
 - **WHEN** el usuario activa el toggler "Shiny" con un jefe seleccionado
