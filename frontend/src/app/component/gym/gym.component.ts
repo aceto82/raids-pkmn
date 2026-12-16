@@ -89,7 +89,7 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
 
         <div class="form-grid">
           <mat-form-field>
-            <label matFormFieldLabel>Nivel</label>
+            <mat-label>Nivel</mat-label>
             <mat-select [formControl]="levelIdControl" required>
               @for (nivel of niveles(); track nivel.id) {
                 <mat-option [value]="nivel.id">
@@ -100,7 +100,7 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
           </mat-form-field>
 
           <mat-form-field>
-            <label matFormFieldLabel>Color del gimnasio</label>
+            <mat-label>Color del gimnasio</mat-label>
             <mat-select [formControl]="gymColorControl" required>
               <mat-option value="yellow">💛 Amarillo</mat-option>
               <mat-option value="blue">💙 Azul</mat-option>
@@ -109,23 +109,23 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
             </mat-select>
           </mat-form-field>
 
-          <mat-form-field>
-            <label matFormFieldLabel>Clima</label>
-            <input matInput [formControl]="weatherControl" placeholder="Soleado, lluvia..." />
+          <mat-form-field appearance="outline">
+            <mat-label>Clima</mat-label>
+            <input matInput [formControl]="weatherControl" placeholder="Soleado, lluvia..." autocomplete="off"/>
           </mat-form-field>
 
-          <mat-form-field>
-            <label matFormFieldLabel>Ronda</label>
+          <mat-form-field appearance="outline">
+            <mat-label>Ronda</mat-label>
             <input matInput type="number" min="0" [formControl]="roundControl" placeholder="0" />
           </mat-form-field>
 
-          <mat-form-field>
-            <label matFormFieldLabel>Hora</label>
+          <mat-form-field appearance="outline">
+            <mat-label>Hora</mat-label>
             <input matInput type="time" [formControl]="timeControl" required />
           </mat-form-field>
 
-          <mat-form-field>
-            <label matFormFieldLabel>Cantidad confirmados</label>
+          <mat-form-field appearance="outline">
+            <mat-label>Cantidad confirmados</mat-label>
             <input matInput type="number" min="0" [formControl]="confirmedControl" placeholder="0" />
           </mat-form-field>
 

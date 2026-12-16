@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
@@ -36,15 +36,23 @@ import { GymSelectionService } from '../../service/gym-selection.service';
         <p class="page-subtitle">Selecciona un gimnasio para crear el texto de la raid.</p>
       </header>
 
+      <!-- Barra de búsqueda al patrón del nodo de Figma (Raycast 3003:743):
+           sin label flotante, solo placeholder y badge de atajo a la derecha. -->
       <mat-form-field class="search-field" appearance="outline">
-        <label matFormFieldLabel for="gym-search">Buscar gimnasio</label>
         <input
           matInput
+          #searchInput
           id="gym-search"
           [value]="search()"
           (input)="onSearchInput($event)"
           placeholder="Nombre o dirección"
+          aria-label="Buscar gimnasio"
+          autocomplete="off"
         />
+        <div matSuffix class="search-keys" aria-hidden="true">
+          <span class="search-key">{{ keySymbol() }}</span>
+          <span class="search-key">K</span>
+        </div>
       </mat-form-field>
 
       @if (loading()) {
@@ -117,6 +125,25 @@ import { GymSelectionService } from '../../service/gym-selection.service';
     .search-field {
       width: 100%;
       margin-bottom: 20px;
+    }
+
+    /* Badge de atajo del nodo Raycast: 20x20, radio 4px, fondo semitransparente
+       y texto apagado (ambos temas vía tokens --rp-*). */
+    .search-keys {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .search-key {
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      background: var(--rp-surface-strong);
+      color: var(--rp-text-muted);
+      font: 500 11px 'Inter', 'Roboto', sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     /* Grid responsivo: 1 columna en móvil, 2 en escritorio (D2). */
@@ -275,6 +302,24 @@ export class GymsComponent {
   gymSelection = inject(GymSelectionService);
   router = inject(Router);
   clipboard = inject(Clipboard);
+
+  @ViewChild('searchInput', { static: true }) searchInput?: ElementRef<HTMLInputElement>;
+
+  /** Detección de plataforma para el badge del atajo (⌘ en macOS, Ctrl en el resto). */
+  private readonly isMac =
+    typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.userAgent);
+
+  /** Símbolo de la tecla modificadora mostrado en el badge. */
+  keySymbol = () => (this.isMac ? '⌘' : 'Ctrl');
+
+  /** Atajo global Ctrl+K / Cmd+K para enfocar la búsqueda (patrón Raycast). */
+  @HostListener('document:keydown', ['$event'])
+  onGlobalKeydown(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.searchInput?.nativeElement.focus();
+    }
+  }
 
   loading = signal(true);
   error = signal(false);
