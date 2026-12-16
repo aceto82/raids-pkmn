@@ -72,6 +72,51 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
     expect(fixture.componentInstance.confirmedControl.valid).toBeTrue();
   });
 
+  it('la card del jefe muestra número, tipos, panel y sin corazón', () => {
+    const fixture = TestBed.createComponent(GymComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.onPokemonSelected({
+      id: 25,
+      name: 'Pikachu',
+      types: ['electric'],
+      spriteUrl: 'https://example.com/pikachu.png',
+      sprites: { front_default: 'a.png', front_shiny: 'b.png' },
+    } as never);
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.boss-number')?.textContent).toContain('N°025');
+    expect(el.querySelectorAll('.type-pill').length).toBe(1);
+    expect(el.querySelector('.type-pill-label')?.textContent).toBe('Eléctrico');
+    expect(el.querySelector('.boss-panel')).not.toBeNull();
+    expect(el.querySelector('.boss-watermark')).not.toBeNull();
+    // El diseño de Figma incluye un corazón de favorito: la card no lo muestra.
+    expect(el.innerHTML).not.toContain('favorite');
+  });
+
+  it('el sprite cae al sprite clásico si la official-artwork falla', () => {
+    const fixture = TestBed.createComponent(GymComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.onPokemonSelected({
+      id: 25,
+      name: 'Pikachu',
+      types: ['electric'],
+      spriteUrl: 'https://example.com/art.png',
+      sprites: {
+        front_default: 'https://example.com/art.png',
+        front_shiny: 'https://example.com/shiny.png',
+      },
+    } as never);
+    fixture.detectChanges();
+
+    const img: HTMLImageElement = fixture.nativeElement.querySelector('.boss-sprite');
+    expect(img.getAttribute('src')).toContain('art.png');
+
+    img.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(img.getAttribute('src')).toContain('sprites/pokemon/25.png');
+  });
+
   it('ronda 0 es inválida (mínimo 1) y deshabilita "Generar formato"', () => {
     const fixture = TestBed.createComponent(GymComponent);
     fixture.detectChanges();
