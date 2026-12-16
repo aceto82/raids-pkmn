@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { startWith } from 'rxjs';
 import { ɵbypassSanitizationTrustResourceUrl } from '@angular/core';
-import { FormBuilder, FormGroup, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, FormControl, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
@@ -25,9 +25,17 @@ import { FormatService } from '../../service/format.service';
 import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.component';
 
 /**
- * Formulario de la raid: muestra el gimnasio seleccionado con su mapa, permite
- * rellenar los datos de la incursión, generar el texto formateado y copiarlo.
+ * Rechaza valores que no son un número finito (p. ej. texto pegado en un input
+ * numérico). Los valores vacíos los cubren `required`/`min`, por eso se ignoran.
  */
+function onlyNumeric(control: AbstractControl): ValidationErrors | null {
+  const value = control.value;
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  return typeof value === 'number' && Number.isFinite(value) ? null : { notNumeric: true };
+}
+
 @Component({
   selector: 'app-gym',
   standalone: true,
@@ -116,7 +124,19 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
 
           <mat-form-field appearance="outline">
             <mat-label>Ronda</mat-label>
-            <input matInput type="number" min="0" [formControl]="roundControl" placeholder="0" />
+            <input matInput type="number" min="1" max="6" step="1" [formControl]="roundControl" placeholder="1" />
+            @if (roundControl.hasError('required')) {
+              <mat-error>La ronda es obligatoria</mat-error>
+            }
+            @if (roundControl.hasError('min')) {
+              <mat-error>La ronda mínima es 1</mat-error>
+            }
+            @if (roundControl.hasError('max')) {
+              <mat-error>La ronda máxima es 6</mat-error>
+            }
+            @if (roundControl.hasError('notNumeric')) {
+              <mat-error>Solo se permiten números</mat-error>
+            }
           </mat-form-field>
 
           <mat-form-field appearance="outline">
@@ -126,7 +146,19 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
 
           <mat-form-field appearance="outline">
             <mat-label>Cantidad confirmados</mat-label>
-            <input matInput type="number" min="0" [formControl]="confirmedControl" placeholder="0" />
+            <input matInput type="number" min="1" max="20" step="1" [formControl]="confirmedControl" placeholder="1" />
+            @if (confirmedControl.hasError('required')) {
+              <mat-error>Los confirmados son obligatorios</mat-error>
+            }
+            @if (confirmedControl.hasError('min')) {
+              <mat-error>El mínimo de confirmados es 1</mat-error>
+            }
+            @if (confirmedControl.hasError('max')) {
+              <mat-error>El máximo de confirmados es 20</mat-error>
+            }
+            @if (confirmedControl.hasError('notNumeric')) {
+              <mat-error>Solo se permiten números</mat-error>
+            }
           </mat-form-field>
 
           <mat-checkbox [formControl]="mapUrlControl">URL mapa</mat-checkbox>
@@ -263,6 +295,10 @@ import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.compone
     }
   `],
 })
+/**
+ * Formulario de la raid: muestra el gimnasio seleccionado con su mapa, permite
+ * rellenar los datos de la incursión, generar el texto formateado y copiarlo.
+ */
 export class GymComponent {
   fb = inject(FormBuilder);
   gymSelection = inject(GymSelectionService);
@@ -287,10 +323,10 @@ export class GymComponent {
   levelIdControl = new FormControl<string | null>(null, [Validators.required]);
   gymColorControl = new FormControl('', [Validators.required]);
   weatherControl = new FormControl('');
-  roundControl = new FormControl(0);
+  roundControl = new FormControl(1, [Validators.required, Validators.min(1), Validators.max(6), onlyNumeric]);
   mapUrlControl = new FormControl(false);
   timeControl = new FormControl('', [Validators.required]);
-  confirmedControl = new FormControl(0);
+  confirmedControl = new FormControl(1, [Validators.required, Validators.min(1), Validators.max(20), onlyNumeric]);
 
   form = this.fb.group({
     bossId: this.bossIdControl,
@@ -327,7 +363,7 @@ export class GymComponent {
     const delta = 0.005;
     const bbox = `${lon - delta},${lat - delta},${lon + delta},${lat + delta}`;
     return ɵbypassSanitizationTrustResourceUrl(
-      `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lon}`);
+      `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=transportmap&marker=${lat},${lon}`);
   });
 
   /** Nombre del jefe seleccionado (null-safe para el template). */
