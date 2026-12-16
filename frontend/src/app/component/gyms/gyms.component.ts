@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, afterNextRender, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,6 +13,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Gym } from '../../models/gym';
 import { GymsService } from '../../service/gyms.service';
 import { GymSelectionService } from '../../service/gym-selection.service';
+import { GymsListStore } from '../../store/gyms-list.store';
 
 /**
  * Página inicial: lista los gimnasios, permite buscarlos por nombre o dirección y
@@ -422,17 +423,34 @@ export class GymsComponent {
   /** Retardo del debounce de búsqueda antes de consultar el servidor (ms). */
   private static readonly SEARCH_DEBOUNCE_MS = 300;
 
+  private readonly store = inject(GymsListStore);
+
+  /** Estado del listado conservado en el store entre navegaciones (change restore-gyms-list-state). */
+  readonly search = this.store.search;
+  readonly page = this.store.page;
+  readonly gyms = this.store.gyms;
+  readonly totalPages = this.store.totalPages;
+
+  /** Estados transitorios de carga: solo tienen sentido durante un fetch real. */
   loading = signal(true);
   error = signal(false);
-  gyms = signal<Gym[]>([]);
-  search = signal('');
-  page = signal(0);
-  totalPages = signal(0);
 
   private searchTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    this.loadGyms();
+    // Si hay una vista anterior conservada, se restaura sin re-disparar el fetch.
+    if (this.store.hasCache()) {
+      this.loading.set(false);
+    } else {
+      this.loadGyms();
+    }
+    // Restaura la posición de scroll de forma suave cuando el DOM ya está renderizado.
+    afterNextRender(() => {
+      const scrollY = this.store.scrollY();
+      if (this.store.hasCache() && scrollY > 0) {
+        window.scrollTo({ top: scrollY, behavior: 'smooth' });
+      }
+    });
   }
 
   /**
@@ -440,8 +458,8 @@ export class GymsComponent {
    * aplica debounce para no disparar una petición por tecla.
    */
   onSearchInput(event: Event): void {
-    this.search.set((event.target as HTMLInputElement).value);
-    this.page.set(0);
+    // setSearch resetea la página a 0 (requisito "Búsqueda reinicia la paginación").
+    this.store.setSearch((event.target as HTMLInputElement).value);
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => this.loadGyms(), GymsComponent.SEARCH_DEBOUNCE_MS);
   }
@@ -450,7 +468,7 @@ export class GymsComponent {
    * Navega a una página de la paginación del listado.
    */
   gotoPage(page: number): void {
-    this.page.set(page);
+    this.store.setPage(page);
     this.loadGyms();
   }
 
@@ -477,11 +495,12 @@ export class GymsComponent {
       .listGyms(this.page(), GymsComponent.PAGE_SIZE, this.search().trim() || undefined)
       .subscribe({
         next: (response) => {
-          this.gyms.set(response.content);
-          this.totalPages.set(response.totalPages);
+          // Reemplaza el estado conservado con la respuesta fresca del servidor.
+          this.store.setResults(response.content, this.page(), response.totalPages);
           this.loading.set(false);
         },
         error: () => {
+          // El estado conservado no se toca: se mantiene la última vista válida.
           this.error.set(true);
           this.loading.set(false);
         },
@@ -490,8 +509,12 @@ export class GymsComponent {
 
   /**
    * Selecciona un gimnasio: lo guarda en el estado compartido y navega al formulario.
+   * Guarda la posición de scroll antes de navegar (change restore-gyms-list-state):
+   * al activarse la ruta el DOM del listado se reemplaza y el navegador ajusta
+   * el scroll a 0, por lo que leerlo después (p. ej. en ngOnDestroy) daría 0.
    */
   select(gym: Gym): void {
+    this.store.setScroll(window.scrollY);
     this.gymSelection.select(gym);
     this.router.navigate(['/formato']);
   }
