@@ -40,6 +40,7 @@ class PokemonControllerTest {
                 .andExpect(jsonPath("$.content[0].id").exists())
                 .andExpect(jsonPath("$.content[0].name").exists())
                 .andExpect(jsonPath("$.content[0].spriteUrl").exists())
+                .andExpect(jsonPath("$.content[0].types").isArray())
                 .andExpect(jsonPath("$.totalElements").isNumber())
                 .andExpect(jsonPath("$.totalPages").isNumber())
                 .andExpect(jsonPath("$.pageNumber").isNumber())
@@ -75,7 +76,8 @@ class PokemonControllerTest {
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.name").isNotEmpty())
                 .andExpect(jsonPath("$.sprites.front_default").exists())
-                .andExpect(jsonPath("$.sprites.front_shiny").exists());
+                .andExpect(jsonPath("$.sprites.front_shiny").exists())
+                .andExpect(jsonPath("$.types").isArray());
     }
 
     @Test

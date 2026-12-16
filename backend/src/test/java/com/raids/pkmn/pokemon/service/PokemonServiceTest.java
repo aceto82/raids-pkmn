@@ -28,7 +28,7 @@ import com.raids.pkmn.pokemon.repository.PokemonRepository;
 class PokemonServiceTest {
 
     private static final PokemonInfoRecord POKEMON =
-            new PokemonInfoRecord(1L, "Pikachu", "https://cdn.example.com/1.png",
+            new PokemonInfoRecord(1L, "Pikachu", List.of("electric"), "https://cdn.example.com/1.png",
                     new PokemonSprites("https://cdn.example.com/1.png", "https://cdn.example.com/1-shiny.png"));
 
     private static final Pageable PAGE = PageRequest.of(0, 20);

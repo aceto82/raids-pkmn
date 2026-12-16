@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -42,26 +44,30 @@ public class PokemonDataLoader {
     private static final Logger log = LoggerFactory.getLogger(PokemonDataLoader.class);
 
     private static final String SPRITES_BASE_URL =
-            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/";
+            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/";
     private static final Pattern POKEMON_URL_ID = Pattern.compile("/pokemon/(\\d+)/?$");
 
     private final RestClient restClient;
     private final ResourceLoader resourceLoader;
     private final ObjectMapper objectMapper;
     private final String resourceLocation;
+    private final String typesResourceLocation;
     private final int pageSize;
 
     private List<PokemonInfoRecord> pokemons;
+    private Map<Long, List<String>> typesById = Map.of();
 
     @Autowired
     public PokemonDataLoader(ResourceLoader resourceLoader,
                              ObjectMapper objectMapper,
                              @Value("${pokemon.data.resource:classpath:pokemons.json}") String resourceLocation,
+                             @Value("${pokemon.data.types-resource:classpath:pokemon-types.json}") String typesResourceLocation,
                              @Value("${pokemon.api.base-url:https://pokeapi.co/api/v2}") String baseUrl,
                              @Value("${pokemon.api.page-size:100}") int pageSize,
                              @Value("${pokemon.api.connect-timeout:2s}") Duration connectTimeout,
                              @Value("${pokemon.api.read-timeout:5s}") Duration readTimeout) {
-        this(resourceLoader, objectMapper, resourceLocation, pageSize, buildRestClient(baseUrl, connectTimeout, readTimeout));
+        this(resourceLoader, objectMapper, resourceLocation, typesResourceLocation, pageSize,
+                buildRestClient(baseUrl, connectTimeout, readTimeout));
     }
 
     /**
@@ -69,10 +75,11 @@ public class PokemonDataLoader {
      * (por ejemplo, enlazado a un MockRestServiceServer).
      */
     PokemonDataLoader(ResourceLoader resourceLoader, ObjectMapper objectMapper, String resourceLocation,
-                      int pageSize, RestClient restClient) {
+                      String typesResourceLocation, int pageSize, RestClient restClient) {
         this.resourceLoader = resourceLoader;
         this.objectMapper = objectMapper;
         this.resourceLocation = resourceLocation;
+        this.typesResourceLocation = typesResourceLocation;
         this.pageSize = pageSize;
         this.restClient = restClient;
     }
@@ -90,6 +97,7 @@ public class PokemonDataLoader {
      */
     @PostConstruct
     void load() {
+        this.typesById = loadTypesById();
         try {
             this.pokemons = fetchFromPokeApi();
             log.info("Catálogo de Pokémon cargado desde PokeAPI: {} registros", this.pokemons.size());
@@ -136,7 +144,26 @@ public class PokemonDataLoader {
         Long id = extractId(ref.url());
         String frontDefault = SPRITES_BASE_URL + id + ".png";
         String frontShiny = SPRITES_BASE_URL + "shiny/" + id + ".png";
-        return new PokemonInfoRecord(id, ref.name(), frontDefault, new PokemonSprites(frontDefault, frontShiny));
+        List<String> types = this.typesById.getOrDefault(id, List.of());
+        return new PokemonInfoRecord(id, ref.name(), types, frontDefault, new PokemonSprites(frontDefault, frontShiny));
+    }
+
+    /**
+     * Carga el mapeo estático id→tipos empaquetado. Si el recurso no está disponible,
+     * se usa un mapa vacío (los Pokémon quedarían sin tipos, sin fallar el arranque).
+     */
+    private Map<Long, List<String>> loadTypesById() {
+        Resource resource = resourceLoader.getResource(typesResourceLocation);
+        try (InputStream inputStream = resource.getInputStream()) {
+            Map<String, List<String>> raw = objectMapper.readValue(inputStream, new TypeReference<>() {
+            });
+            Map<Long, List<String>> map = new HashMap<>();
+            raw.forEach((key, value) -> map.put(Long.valueOf(key), List.copyOf(value)));
+            return Map.copyOf(map);
+        } catch (IOException e) {
+            log.warn("No se pudo cargar el mapa de tipos {}: {}", typesResourceLocation, e.getMessage());
+            return Map.of();
+        }
     }
 
     private static Long extractId(String url) {
