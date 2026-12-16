@@ -1,0 +1,290 @@
+package com.raids.pkmn.raid.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.annotation.Transactional;
+
+import tools.jackson.databind.ObjectMapper;
+import com.raids.pkmn.gym.repository.GymJpaRepository;
+import com.raids.pkmn.niveles.repository.NivelJpaRepository;
+import com.raids.pkmn.raid.entity.Raid;
+import com.raids.pkmn.raid.repository.RaidJpaRepository;
+import com.raids.pkmn.raid.response.RaidResponse;
+import com.raids.pkmn.raid.service.RaidService;
+
+/**
+ * Tests de integración de {@link RaidController} contra la base real
+ * (change add-raid-persistence-and-realtime, tasks 2.2, 2.3, 2.4, 3.1 y 3.2):
+ * listado, publicación validada, confirmaciones, borrado por el creador,
+ * autenticación y stream SSE.
+ *
+ * {@code @Transactional} revierte cada caso sobre la base de desarrollo; el
+ * gimnasio y el nivel se toman del catálogo sembrado por Flyway.
+ */
+@SpringBootTest(properties = "pokemon.api.base-url=http://127.0.0.1:1")
+@AutoConfigureMockMvc
+@Transactional
+class RaidControllerTest {
+
+    private static final RequestPostProcessor AUTHENTICATED =
+            SecurityMockMvcRequestPostProcessors.user("test-user");
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private RaidService raidService;
+
+    @Autowired
+    private RaidJpaRepository raidRepository;
+
+    @Autowired
+    private GymJpaRepository gymRepository;
+
+    @Autowired
+    private NivelJpaRepository nivelRepository;
+
+    private UUID gymId() {
+        return gymRepository.findAll().get(0).getId();
+    }
+
+    private UUID nivelId() {
+        return nivelRepository.findAll().get(0).getId();
+    }
+
+    private RaidCreateRequest validRequest(OffsetDateTime raidTime) {
+        return new RaidCreateRequest(gymId(), 150, "Mewtwo", List.of("psychic", "fighting"),
+                false, true, nivelId(), "yellow", false, 1, 2, raidTime);
+    }
+
+    private String json(Object body) throws Exception {
+        return objectMapper.writeValueAsString(body);
+    }
+
+    private Raid saveRaidDirectly(OffsetDateTime raidTime, String createdBy) {
+        return raidRepository.save(new Raid(UUID.randomUUID(), gymId(), createdBy, 150, "Mewtwo",
+                "psychic,fighting", false, true, nivelId(), "yellow", false, 1, 2,
+                raidTime, OffsetDateTime.now()));
+    }
+
+    // --- Listado (2.2) ---
+
+    @Test
+    void listUnauthenticatedReturnsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/v1/raids"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void listActiveReturnsCreatedRaidsWithGymNivelAndCounts() throws Exception {
+        RaidResponse created = raidService.create(validRequest(OffsetDateTime.now().plusHours(1)), "owner");
+
+        byte[] body = mockMvc.perform(get("/api/v1/raids").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        // La suite corre sobre la base de desarrollo, que puede quedar con raids
+        // residuales de uso manual: se localiza la raid creada por su id en vez
+        // de asumir que la lista contiene una sola raid.
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> raids =
+                (List<Map<String, Object>>) (List<?>) objectMapper.readValue(body, List.class);
+        Map<String, Object> raid = raids.stream()
+                .filter(item -> created.id().toString().equals(String.valueOf(item.get("id"))))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("La raid creada no aparece en el listado"));
+
+        assertThat(raid.get("bossName")).isEqualTo("Mewtwo");
+        assertThat(raid.get("gym")).isNotNull();
+        assertThat(raid.get("nivel")).isNotNull();
+        assertThat(raid.get("confirmedCount")).isEqualTo(2);
+        assertThat(raid.get("confirmedByMe")).isEqualTo(false);
+        assertThat(raid.get("createdBy")).isEqualTo("owner");
+        assertThat(raid.get("canDelete")).isEqualTo(false);
+    }
+
+    // --- Publicación validada (2.2) ---
+
+    @Test
+    void createWithValidScheduleReturnsCreated() throws Exception {
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(validRequest(OffsetDateTime.now().plusHours(1)))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.confirmedCount").value(2))
+                .andExpect(jsonPath("$.confirmedByMe").value(false))
+                .andExpect(jsonPath("$.createdBy").value("test-user"))
+                .andExpect(jsonPath("$.canDelete").value(true));
+    }
+
+    @Test
+    void createWithPastTimeReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(validRequest(OffsetDateTime.now().minusMinutes(5)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void createWithTimeMoreThanThreeHoursAheadReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(validRequest(OffsetDateTime.now().plusHours(4)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void createUnauthenticatedReturnsUnauthorized() throws Exception {
+        mockMvc.perform(post("/api/v1/raids")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(validRequest(OffsetDateTime.now().plusHours(1)))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // --- Confirmación por usuario (2.3) ---
+
+    @Test
+    void confirmActiveRaidIncrementsCount() throws Exception {
+        Raid raid = saveRaidDirectly(OffsetDateTime.now().plusHours(1), "owner");
+
+        mockMvc.perform(post("/api/v1/raids/{id}/confirm", raid.getId()).with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.confirmedCount").value(3))
+                .andExpect(jsonPath("$.confirmedByMe").value(true));
+    }
+
+    @Test
+    void confirmTwiceDoesNotDoubleCount() throws Exception {
+        Raid raid = saveRaidDirectly(OffsetDateTime.now().plusHours(1), "owner");
+
+        mockMvc.perform(post("/api/v1/raids/{id}/confirm", raid.getId()).with(AUTHENTICATED))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/raids/{id}/confirm", raid.getId()).with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.confirmedCount").value(3));
+    }
+
+    @Test
+    void unconfirmDecrementsCount() throws Exception {
+        Raid raid = saveRaidDirectly(OffsetDateTime.now().plusHours(1), "owner");
+
+        mockMvc.perform(post("/api/v1/raids/{id}/confirm", raid.getId()).with(AUTHENTICATED))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/raids/{id}/confirm", raid.getId()).with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.confirmedCount").value(2))
+                .andExpect(jsonPath("$.confirmedByMe").value(false));
+    }
+
+    @Test
+    void confirmMissingRaidReturnsNotFound() throws Exception {
+        mockMvc.perform(post("/api/v1/raids/{id}/confirm", UUID.randomUUID()).with(AUTHENTICATED))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void confirmInactiveRaidReturnsNotFound() throws Exception {
+        Raid inactive = saveRaidDirectly(OffsetDateTime.now().minusMinutes(25), "owner");
+
+        mockMvc.perform(post("/api/v1/raids/{id}/confirm", inactive.getId()).with(AUTHENTICATED))
+                .andExpect(status().isNotFound());
+    }
+
+    // --- Borrado por el creador (2.4) ---
+
+    @Test
+    void deleteByOwnerReturnsNoContentAndRemovesRaid() throws Exception {
+        Raid raid = saveRaidDirectly(OffsetDateTime.now().plusHours(1), "test-user");
+
+        mockMvc.perform(delete("/api/v1/raids/{id}", raid.getId()).with(AUTHENTICATED))
+                .andExpect(status().isNoContent());
+
+        assertThat(raidRepository.findById(raid.getId())).isEmpty();
+    }
+
+    @Test
+    void deleteByNonOwnerReturnsForbidden() throws Exception {
+        Raid raid = saveRaidDirectly(OffsetDateTime.now().plusHours(1), "owner");
+        RequestPostProcessor otherUser = SecurityMockMvcRequestPostProcessors.user("other-user");
+
+        mockMvc.perform(delete("/api/v1/raids/{id}", raid.getId()).with(otherUser))
+                .andExpect(status().isForbidden());
+
+        assertThat(raidRepository.findById(raid.getId())).isPresent();
+    }
+
+    @Test
+    void deleteMissingRaidReturnsNotFound() throws Exception {
+        mockMvc.perform(delete("/api/v1/raids/{id}", UUID.randomUUID()).with(AUTHENTICATED))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteUnauthenticatedReturnsUnauthorized() throws Exception {
+        Raid raid = saveRaidDirectly(OffsetDateTime.now().plusHours(1), "owner");
+
+        mockMvc.perform(delete("/api/v1/raids/{id}", raid.getId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // --- Stream SSE (3.1 y 3.2) ---
+
+    @Test
+    void streamUnauthenticatedReturnsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/v1/raids/stream"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void streamAuthenticatedStartsAsyncEventStream() throws Exception {
+        mockMvc.perform(get("/api/v1/raids/stream").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(request().asyncStarted());
+    }
+
+    @Test
+    void connectedClientReceivesCreateConfirmAndDeleteEvents() throws Exception {
+        // Cliente conectado al stream antes de operar.
+        MvcResult stream = mockMvc.perform(get("/api/v1/raids/stream").with(AUTHENTICATED))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        RaidResponse created = raidService.create(validRequest(OffsetDateTime.now().plusHours(1)), "owner");
+        raidService.confirm(created.id(), "test-user");
+        raidService.unconfirm(created.id(), "test-user");
+        raidService.delete(created.id(), "owner");
+
+        String content = stream.getResponse().getContentAsString();
+        assertThat(content).contains("raid_created");
+        assertThat(content).contains("raid_attendance_changed");
+        assertThat(content).contains("raid_deleted");
+        assertThat(content).contains(created.id().toString());
+    }
+}
