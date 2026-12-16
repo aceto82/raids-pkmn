@@ -186,11 +186,29 @@ html[data-theme='light'] body {
   border-bottom-right-radius: var(--rp-radius-sm);
 }
 
-// Paneles de select/autocomplete sobre la base del tema.
+// Paneles de select/autocomplete sobre la base del tema:
+// superficie, borde de 1px y sombra de elevación del tema.
 .mat-mdc-select-panel,
 .mat-mdc-autocomplete-panel {
   background: var(--rp-bg-2);
+  border: 1px solid var(--rp-field-border);
   border-radius: var(--rp-radius-md);
+  box-shadow: var(--rp-elevation-2);
+}
+
+// Opciones del panel desplegable con el lenguaje visual del tema:
+// texto normal, hover sobre la superficie fuerte y selección con el acento.
+.mat-mdc-select-panel .mat-mdc-option {
+  color: var(--rp-text);
+}
+.mat-mdc-select-panel .mat-mdc-option:hover:not(.mat-mdc-option-disabled) {
+  background: var(--rp-surface-strong);
+}
+.mat-mdc-select-panel .mat-mdc-option.mdc-list-item--selected {
+  color: var(--rp-accent);
+}
+html[data-theme='dark'] .mat-mdc-select-panel .mat-mdc-option.mdc-list-item--selected {
+  color: var(--rp-accent-bright);
 }
 
 // El transform del label flotado en outline trae un valor fijo (-34.75px)
