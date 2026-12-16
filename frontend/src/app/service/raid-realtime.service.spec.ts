@@ -1,0 +1,246 @@
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { Subject } from 'rxjs';
+
+import { environment } from '../../environments/environment';
+import { Raid } from '../models/raid';
+import { RaidRealtimeService } from './raid-realtime.service';
+
+/**
+ * EventSource falso para los tests: registra los listeners por nombre de evento
+ * y permite emitarlos manualmente (change add-raid-persistence-and-realtime).
+ */
+class FakeEventSource {
+  static instances: FakeEventSource[] = [];
+
+  url: string;
+  options: unknown;
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  closed = false;
+
+  private listeners = new Map<string, Set<(event: Event) => void>>();
+
+  constructor(url: string, options?: unknown) {
+    this.url = url;
+    this.options = options;
+    FakeEventSource.instances.push(this);
+  }
+
+  addEventListener(type: string, fn: (event: Event) => void): void {
+    const set = this.listeners.get(type) ?? new Set<(event: Event) => void>();
+    set.add(fn);
+    this.listeners.set(type, set);
+  }
+
+  emit(type: string, data: unknown): void {
+    const event = { data: JSON.stringify(data) } as unknown as Event;
+    for (const fn of this.listeners.get(type) ?? []) {
+      fn(event);
+    }
+  }
+
+  open(): void {
+    this.onopen?.();
+  }
+
+  fail(): void {
+    this.onerror?.();
+  }
+
+  close(): void {
+    this.closed = true;
+  }
+}
+
+describe('RaidRealtimeService', () => {
+  let service: RaidRealtimeService;
+  let source: FakeEventSource;
+  let routerMock: { url: string; navigate: jasmine.Spy };
+  let snackBarOpen: jasmine.Spy;
+  let snackBarAction: Subject<void>;
+  const originalEventSource = window.EventSource;
+
+  const raid: Raid = {
+    id: 'raid-1',
+    gym: {
+      id: 'gym-1',
+      name: 'Gimnasio Norte',
+      address: 'Av. Siempreviva 742',
+      city: 'Barrancabermeja',
+      coordinates: { latitude: 7.06, longitude: -73.85 },
+    },
+    bossId: 150,
+    bossName: 'Mewtwo',
+    bossTypes: ['psychic'],
+    bossShiny: false,
+    bossDark: false,
+    spriteUrl: null,
+    shinySpriteUrl: null,
+    nivel: null,
+    gymColor: 'yellow',
+    weatherBoosted: false,
+    round: 1,
+    raidTime: '2026-06-27T15:30:00-05:00',
+    confirmedCount: 2,
+    confirmedByMe: false,
+    canDelete: false,
+    createdBy: 'ana',
+  };
+
+  /** Inyecta el servicio (conecta al crearlo) y devuelve su EventSource falso. */
+  function startService(url = '/'): FakeEventSource {
+    routerMock.url = url;
+    TestBed.inject(RaidRealtimeService);
+    source = FakeEventSource.instances[FakeEventSource.instances.length - 1];
+    service = TestBed.inject(RaidRealtimeService);
+    return source;
+  }
+
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+    (window as unknown as { EventSource: unknown }).EventSource = FakeEventSource;
+    jasmine.clock().install();
+
+    routerMock = { url: '/', navigate: jasmine.createSpy('navigate') };
+    snackBarAction = new Subject<void>();
+    snackBarOpen = jasmine.createSpy('open').and.returnValue({ onAction: () => snackBarAction });
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Router, useValue: routerMock },
+        { provide: MatSnackBar, useValue: { open: snackBarOpen } },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    (window as unknown as { EventSource: unknown }).EventSource = originalEventSource;
+    jasmine.clock().uninstall();
+  });
+
+  it('abre el EventSource al stream del backend con credenciales', () => {
+    startService();
+
+    expect(FakeEventSource.instances.length).toBe(1);
+    expect(source.url).toBe(`${environment.backendUrl}/api/v1/raids/stream`);
+    expect(source.options).toEqual({ withCredentials: true });
+  });
+
+  it('marca conectado al abrir y no emite resync en la primera apertura', () => {
+    startService();
+    const resyncSpy = jasmine.createSpy('resync');
+    service.resync.subscribe(resyncSpy);
+
+    source.open();
+
+    expect(service.isConnected()).toBeTrue();
+    expect(resyncSpy).not.toHaveBeenCalled();
+  });
+
+  it('emite resync cuando se reconecta tras la apertura inicial', () => {
+    startService();
+    const resyncSpy = jasmine.createSpy('resync');
+    service.resync.subscribe(resyncSpy);
+
+    source.open();
+    source.fail();
+    expect(service.isConnected()).toBeFalse();
+    source.open();
+
+    expect(service.isConnected()).toBeTrue();
+    expect(resyncSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('propaga raid_created en events', () => {
+    startService();
+    const received: unknown[] = [];
+    service.events.subscribe((event) => received.push(event));
+
+    source.emit('raid_created', raid);
+
+    expect(received).toEqual([{ type: 'raid_created', data: raid }]);
+  });
+
+  it('propaga raid_attendance_changed y raid_deleted en events', () => {
+    startService();
+    const received: unknown[] = [];
+    service.events.subscribe((event) => received.push(event));
+
+    source.emit('raid_attendance_changed', { raidId: 'raid-1', confirmedCount: 5 });
+    source.emit('raid_deleted', { raidId: 'raid-1' });
+
+    expect(received).toEqual([
+      { type: 'raid_attendance_changed', data: { raidId: 'raid-1', confirmedCount: 5 } },
+      { type: 'raid_deleted', data: { raidId: 'raid-1' } },
+    ]);
+  });
+
+  it('notifica en singular una raid nueva fuera de /raids tras la ventana de ráfaga', () => {
+    startService('/');
+    const events: unknown[] = [];
+    service.events.subscribe((event) => events.push(event));
+
+    source.emit('raid_created', raid);
+    expect(snackBarOpen).not.toHaveBeenCalled();
+
+    jasmine.clock().tick(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS);
+
+    expect(snackBarOpen).toHaveBeenCalledTimes(1);
+    expect(snackBarOpen.calls.mostRecent().args[0]).toBe('1 raid nueva convocada');
+    // El evento se propaga igualmente para que la lista se actualice.
+    expect(events.length).toBe(1);
+  });
+
+  it('agrupa varias raids nuevas en una sola notificación con la cantidad', () => {
+    startService('/');
+
+    source.emit('raid_created', raid);
+    jasmine.clock().tick(1000);
+    source.emit('raid_created', { ...raid, id: 'raid-2' });
+    jasmine.clock().tick(1000);
+    source.emit('raid_created', { ...raid, id: 'raid-3' });
+
+    jasmine.clock().tick(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS);
+
+    expect(snackBarOpen).toHaveBeenCalledTimes(1);
+    expect(snackBarOpen.calls.mostRecent().args[0]).toBe('3 raids nuevas convocadas');
+  });
+
+  it('no notifica si el usuario está en la pantalla /raids', () => {
+    startService('/raids');
+    const events: unknown[] = [];
+    service.events.subscribe((event) => events.push(event));
+
+    source.emit('raid_created', raid);
+    jasmine.clock().tick(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS + 1000);
+
+    expect(snackBarOpen).not.toHaveBeenCalled();
+    // La lista se actualiza por el evento propagado.
+    expect(events.length).toBe(1);
+  });
+
+  it('la acción "Ver" del snackbar navega a /raids', () => {
+    startService('/');
+
+    source.emit('raid_created', raid);
+    jasmine.clock().tick(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS);
+
+    snackBarAction.next();
+
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/raids']);
+  });
+
+  it('al destruirse cierra la conexión y limpia el temporizador', () => {
+    startService('/');
+
+    source.emit('raid_created', raid);
+    service.ngOnDestroy();
+
+    expect(source.closed).toBeTrue();
+    // Tras destruirse, el temporizador pendiente no debe abrir el snackbar.
+    jasmine.clock().tick(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS + 1000);
+    expect(snackBarOpen).not.toHaveBeenCalled();
+  });
+});

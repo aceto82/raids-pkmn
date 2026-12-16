@@ -1,7 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { HeaderComponent } from './component/header/header.component';
+import { RaidRealtimeService } from './service/raid-realtime.service';
 
 @Component({
   selector: 'app-root',
@@ -14,4 +15,10 @@ import { HeaderComponent } from './component/header/header.component';
     </main>
   `,
 })
-export class AppComponent {}
+export class AppComponent {
+  constructor() {
+    // La conexión SSE de raids vive a nivel de app: permite notificar raids
+    // nuevas desde cualquier pantalla (change add-raid-persistence-and-realtime).
+    inject(RaidRealtimeService);
+  }
+}

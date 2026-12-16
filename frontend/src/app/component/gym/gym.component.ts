@@ -28,6 +28,8 @@ import {
 import { GymSelectionService } from '../../service/gym-selection.service';
 import { NivelesService } from '../../service/niveles.service';
 import { FormatService } from '../../service/format.service';
+import { RaidsService } from '../../service/raids.service';
+import { RaidCreateRequest, toIsoWithOffset } from '../../models/raid';
 import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.component';
 
 /**
@@ -203,6 +205,15 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
         <div class="form-actions">
           <button mat-flat-button color="primary" type="submit" (click)="generate()" [disabled]="!form.valid">
             Generar formato
+          </button>
+          <button
+            mat-stroked-button
+            class="publish-button"
+            type="button"
+            (click)="publish()"
+            [disabled]="!form.valid || publishing()"
+          >
+            {{ publishing() ? 'Publicando…' : 'Publicar raid' }}
           </button>
         </div>
       </form>
@@ -386,6 +397,7 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
     .form-actions {
       display: flex;
       justify-content: flex-start;
+      gap: 12px;
     }
     .form-actions button {
       border-radius: var(--rp-radius-sm);
@@ -426,6 +438,9 @@ export class GymComponent {
   clipboard = inject(Clipboard);
   router = inject(Router);
   snackBar = inject(MatSnackBar);
+  raidsService = inject(RaidsService);
+  /** Evita doble envío mientras la publicación está en vuelo. */
+  readonly publishing = signal(false);
 
   bossIdControl = new FormControl(0);
   bossNameControl = new FormControl('', [Validators.required]);
@@ -614,6 +629,51 @@ export class GymComponent {
     this.generatedText.set(text);
     this.clipboard.copy(text);
     this.snackBar.open('Texto copiado al portapapeles', 'Cerrar', { duration: 5000 });
+  }
+
+  /**
+   * Publica la raid en el backend y navega a la pantalla de raids. La hora del
+   * formulario (HH:MM local) se combina con la fecha de hoy y se envía en
+   * ISO-8601 con el offset del cliente; el backend la valida contra su reloj
+   * (ventana [ahora, ahora+3h]). Si el backend la rechaza, se muestra el error
+   * y se permanece en el formulario.
+   */
+  publish(): void {
+    const gym = this.gym();
+    if (!gym || !this.form.valid || this.publishing()) {
+      return;
+    }
+    const nivel = this.niveles().find((n) => n.id === this.levelIdControl.value);
+    if (!nivel) {
+      return;
+    }
+    const [hours, minutes] = (this.timeControl.value ?? '').split(':').map((part) => Number(part));
+    const now = new Date();
+    const raidDateTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours || 0, minutes || 0, 0);
+    const request: RaidCreateRequest = {
+      gymId: gym.id,
+      bossId: this.bossIdControl.value ?? 0,
+      bossName: this.bossNameControl.value ?? '',
+      bossTypes: this.pokemon()?.types ?? [],
+      bossShiny: this.bossShinyControl.value ?? false,
+      bossDark: this.bossOscuroControl.value ?? false,
+      nivelId: nivel.id,
+      gymColor: this.gymColorControl.value ?? '',
+      weatherBoosted: this.weatherControl.value ?? false,
+      round: Number(this.roundControl.value ?? 1),
+      initialConfirmed: Number(this.confirmedControl.value ?? 1),
+      raidTime: toIsoWithOffset(raidDateTime),
+    };
+    this.publishing.set(true);
+    this.raidsService.createRaid(request).subscribe({
+      next: () => this.router.navigate(['/raids']),
+      error: (e: unknown) => {
+        this.publishing.set(false);
+        const message = (e as { error?: { message?: string } })?.error?.message
+          ?? 'No se pudo publicar la raid';
+        this.snackBar.open(message, 'Cerrar', { duration: 6000 });
+      },
+    });
   }
 
   goBack(): void {

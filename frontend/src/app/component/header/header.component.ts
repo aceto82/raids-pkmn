@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
@@ -17,10 +18,10 @@ import { environment } from '../../../environments/environment';
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [MatButtonModule, MatToolbarModule, MatIconModule, MatTooltipModule],
+  imports: [MatButtonModule, MatToolbarModule, MatIconModule, MatTooltipModule, RouterLink],
   template: `
     <mat-toolbar class="app-header">
-      <div class="brand">
+      <div class="brand" routerLink="/" title="Ir al inicio">
         <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="Raids PKMN">
           <defs>
             <linearGradient id="rp-logo-gradient" x1="0" y1="0" x2="1" y2="1">
@@ -42,6 +43,22 @@ import { environment } from '../../../environments/environment';
         <span class="brand-name">Raids PKMN</span>
       </div>
       <div class="header-actions">
+        <button
+          mat-icon-button
+          routerLink="/"
+          matTooltip="Inicio"
+          aria-label="Inicio"
+        >
+          <mat-icon>home</mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          routerLink="/raids"
+          matTooltip="Raids convocadas"
+          aria-label="Raids convocadas"
+        >
+          <mat-icon>emoji_events</mat-icon>
+        </button>
         <button
           mat-icon-button
           (click)="themeService.toggle()"
@@ -80,6 +97,7 @@ import { environment } from '../../../environments/environment';
       gap: 10px;
       position: relative;
       z-index: 1;
+      cursor: pointer;
     }
     .brand-logo {
       width: 28px;

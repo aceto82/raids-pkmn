@@ -1,0 +1,45 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+import { environment } from '../../environments/environment';
+import { Raid, RaidCreateRequest } from '../models/raid';
+
+/**
+ * Servicio HTTP para la API de raids del backend
+ * (change add-raid-persistence-and-realtime).
+ */
+@Injectable({ providedIn: 'root' })
+export class RaidsService {
+
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = environment.backendUrl;
+
+  /** Raids activas (hora establecida + 20 minutos posterior a ahora). */
+  listRaids(): Observable<Raid[]> {
+    return this.http.get<Raid[]>(`${this.baseUrl}/api/v1/raids`);
+  }
+
+  /**
+   * Publica una raid. El backend responde 400 si la hora queda fuera de la
+   * ventana [ahora, ahora+3h] validada contra su reloj.
+   */
+  createRaid(request: RaidCreateRequest): Observable<Raid> {
+    return this.http.post<Raid>(`${this.baseUrl}/api/v1/raids`, request);
+  }
+
+  /** Confirma la asistencia del usuario a una raid activa (idempotente). */
+  confirmAttendance(raidId: string): Observable<Raid> {
+    return this.http.post<Raid>(`${this.baseUrl}/api/v1/raids/${raidId}/confirm`, {});
+  }
+
+  /** Quita la confirmación de asistencia del usuario (idempotente). */
+  unconfirmAttendance(raidId: string): Observable<Raid> {
+    return this.http.delete<Raid>(`${this.baseUrl}/api/v1/raids/${raidId}/confirm`);
+  }
+
+  /** Elimina la raid y sus confirmaciones (solo el creador). */
+  deleteRaid(raidId: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/api/v1/raids/${raidId}`);
+  }
+}
