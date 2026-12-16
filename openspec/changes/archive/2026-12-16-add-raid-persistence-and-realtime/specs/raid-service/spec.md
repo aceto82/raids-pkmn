@@ -1,0 +1,101 @@
+# Spec Delta
+
+## Purpose
+
+Define el servicio de backend que persiste las raids convocadas, gobierna su ciclo de vida (activa, inactiva, eliminada), gestiona la confirmación de asistencia por usuario y notifica en tiempo real los cambios a todos los usuarios conectados.
+
+## ADDED Requirements
+
+### Requirement: Crear raid con validación de horario
+El sistema SHALL exponer un endpoint autenticado para crear una raid con los datos del formulario (gimnasio, jefe, nivel, tipo, color del gimnasio, clima, ronda, hora, confirmados iniciales). La hora establecida SHALL validarse contra el reloj del servidor: SHALL rechazarse si es anterior a la hora actual del servidor o si supera las 3 horas respecto a ella. El frontend SHALL enviar la hora en formato ISO-8601 con el offset de la zona horaria del cliente.
+
+#### Scenario: Crear raid con horario válido
+- **WHEN** un usuario autenticado crea una raid con una hora dentro de las próximas 3 horas
+- **THEN** la raid se persiste y la respuesta es HTTP 201 con la raid creada
+
+#### Scenario: Hora anterior a la del servidor
+- **WHEN** un usuario autenticado intenta crear una raid con una hora anterior a la hora actual del servidor
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la raid no se persiste
+
+#### Scenario: Hora más de 3 horas en el futuro
+- **WHEN** un usuario autenticado intenta crear una raid con una hora más de 3 horas respecto a la hora actual del servidor
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la raid no se persiste
+
+#### Scenario: Crear raid sin autenticación
+- **WHEN** un cliente no autenticado intenta crear una raid
+- **THEN** la respuesta es HTTP 401 Unauthorized
+
+### Requirement: Listar raids activas
+El sistema SHALL exponer un endpoint autenticado que devuelva las raids activas, es decir, aquellas cuya hora establecida más 20 minutos sea posterior a la hora actual del servidor. Cada raid SHALL incluir los datos del gimnasio (nombre, dirección, coordenadas), del jefe (nombre, tipos, shiny, oscuro), del nivel, la hora establecida, la cantidad de confirmados y si el usuario actual ha confirmado asistencia.
+
+#### Scenario: Listar raids activas
+- **WHEN** un usuario autenticado consulta las raids
+- **THEN** la respuesta es HTTP 200 con las raids activas, cada una con sus datos de gimnasio, jefe, nivel, hora y cantidad de confirmados
+
+#### Scenario: Raid inactiva excluida de la lista
+- **WHEN** una raid cuya hora establecida hace más de 20 minutos sigue en la base de datos
+- **THEN** esa raid no aparece en la lista de raids activas
+
+#### Scenario: Indicar confirmación del usuario actual
+- **WHEN** un usuario autenticado que ya confirmó asistencia consulta las raids
+- **THEN** esa raid aparece en la lista con el indicador de que el usuario actual confirmó
+
+### Requirement: Ciclo de vida de la raid
+El sistema SHALL considerar activa una raid hasta 20 minutos después de su hora establecida y SHALL eliminar de la base de datos, junto con sus confirmaciones, toda raid cuya hora establecida haya ocurrido hace más de 24 horas.
+
+#### Scenario: Inactivación a los 20 minutos
+- **WHEN** una raid alcanza 20 minutos después de su hora establecida
+- **THEN** deja de considerarse activa y desaparece de la lista de raids activas
+
+#### Scenario: Borrado pasado el día
+- **WHEN** una raid cuya hora establecida ocurrió hace más de 24 horas
+- **THEN** la raid y sus confirmaciones se eliminan de la base de datos
+
+### Requirement: Confirmación de asistencia por usuario
+El sistema SHALL permitir que todo usuario autenticado confirme su asistencia a una raid activa y SHALL permitir quitar esa confirmación. La confirmación SHALL ser única por usuario y raid; la cantidad de confirmados de una raid SHALL ser el valor inicial registrado al crearse más el número de confirmaciones activas. No SHALL permitirse confirmar una raid inactiva o inexistente.
+
+#### Scenario: Confirmar asistencia
+- **WHEN** un usuario autenticado confirma su asistencia a una raid activa
+- **THEN** la cantidad de confirmados de la raid incrementa en 1 y la respuesta es HTTP 200
+
+#### Scenario: Quitar confirmación
+- **WHEN** un usuario autenticado que confirmó asistencia quita su confirmación de una raid activa
+- **THEN** la cantidad de confirmados de la raid decrementa en 1 y la respuesta es HTTP 200
+
+#### Scenario: Sin doble conteo por usuario
+- **WHEN** un usuario autenticado intenta confirmar dos veces su asistencia a la misma raid
+- **THEN** la cantidad de confirmados incrementa una sola vez
+
+#### Scenario: Confirmar raid inactiva o inexistente
+- **WHEN** un usuario autenticado intenta confirmar asistencia a una raid inactiva o que no existe
+- **THEN** la respuesta es HTTP 404 con un mensaje de error descriptivo
+
+### Requirement: Eliminar raid por su creador
+El sistema SHALL permitir que el creador de una raid la elimine, junto con sus confirmaciones. Los demás usuarios autenticados SHALL recibir un error de acceso denegado al intentar eliminarla.
+
+#### Scenario: Creador elimina su raid
+- **WHEN** el creador de una raid solicita su eliminación
+- **THEN** la raid y sus confirmaciones se eliminan y la respuesta es HTTP 204
+
+#### Scenario: Usuario distinto intenta eliminar
+- **WHEN** un usuario autenticado que no es el creador solicita eliminar una raid
+- **THEN** la respuesta es HTTP 403 Forbidden y la raid se conserva
+
+### Requirement: Notificación en tiempo real mediante SSE
+El sistema SHALL exponer un stream de eventos Server-Sent Events autenticado que notifique a todos los clientes conectados: la creación de una raid, los cambios en la cantidad de confirmados (confirmar o quitar) y la eliminación de una raid. El stream SHALL incluir los datos necesarios para que cada cliente actualice su lista sin volver a consultarla por completo cuando sea posible.
+
+#### Scenario: Raid nueva notificada a los conectados
+- **WHEN** un usuario crea una raid y hay otros clientes con el stream abierto
+- **THEN** todos los clientes conectados reciben el evento de raid creada
+
+#### Scenario: Cambio de confirmados propagado
+- **WHEN** un usuario confirma o quita su asistencia a una raid
+- **THEN** todos los clientes conectados reciben el evento de cambio de confirmados con la nueva cantidad
+
+#### Scenario: Raid eliminada propagada
+- **WHEN** el creador elimina una raid
+- **THEN** todos los clientes conectados reciben el evento de raid eliminada
+
+#### Scenario: Stream requiere autenticación
+- **WHEN** un cliente no autenticado intenta abrir el stream de eventos
+- **THEN** la respuesta es HTTP 401 Unauthorized
