@@ -27,7 +27,10 @@ import com.raids.pkmn.pokemon.model.PokemonInfoRecord;
 import com.raids.pkmn.pokemon.repository.PokemonRepository;
 import com.raids.pkmn.raid.entity.Raid;
 import com.raids.pkmn.raid.entity.RaidConfirmation;
+import com.raids.pkmn.raid.exception.InvalidRaidScheduleException;
 import com.raids.pkmn.raid.exception.RaidNotFoundException;
+import com.raids.pkmn.raid.exception.UnknownGymException;
+import com.raids.pkmn.raid.exception.UnknownNivelException;
 import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
 import com.raids.pkmn.raid.repository.RaidJpaRepository;
 import com.raids.pkmn.raid.response.RaidResponse;
@@ -85,10 +88,10 @@ public class RaidService {
         OffsetDateTime now = OffsetDateTime.now();
         validateSchedule(request.raidTime(), now);
         if (!gymRepository.existsById(request.gymId())) {
-            throw new IllegalArgumentException("El gimnasio no existe");
+            throw new UnknownGymException();
         }
         if (!nivelRepository.existsById(request.nivelId())) {
-            throw new IllegalArgumentException("El nivel no existe");
+            throw new UnknownNivelException();
         }
         Raid raid = new Raid(
                 UUID.randomUUID(),
@@ -243,14 +246,14 @@ public class RaidService {
 
     private void validateSchedule(OffsetDateTime raidTime, OffsetDateTime now) {
         if (raidTime == null) {
-            throw new IllegalArgumentException("La hora de la raid es obligatoria");
+            throw new InvalidRaidScheduleException("La hora de la raid es obligatoria");
         }
         if (raidTime.isBefore(now)) {
-            throw new IllegalArgumentException(
+            throw new InvalidRaidScheduleException(
                     "La hora de la raid no puede ser anterior a la hora actual del servidor");
         }
         if (raidTime.isAfter(now.plus(MAX_SCHEDULE_AHEAD))) {
-            throw new IllegalArgumentException(
+            throw new InvalidRaidScheduleException(
                     "La hora de la raid no puede ser más de 3 horas posterior a la hora actual del servidor");
         }
     }

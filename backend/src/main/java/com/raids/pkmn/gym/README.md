@@ -89,6 +89,9 @@ com.raids.pkmn.gym
 ├── entity/Gym               # Entidad JPA (tabla gym, id UUID; sin raidLevel)
 ├── model/GpsCoordinates     # Record de coordenadas para la respuesta
 ├── repository/GymJpaRepository  # Spring Data JPA (buscador por ciudad paginado)
-├── response/                # DTOs de respuesta (GymResponse, GymPageResponse, ErrorResponse)
-└── web/                     # GymController (REST) + GymExceptionHandler (404/400)
+├── response/                # DTOs de respuesta (GymResponse, GymPageResponse)
+└── web/                     # GymController (REST)
 ```
+
+El manejo de errores de la API (`ErrorResponse` y `GlobalExceptionHandler`) vive en
+`com.raids.pkmn.shared` desde el change harden-pagination-and-exception-handling.
