@@ -2,20 +2,22 @@
 
 Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los datos del gimnasio (ubicación, nivel, horario) para copiarlo y compartirlo en WhatsApp, Discord o Telegram y convocar a otros jugadores.
 
-> **Estado:** el backend expone una API REST de gimnasios, Pokémon y niveles. El frontend (Angular 22) permite seleccionar un gimnasio, rellenar los datos de la raid, generar el texto formateado y copiarlo al portapapeles con un clic.
+> **Estado:** el backend expone una API REST de gimnasios, Pokémon, niveles y raids (con stream SSE en tiempo real). El frontend (Angular 22) permite seleccionar un gimnasio, rellenar los datos de la raid, generar el texto formateado y copiarlo al portapapeles con un clic, además de listar las raids activas y confirmar asistencia.
 
 ## Estado del proyecto
 
 | Parte | Estado |
 |-------|--------|
 | Backend — API REST de gimnasios, Pokémon y niveles (listado, filtros, detalle) | ✅ Implementado y con tests |
+| Backend — API REST de raids (publicar, listar activas, confirmar asistencia, borrar, stream SSE) | ✅ Implementado y con tests |
 | Frontend — Angular 22 | ✅ Implementado: selección de gimnasio, formulario de raid, generación y copiado |
+| Frontend — listado de raids en tiempo real (SSE) con confirmación de asistencia | ✅ Implementado |
 | Generador del texto de raid y copiado al portapapeles | ✅ Implementado |
 | Tema claro/oscuro (Material M3) y redirigir a login en 401 | ✅ Implementado |
 
 ## Stack
 
-- **Backend:** Java 21, Spring Boot 4.1.1, Maven. Gimnasios y niveles persistidos en PostgreSQL (Spring Data JPA + Flyway);Pokémon sigue en memoria. Autenticación contra Keycloak.
+- **Backend:** Java 21, Spring Boot 4.1.1, Maven. Gimnasios, niveles y raids persistidos en PostgreSQL (Spring Data JPA + Flyway); Pokémon sigue en memoria. Autenticación contra Keycloak.
 - **Frontend:** Angular 22, gestionado con pnpm.
 
 ## Estructura del repositorio
@@ -25,8 +27,8 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 ├── backend/          # API REST (Java 21 + Spring Boot)
 ├── frontend/         # Aplicación Angular
 ├── docker-compose.yml  # Keycloak (+ PostgreSQL de Keycloak) y PostgreSQL de la app (db-raids)
-├── Gimnasios.xlsx    # Fuente histórica del catálogo sembrado en la base de datos
-├── deploy.sh         # Script de arranque/despliegue
+├── docs/             # Insumos de seed/diseño: Gimnasios.xlsx (catálogo sembrado) y tipos.svg (iconos de tipos)
+├── dev.sh            # Script de arranque en desarrollo local
 ├── AGENTS.md         # Convenciones del proyecto para agentes
 └── openspec/         # Especificaciones y cambios del proyecto
 ```
@@ -35,14 +37,14 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 
 ### Backend con Keycloak
 
-El backend gestiona el flujo OAuth 2.0 / OpenID Connect (authorization code) contra Keycloak y autoriza las peticiones con una sesión de servidor (cookie `JSESSIONID`). Asegúrate de que los contenedores estén corriendo (Keycloak y la base de datos de la aplicación, `db-raids`) y de que las variables `KEYCLOAK_AUTH_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` y `RAIDS_DB_USERNAME`/`RAIDS_DB_PASSWORD` estén configuradas (por defecto en `docker-compose.yml` / `.env`). Luego ejecuta:
+El backend gestiona el flujo OAuth 2.0 / OpenID Connect (authorization code) contra Keycloak y autoriza las peticiones con una sesión de servidor (cookie `JSESSIONID`). Asegúrate de que los contenedores estén corriendo (Keycloak y la base de datos de la aplicación, `db-raids`) y de que las variables `KEYCLOAK_AUTH_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` y `RAIDS_DB_USERNAME`/`RAIDS_DB_PASSWORD` estén configuradas (por defecto en `docker-compose.yml` / `.env`). Si no existe `.env`, copia `.env.example` a `.env` y rellena los valores reales (`.env` está en `.gitignore`). Luego ejecuta:
 
 ```bash
 docker compose up -d
-./deploy.sh backend
+./dev.sh backend
 ```
 
-Al arrancar, Flyway aplica las migraciones de `backend/src/main/resources/db/migration` (esquema + catálogo sembrado desde `Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja y 8 niveles). La base de datos es de solo lectura para la aplicación: no hay endpoints de escritura.
+Al arrancar, Flyway aplica las migraciones de `backend/src/main/resources/db/migration` (esquema + catálogo sembrado desde `docs/Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja y 8 niveles). Las tablas de catálogo (gimnasios y niveles) son de solo lectura para la aplicación; las raids son el único dato de escritura (publicación, confirmaciones y borrado vía API). Un job programado elimina las raids cuya hora ocurrió hace más de 24 horas (retención).
 
 El backend carga automáticamente el archivo `.env` de la raíz del repositorio al arrancar desde `backend/` o desde la raíz; las variables exportadas en el entorno tienen prioridad sobre el archivo. Si alguna variable de Keycloak falta, se usan los valores locales por defecto (`http://localhost:8181`, realm `raid-pkm-realm`, cliente `raids-pkmn-backend`).
 
@@ -74,7 +76,7 @@ Variables de entorno:
 | `RAIDS_DB_HOST` / `RAIDS_DB_PORT` / `RAIDS_DB_NAME` | Conexión a PostgreSQL de la app. Por defecto `localhost` / `5434` / `db_raids` |
 | `RAIDS_DB_USERNAME` / `RAIDS_DB_PASSWORD` | Credenciales de la base de datos de la app (definidas en `.env`) |
 
-CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido y `Access-Control-Allow-Credentials: true`. El frontend debe enviar las peticiones con credenciales (`withCredentials`) para que viaje la cookie de sesión. La protección CSRF se mantiene activa salvo en `/api/**`, que es una API de solo lectura consumida por XHR.
+CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido y `Access-Control-Allow-Credentials: true`. El frontend debe enviar las peticiones con credenciales (`withCredentials`) para que viaje la cookie de sesión. La protección CSRF se mantiene activa salvo en `/api/**`, consumida por XHR desde los orígenes permitidos por CORS.
 
 ## Requisitos previos
 
@@ -109,12 +111,12 @@ El frontend no guarda tokens: la sesión vive en el backend (cookie `JSESSIONID`
 ### Ambos con el script
 
 ```bash
-./deploy.sh backend    # arranca el backend -> http://localhost:8080
-./deploy.sh frontend   # instala y compila el frontend
-./deploy.sh all        # backend y frontend
+./dev.sh backend       # arranca el backend (bloqueante) -> http://localhost:8080
+./dev.sh frontend      # instala dependencias y arranca el dev server con recarga en caliente -> http://localhost:4200
+./dev.sh all           # backend en segundo plano (log: .dev/backend.log) + frontend en primer plano; Ctrl+C detiene ambos
 ```
 
-`deploy.sh frontend` solo instala dependencias y compila (`pnpm install && pnpm run build`); para trabajar en el frontend en caliente usa `pnpm start`.
+`dev.sh` es solo para desarrollo local: no compila artefactos de producción ni despliega. Para compilar el frontend sin servirlo, ejecuta `pnpm run build` dentro de `frontend/`.
 
 ## API REST
 
@@ -129,6 +131,12 @@ Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin ses
 | `GET` | `/pokemons` | Búsqueda paginada de Pokémon por nombre (filtros `search`, `page`, `size`) |
 | `GET` | `/pokemons/{id}` | Detalle de un Pokémon (con sprites) |
 | `GET` | `/niveles` | Lista de niveles de raid activos (incluye MEGA y ELITE) |
+| `GET` | `/raids` | Lista de raids activas (con conteo de confirmados y si el usuario actual confirmó) |
+| `POST` | `/raids` | Publica una raid |
+| `POST` | `/raids/{id}/confirm` | Confirma la asistencia del usuario a una raid (idempotente) |
+| `DELETE` | `/raids/{id}/confirm` | Quita la confirmación de asistencia (idempotente) |
+| `DELETE` | `/raids/{id}` | Elimina una raid (solo el creador) |
+| `GET` | `/raids/stream` | Stream SSE de eventos de raids en tiempo real |
 
 ### `GET /gyms`
 
@@ -245,12 +253,115 @@ curl 'http://localhost:8080/api/v1/niveles'
 ]
 ```
 
+### `GET /raids`
+
+Lista las raids **activas**: las cuya hora establecida no ocurrió hace más de 20 minutos (una raid permanece activa 20 minutos tras su hora). Cada elemento incluye los datos del gimnasio y del nivel, los sprites del jefe, el conteo de confirmados (`initialConfirmed` más las confirmaciones hechas en la app) y si el usuario actual confirmó. Respuesta `200` (lista simple, sin paginación):
+
+```bash
+curl 'http://localhost:8080/api/v1/raids'
+```
+
+```json
+[
+  {
+    "id": "9b7f6c2e-1d3a-4e5f-8a9b-0c1d2e3f4a5b",
+    "gym": {
+      "id": "c6a9f5fa-86cd-56b4-948b-0daa8e106eee",
+      "name": "A M D I S",
+      "address": "Calle 54 con Cra 36 (Barrio 1ro de mayo)",
+      "city": "Barrancabermeja",
+      "coordinates": { "latitude": 7.06396, "longitude": -73.83995 }
+    },
+    "bossId": 25,
+    "bossName": "Pikachu",
+    "bossTypes": ["Eléctrico"],
+    "bossShiny": false,
+    "bossDark": false,
+    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/25.png",
+    "shinySpriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/25-shiny.png",
+    "nivel": { "id": "<uuid>", "descripcion": "Nivel 3", "icono": "3️⃣", "estado": "A" },
+    "gymColor": "yellow",
+    "weatherBoosted": false,
+    "round": 1,
+    "raidTime": "2026-12-16T18:30:00-05:00",
+    "confirmedCount": 3,
+    "confirmedByMe": true,
+    "canDelete": false,
+    "createdBy": "jugador"
+  }
+]
+```
+
+### `POST /raids`
+
+Publica una raid. Respuesta `201 Created` con la raid creada; difunde el evento `raid_created` a los clientes conectados al stream SSE.
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `gymId` | UUID | Gimnasio de la raid (debe existir, si no `400`) |
+| `bossId` | entero | Número de la Pokédex del jefe |
+| `bossName` | texto | Nombre del jefe |
+| `bossTypes` | lista de textos | Tipos del jefe (p. ej. `["Eléctrico"]`) |
+| `bossShiny` | booleano | Jefe shiny |
+| `bossDark` | booleano | Jefe en modo oscuro |
+| `nivelId` | UUID | Nivel de raid (debe existir, si no `400`) |
+| `gymColor` | texto | Color del gimnasio: `blue`, `red`, `yellow` o `white` |
+| `weatherBoosted` | booleano | Boost meteorológico |
+| `round` | entero | Ronda de la raid |
+| `initialConfirmed` | entero | Confirmados iniciales fuera de la app |
+| `raidTime` | texto ISO-8601 | Hora de la raid con el offset de la zona horaria del cliente |
+
+La hora se valida contra el reloj del servidor: debe estar entre `ahora` y `ahora + 3 horas`; fuera de esa ventana responde `400`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/raids' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "gymId": "c6a9f5fa-86cd-56b4-948b-0daa8e106eee",
+    "bossId": 25,
+    "bossName": "Pikachu",
+    "bossTypes": ["Eléctrico"],
+    "bossShiny": false,
+    "bossDark": false,
+    "nivelId": "<uuid>",
+    "gymColor": "yellow",
+    "weatherBoosted": false,
+    "round": 1,
+    "initialConfirmed": 1,
+    "raidTime": "2026-12-16T18:30:00-05:00"
+  }'
+```
+
+### `POST /raids/{id}/confirm`
+
+Confirma la asistencia del usuario a una raid activa. Es **idempotente** por usuario: confirmar dos veces no duplica el conteo. Respuesta `200` con la raid actualizada, o `404` si la raid no existe o ya no está activa. Difunde `raid_attendance_changed` solo cuando el conteo cambia.
+
+### `DELETE /raids/{id}/confirm`
+
+Quita la confirmación de asistencia del usuario. También **idempotente**: si no había confirmado, no modifica el conteo ni difunde eventos. Mismos códigos de respuesta que la confirmación.
+
+### `DELETE /raids/{id}`
+
+Elimina la raid y sus confirmaciones; difunde `raid_deleted`. Solo el creador puede eliminarla: `204 No Content` si se eliminó, `403` si la intenta otro usuario y `404` si no existe.
+
+### `GET /raids/stream`
+
+Stream **SSE** (`text/event-stream`) que difunde en tiempo real los eventos de raids a todos los clientes conectados. La reconexión la gestiona el cliente (`EventSource` nativo).
+
+| Evento | Contenido de `data` |
+|--------|---------------------|
+| `raid_created` | JSON completo de la raid creada (mismo shape que `GET /raids`) |
+| `raid_attendance_changed` | `{ "raidId": "<uuid>", "confirmedCount": 3 }` |
+| `raid_deleted` | `{ "raidId": "<uuid>" }` |
+
 ## Datos de la aplicación
 
 Gimnasios y niveles viven en PostgreSQL (`db-raids`, BD `db_raids`) y se siembran con
-las migraciones Flyway generadas desde `Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja
+las migraciones Flyway generadas desde `docs/Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja
 y 8 niveles (la API solo expone los activos). Los IDs son UUID estables (generados con
-uuid5 a partir del nombre, mismos entre entornos). El catálogo Pokémon (`pokemons.json`)
+uuid5 a partir del nombre, mismos entre entornos). Las raids convocadas y sus
+confirmaciones se persisten en la misma base de datos (migración `V3`), con una
+retención de 24 horas. El catálogo Pokémon (`pokemons.json`)
 sigue cargándose en memoria al arrancar.
 
 ## Tests
@@ -259,10 +370,10 @@ Backend:
 
 ```bash
 cd backend
-mvn test        # 42 tests (endpoints de seguridad, servicios, controladores y configuración)
+mvn test        # 91 tests (endpoints de seguridad, servicios, controladores y configuración)
 ```
 
-El test de integración de `NivelesController` requiere la base de datos `db-raids` en ejecución (Flyway siembra el catálogo que el test verifica).
+Los tests `@SpringBootTest` (controladores y configuración de seguridad) requieren la base de datos `db-raids` en ejecución (Flyway siembra el catálogo que los tests verifican).
 
 Los tests de seguridad levantan un servidor OIDC simulado, por lo que no necesitan un Keycloak real ni variables de entorno.
 
@@ -274,12 +385,12 @@ cd frontend
 CHROME_BIN=/usr/bin/chromium pnpm exec ng test --watch=false --browsers=ChromeHeadless
 ```
 
-Cubre el servicio de formato (texto completo, secciones opcionales, oscuro/shiny, hora 12h) y el interceptor de autenticación (redirección en 401).
+Cubre el servicio de formato (texto completo, secciones opcionales, oscuro/shiny, hora 12h), el interceptor de autenticación (redirección en 401), el servicio de tiempo real (SSE), los servicios y componentes de raids/gimnasios/búsqueda, el store del listado y los colores de tipos.
 
 ## Documentación
 
 - `AGENTS.md` — stack, convenciones y reglas para agentes.
-- `openspec/specs/` — especificaciones vivas: `project-structure`, `deployment`, `backend-api-security`, `gym-service`, `niveles-service`, `pokemon-service` y `frontend`.
+- `openspec/specs/` — especificaciones vivas: `project-structure`, `local-development`, `backend-api-security`, `gym-service`, `niveles-service`, `pokemon-service`, `raid-service`, `keycloak-docker-compose` y `frontend`.
 - `openspec/changes/archive/` — historial de cambios ya implementados.
 
 ## Qué falta
