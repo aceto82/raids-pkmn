@@ -11,6 +11,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 
 import com.raids.pkmn.niveles.web.NivelesController;
 
@@ -19,7 +23,13 @@ import com.raids.pkmn.niveles.web.NivelesController;
  */
 @SpringBootTest(properties = "pokemon.api.base-url=http://127.0.0.1:1")
 @AutoConfigureMockMvc
+@Testcontainers
 class NivelesControllerTest {
+
+    /** PostgreSQL efímero (misma imagen que el stack de desarrollo); {@code @ServiceConnection} cablea el datasource. */
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0");
 
     @Autowired
     private MockMvc mockMvc;
