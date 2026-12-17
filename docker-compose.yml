@@ -9,15 +9,11 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5433:5433"
-    expose:
-      - 5433
+      - "5433:5432"
     volumes:
       - keycloak-db-data:/var/lib/postgresql
-    command:
-      - -p 5433
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5433 -U \"$$POSTGRES_USER\" -d db_keycloak"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U \"$$POSTGRES_USER\" -d db_keycloak"]
       interval: 10s
       timeout: 10s
       retries: 30
@@ -28,7 +24,7 @@ services:
     container_name: keycloak
     image: quay.io/keycloak/keycloak:26.8.0
     command:
-      - "start-dev"
+      - "start"
     ports:
       - "8181:8181"
     expose:
@@ -38,7 +34,7 @@ services:
         condition: service_healthy
     environment:
       KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://db-keycloak:5433/db_keycloak
+      KC_DB_URL: jdbc:postgresql://db-keycloak:5432/db_keycloak
       KC_DB_USERNAME: ${DB_USERNAME}
       KC_DB_PASSWORD: ${DB_PASSWORD}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
@@ -48,15 +44,20 @@ services:
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
       KC_HTTP_PORT: 8181
       KC_HEALTH_ENABLED: "true"
-    #healthcheck:
+      # Modo `start` (producción): habilitar transporte HTTP y relajar la
+      # validación de hostname para poder usar el stack vía localhost. Lo que
+      # `start-dev` activaba automáticamente.
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+    healthcheck:
       # The image has no HTTP client (no curl/wget), so probe /health/ready on the
       # management port (9000) over bash's /dev/tcp. HTTP/1.0 closes the connection
       # after the response, so grep sees EOF.
-    #  test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q '200 OK' <&3"]
-    #  interval: 10s
-    #  timeout: 10s
-    #  retries: 30
-    #  start_period: 60s
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
 
   ### PostgreSQL de la aplicación (gimnasios y niveles; change migrate-gyms-to-postgres)
   db-raids:
