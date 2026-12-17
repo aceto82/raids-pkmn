@@ -26,7 +26,7 @@ import com.raids.pkmn.pokemon.web.PokemonController;
  * Tests de integración de {@link PokemonController}: listado, búsqueda, detalle,
  * no encontrado y autenticación.
  */
-@SpringBootTest(properties = "pokemon.api.base-url=http://127.0.0.1:1")
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
 @AutoConfigureMockMvc
 @Testcontainers
 class PokemonControllerTest {

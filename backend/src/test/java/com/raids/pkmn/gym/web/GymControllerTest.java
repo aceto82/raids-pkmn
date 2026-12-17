@@ -22,7 +22,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * tamaño de página y parámetros de paginación inválidos
  * (change harden-pagination-and-exception-handling).
  */
-@SpringBootTest(properties = "pokemon.api.base-url=http://127.0.0.1:1")
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
 @AutoConfigureMockMvc
 @Testcontainers
 class GymControllerTest {

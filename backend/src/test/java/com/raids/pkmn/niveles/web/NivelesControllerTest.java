@@ -21,7 +21,7 @@ import com.raids.pkmn.niveles.web.NivelesController;
 /**
  * Tests de integración de {@link NivelesController}: listado y autenticación.
  */
-@SpringBootTest(properties = "pokemon.api.base-url=http://127.0.0.1:1")
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
 @AutoConfigureMockMvc
 @Testcontainers
 class NivelesControllerTest {

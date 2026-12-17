@@ -13,6 +13,8 @@ import java.util.regex.Pattern;
 import jakarta.annotation.PostConstruct;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,11 +34,13 @@ import tools.jackson.databind.ObjectMapper;
 import java.net.http.HttpClient;
 
 /**
- * Carga el catálogo de Pokémon desde la PokeAPI al arrancar la aplicación.
+ * Carga el catálogo de Pokémon al arrancar la aplicación desde el snapshot empaquetado
+ * ({@code pokemon.data.resource}) y lo refresca de forma asíncrona desde la PokeAPI después
+ * del arranque (change speed-up-pokemon-catalog-loading).
  * <p>
- * Obtiene el Pokédex completo del endpoint {@code /pokemon} de forma paginada y deriva las URLs
- * de los sprites determinísticamente a partir del identificador. Si la PokeAPI no responde,
- * carga un snapshot JSON empaquetado como fallback ({@code pokemon.data.resource}).
+ * El refresco obtiene el Pokédex completo del endpoint {@code /pokemon} de forma paginada y
+ * deriva las URLs de los sprites determinísticamente a partir del identificador; al fallar,
+ * conserva el snapshot.
  */
 @Component
 public class PokemonDataLoader {
@@ -53,8 +57,10 @@ public class PokemonDataLoader {
     private final String resourceLocation;
     private final String typesResourceLocation;
     private final int pageSize;
+    private final boolean refreshOnStartup;
 
-    private List<PokemonInfoRecord> pokemons;
+    /** Catálogo en memoria; {@code volatile} para que el refresco asíncrono lo reemplace de forma atómica. */
+    private volatile List<PokemonInfoRecord> pokemons;
     private Map<Long, List<String>> typesById = Map.of();
 
     @Autowired
@@ -65,8 +71,9 @@ public class PokemonDataLoader {
                              @Value("${pokemon.api.base-url:https://pokeapi.co/api/v2}") String baseUrl,
                              @Value("${pokemon.api.page-size:100}") int pageSize,
                              @Value("${pokemon.api.connect-timeout:2s}") Duration connectTimeout,
-                             @Value("${pokemon.api.read-timeout:5s}") Duration readTimeout) {
-        this(resourceLoader, objectMapper, resourceLocation, typesResourceLocation, pageSize,
+                             @Value("${pokemon.api.read-timeout:5s}") Duration readTimeout,
+                             @Value("${pokemon.api.refresh-on-startup:true}") boolean refreshOnStartup) {
+        this(resourceLoader, objectMapper, resourceLocation, typesResourceLocation, pageSize, refreshOnStartup,
                 buildRestClient(baseUrl, connectTimeout, readTimeout));
     }
 
@@ -75,12 +82,13 @@ public class PokemonDataLoader {
      * (por ejemplo, enlazado a un MockRestServiceServer).
      */
     PokemonDataLoader(ResourceLoader resourceLoader, ObjectMapper objectMapper, String resourceLocation,
-                      String typesResourceLocation, int pageSize, RestClient restClient) {
+                      String typesResourceLocation, int pageSize, boolean refreshOnStartup, RestClient restClient) {
         this.resourceLoader = resourceLoader;
         this.objectMapper = objectMapper;
         this.resourceLocation = resourceLocation;
         this.typesResourceLocation = typesResourceLocation;
         this.pageSize = pageSize;
+        this.refreshOnStartup = refreshOnStartup;
         this.restClient = restClient;
     }
 
@@ -92,27 +100,57 @@ public class PokemonDataLoader {
     }
 
     /**
-     * Carga el catálogo al arrancar: primero desde la PokeAPI y, si falla, desde el snapshot
-     * empaquetado. El arranque nunca falla por un problema con la API externa.
+     * Carga el catálogo al arrancar desde el snapshot empaquetado (lecturas locales, sin red
+     * en el camino crítico del arranque). El refresco desde la PokeAPI ocurre después del
+     * arranque de forma asíncrona ({@link #refreshAfterStartup()}); el arranque nunca falla
+     * por un problema con la API externa.
      */
     @PostConstruct
     void load() {
         this.typesById = loadTypesById();
+        this.pokemons = loadSnapshot();
+        log.info("Catálogo de Pokémon cargado desde el snapshot empaquetado: {} registros", this.pokemons.size());
+    }
+
+    /**
+     * Catálogo de Pokémon en memoria. Invariante: no es {@code null} tras {@link #load()}
+     * (@PostConstruct); el refresco asíncrono lo reemplaza de forma atómica cuando la
+     * PokeAPI responde.
+     */
+    public List<PokemonInfoRecord> getPokemons() {
+        return pokemons;
+    }
+
+    /**
+     * Refresca el catálogo desde la PokeAPI: al éxito lo reemplaza de forma atómica; al
+     * fallar conserva el snapshot y loguea un warning, sin reintentos (el siguiente
+     * arranque reintenta).
+     */
+    void refreshFromPokeApi() {
         try {
-            this.pokemons = fetchFromPokeApi();
-            log.info("Catálogo de Pokémon cargado desde PokeAPI: {} registros", this.pokemons.size());
+            List<PokemonInfoRecord> fetched = fetchFromPokeApi();
+            this.pokemons = fetched;
+            log.info("Catálogo de Pokémon refrescado desde PokeAPI: {} registros", fetched.size());
         } catch (RuntimeException e) {
-            log.warn("No se pudo cargar el catálogo desde PokeAPI ({}); usando snapshot empaquetado {}",
-                    resourceLocation, e.getMessage());
-            this.pokemons = loadSnapshot();
+            log.warn("No se pudo refrescar el catálogo desde PokeAPI ({}); se conserva el snapshot empaquetado",
+                    e.getMessage());
         }
     }
 
-    public List<PokemonInfoRecord> getPokemons() {
-        if (pokemons == null) {
-            load();
+    /**
+     * Dispara el refresco asíncrono después del arranque: la app sirve el snapshot de
+     * inmediato y la PokeAPI actualiza el catálogo en un hilo daemon dedicado, fuera del
+     * camino crítico (design D2). Se desactiva con {@code pokemon.api.refresh-on-startup=false}
+     * (hermeticidad de tests).
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    void refreshAfterStartup() {
+        if (!refreshOnStartup) {
+            return;
         }
-        return pokemons;
+        Thread refreshThread = new Thread(this::refreshFromPokeApi, "pokemon-catalog-refresh");
+        refreshThread.setDaemon(true);
+        refreshThread.start();
     }
 
     private List<PokemonInfoRecord> fetchFromPokeApi() {
