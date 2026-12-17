@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ɵbypassSanitizationTrustResourceUrl } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -83,6 +83,7 @@ import { Raid } from '../../models/raid';
 })
 export class RaidMapModalComponent {
   private readonly dialogRef = inject(MatDialogRef<RaidMapModalComponent>);
+  private readonly sanitizer = inject(DomSanitizer);
   readonly raid = inject<Raid>(MAT_DIALOG_DATA);
 
   /**
@@ -93,7 +94,7 @@ export class RaidMapModalComponent {
     const { latitude: lat, longitude: lon } = this.raid.gym.coordinates;
     const delta = 0.005;
     const bbox = `${lon - delta},${lat - delta},${lon + delta},${lat + delta}`;
-    return ɵbypassSanitizationTrustResourceUrl(
+    return this.sanitizer.bypassSecurityTrustResourceUrl(
       `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=transportmap&marker=${lat},${lon}`,
     );
   });

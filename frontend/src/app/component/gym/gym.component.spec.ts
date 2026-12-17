@@ -206,7 +206,6 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
       id: 25,
       name: 'Pikachu',
       types: ['electric'],
-      spriteUrl: 'https://example.com/pikachu.png',
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
     } as never);
     fixture.detectChanges();
@@ -221,27 +220,30 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
     expect(el.innerHTML).not.toContain('favorite');
   });
 
-  it('el sprite cae al sprite clásico si la official-artwork falla', () => {
+  it('el sprite del jefe alterna entre la ilustración oficial normal y shiny', () => {
     const fixture = TestBed.createComponent(GymComponent);
     fixture.detectChanges();
     fixture.componentInstance.onPokemonSelected({
       id: 25,
       name: 'Pikachu',
       types: ['electric'],
-      spriteUrl: 'https://example.com/art.png',
       sprites: {
         front_default: 'https://example.com/art.png',
         front_shiny: 'https://example.com/shiny.png',
       },
-    } as never);
+    });
     fixture.detectChanges();
 
     const img: HTMLImageElement = fixture.nativeElement.querySelector('.boss-sprite');
     expect(img.getAttribute('src')).toContain('art.png');
 
-    img.dispatchEvent(new Event('error'));
+    fixture.componentInstance.bossShinyControl.setValue(true);
     fixture.detectChanges();
-    expect(img.getAttribute('src')).toContain('sprites/pokemon/25.png');
+    expect(img.getAttribute('src')).toContain('shiny.png');
+
+    fixture.componentInstance.bossShinyControl.setValue(false);
+    fixture.detectChanges();
+    expect(img.getAttribute('src')).toContain('art.png');
   });
 
   it('ronda 0 es inválida (mínimo 1) y deshabilita "Generar formato"', () => {

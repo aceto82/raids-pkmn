@@ -18,7 +18,6 @@ const PIKACHU: Pokemon = {
   id: 25,
   name: 'Pikachu',
   types: ['electric'],
-  spriteUrl: 'https://example.com/pikachu.png',
   sprites: {
     front_default: 'https://example.com/pikachu.png',
     front_shiny: 'https://example.com/pikachu-shiny.png',

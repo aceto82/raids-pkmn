@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { DomSanitizer } from '@angular/platform-browser';
 import { startWith } from 'rxjs';
-import { ɵbypassSanitizationTrustResourceUrl } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -131,12 +131,7 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
                 <img class="boss-watermark" [src]="typeIcon(t)" alt="" />
               }
               @for (selected of [p]; track selected.id) {
-                <img
-                  class="boss-sprite"
-                  [src]="bossSprite()"
-                  [alt]="pokemonName()"
-                  (error)="onSpriteError()"
-                />
+                <img class="boss-sprite" [src]="bossSprite()" [alt]="pokemonName()" />
               }
             </div>
           } @else {
@@ -470,6 +465,7 @@ export class GymComponent {
   router = inject(Router);
   snackBar = inject(MatSnackBar);
   raidsService = inject(RaidsService);
+  sanitizer = inject(DomSanitizer);
   /** Evita doble envío mientras la publicación está en vuelo. */
   readonly publishing = signal(false);
 
@@ -538,16 +534,13 @@ export class GymComponent {
     const { latitude: lat, longitude: lon } = gym.coordinates;
     const delta = 0.005;
     const bbox = `${lon - delta},${lat - delta},${lon + delta},${lat + delta}`;
-    return ɵbypassSanitizationTrustResourceUrl(
+    return this.sanitizer.bypassSecurityTrustResourceUrl(
       `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=transportmap&marker=${lat},${lon}`,
     );
   });
 
   /** Nombre del jefe seleccionado con mayúscula inicial (null-safe para el template). */
   pokemonName = computed(() => capitalizeName(this.pokemon()?.name ?? ''));
-
-  /** Sprite roto: activa el fallback al sprite clásico derivado del id. */
-  private readonly spriteBroken = signal(false);
 
   /** Número de Pokédex con cero a la izquierda (N°001). */
   pokedexNumber = computed(() => {
@@ -587,27 +580,17 @@ export class GymComponent {
   }
 
   /**
-   * Sprite del jefe: shiny si el toggler está activo, normal en caso contrario.
-   * Si la ilustración oficial no carga, cae al sprite clásico del id.
+   * Sprite del jefe: ilustración oficial shiny si el toggler está activo,
+   * normal en caso contrario (el catálogo siempre provee ambos sprites).
    */
   bossSprite = computed(() => {
     const p = this.pokemon();
     if (!p) {
       return '';
     }
-    let url: string;
-    if (this.spriteBroken()) {
-      const classic = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
-      url = this.bossShiny() ? `${classic}shiny/${p.id}.png` : `${classic}${p.id}.png`;
-    } else {
-      url = this.bossShiny() ? p.sprites.front_shiny : p.sprites.front_default;
-    }
-    return ɵbypassSanitizationTrustResourceUrl(url);
+    const url = this.bossShiny() ? p.sprites.front_shiny : p.sprites.front_default;
+    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
   });
-
-  onSpriteError(): void {
-    this.spriteBroken.set(true);
-  }
 
   constructor() {
     const gym = this.gymSelection.selectedGym();
@@ -628,7 +611,6 @@ export class GymComponent {
 
   onPokemonSelected(pokemon: Pokemon | null): void {
     this.pokemon.set(pokemon);
-    this.spriteBroken.set(false);
     if (pokemon) {
       this.bossIdControl.setValue(pokemon.id);
       this.bossNameControl.setValue(capitalizeName(pokemon.name));

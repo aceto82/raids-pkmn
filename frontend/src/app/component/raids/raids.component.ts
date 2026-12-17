@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
-import { ɵbypassSanitizationTrustResourceUrl } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -445,6 +445,7 @@ export class RaidsComponent implements OnInit, OnDestroy {
   private readonly realtime = inject(RaidRealtimeService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly sanitizer = inject(DomSanitizer);
 
   readonly raids = signal<Raid[]>([]);
   readonly loading = signal(true);
@@ -620,13 +621,14 @@ export class RaidsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Sprite del jefe (shiny si está marcado y existe); null si no hay sprite.
+   * Sprite del jefe: ilustración oficial shiny si está marcado, normal en caso
+   * contrario; null si no hay sprite (el template muestra el icono de fallback).
    * El tipo se infiere (SafeResourceUrl | null) porque la URL confiable de
    * Angular no es asignable a `string`.
    */
   spriteUrl(raid: Raid) {
-    const url = raid.bossShiny && raid.shinySpriteUrl ? raid.shinySpriteUrl : raid.spriteUrl;
-    return url ? ɵbypassSanitizationTrustResourceUrl(url) : null;
+    const url = raid.bossShiny ? raid.sprites?.front_shiny : raid.sprites?.front_default;
+    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
   }
 
   /** Hora en formato 12 horas (mismo formato que el texto generado). */
