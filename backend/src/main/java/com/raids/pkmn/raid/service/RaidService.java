@@ -31,6 +31,7 @@ import com.raids.pkmn.raid.exception.RaidNotFoundException;
 import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
 import com.raids.pkmn.raid.repository.RaidJpaRepository;
 import com.raids.pkmn.raid.response.RaidResponse;
+import com.raids.pkmn.raid.response.RaidSprites;
 import com.raids.pkmn.raid.web.RaidCreateRequest;
 
 /**
@@ -145,8 +146,7 @@ public class RaidService {
                     return toResponse(raid,
                             gymResponse(gyms.get(raid.getGymId())),
                             nivelResponse(niveles.get(raid.getNivelId())),
-                            pokemon == null ? null : pokemon.spriteUrl(),
-                            pokemon == null || pokemon.sprites() == null ? null : pokemon.sprites().frontShiny(),
+                            pokemonSprites(pokemon),
                             splitTypes(raid.getBossTypes()),
                             confirmedCount,
                             confirmedByMe.contains(raid.getId()), username);
@@ -277,19 +277,26 @@ public class RaidService {
         return toResponse(raid,
                 gymResponse(gym),
                 nivelResponse(nivel),
-                pokemon == null ? null : pokemon.spriteUrl(),
-                pokemon == null || pokemon.sprites() == null ? null : pokemon.sprites().frontShiny(),
+                pokemonSprites(pokemon),
                 splitTypes(raid.getBossTypes()),
                 confirmedCount,
                 confirmedByMe, username);
     }
 
-    private RaidResponse toResponse(Raid raid, GymResponse gym, NivelResponse nivel, String spriteUrl,
-                                    String shinySpriteUrl, List<String> bossTypes, int confirmedCount,
+    private RaidResponse toResponse(Raid raid, GymResponse gym, NivelResponse nivel, RaidSprites sprites,
+                                    List<String> bossTypes, int confirmedCount,
                                     boolean confirmedByMe, String username) {
         boolean canDelete = username != null && username.equals(raid.getCreatedBy());
-        return RaidResponse.of(raid, gym, nivel, spriteUrl, shinySpriteUrl, bossTypes, confirmedCount,
+        return RaidResponse.of(raid, gym, nivel, sprites, bossTypes, confirmedCount,
                 confirmedByMe, canDelete);
+    }
+
+    /** Sprites del jefe desde el catálogo; null si el pokemon no existe o no trae sprites. */
+    private static RaidSprites pokemonSprites(PokemonInfoRecord pokemon) {
+        if (pokemon == null || pokemon.sprites() == null) {
+            return null;
+        }
+        return new RaidSprites(pokemon.sprites().frontDefault(), pokemon.sprites().frontShiny());
     }
 
     private Map<Integer, PokemonInfoRecord> pokemonCatalog(List<Raid> raids) {
