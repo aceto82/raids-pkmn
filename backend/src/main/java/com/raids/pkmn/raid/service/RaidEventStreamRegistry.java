@@ -3,6 +3,8 @@ package com.raids.pkmn.raid.service;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -21,6 +23,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  */
 @Component
 public class RaidEventStreamRegistry {
+
+    private static final Logger log = LoggerFactory.getLogger(RaidEventStreamRegistry.class);
 
     /** Intervalo entre heartbeats al stream SSE (ms). */
     static final long HEARTBEAT_INTERVAL_MILLIS = 30_000L;
@@ -54,6 +58,7 @@ public class RaidEventStreamRegistry {
             try {
                 emitter.send(SseEmitter.event().comment("hb"));
             } catch (Exception e) {
+                log.debug("Fallo el heartbeat a un cliente SSE (conexión muerta); se retira del registro", e);
                 emitters.remove(emitter);
             }
         }
@@ -70,6 +75,8 @@ public class RaidEventStreamRegistry {
                         .name(event.type())
                         .data(event.data(), MediaType.APPLICATION_JSON));
             } catch (Exception e) {
+                log.debug("Fallo el envío del evento {} a un cliente SSE (conexión muerta); se retira del registro",
+                        event.type(), e);
                 emitters.remove(emitter);
             }
         }

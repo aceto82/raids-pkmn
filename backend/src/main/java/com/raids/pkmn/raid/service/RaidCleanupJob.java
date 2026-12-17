@@ -1,5 +1,7 @@
 package com.raids.pkmn.raid.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -13,6 +15,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class RaidCleanupJob {
 
+    private static final Logger log = LoggerFactory.getLogger(RaidCleanupJob.class);
+
     private static final long ONE_HOUR_MILLIS = 60L * 60L * 1000L;
 
     private final RaidService raidService;
@@ -23,6 +27,9 @@ public class RaidCleanupJob {
 
     @Scheduled(fixedRate = ONE_HOUR_MILLIS)
     public void cleanupExpiredRaids() {
-        raidService.cleanupExpired();
+        int removed = raidService.cleanupExpired();
+        if (removed > 0) {
+            log.info("Limpieza de retención: {} raids expiradas eliminadas", removed);
+        }
     }
 }
