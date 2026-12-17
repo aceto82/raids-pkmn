@@ -97,6 +97,10 @@ El sistema SHALL permitir que todo usuario autenticado confirme su asistencia a 
 - **WHEN** un usuario autenticado intenta confirmar dos veces su asistencia a la misma raid
 - **THEN** la cantidad de confirmados incrementa una sola vez
 
+#### Scenario: Confirmaciones concurrentes del mismo usuario
+- **WHEN** el mismo usuario autenticado confirma su asistencia a la misma raid activa desde dos dispositivos a la vez (dos peticiones concurrentes)
+- **THEN** ambas peticiones responden HTTP 200, la cantidad de confirmados incrementa una sola vez y queda una única confirmación para ese usuario y raid
+
 #### Scenario: Confirmar raid inactiva o inexistente
 - **WHEN** un usuario autenticado intenta confirmar asistencia a una raid inactiva o que no existe
 - **THEN** la respuesta es HTTP 404 con un mensaje de error descriptivo
