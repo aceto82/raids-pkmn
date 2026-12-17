@@ -1,17 +1,14 @@
 package com.raids.pkmn.security;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.List;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -35,11 +32,8 @@ public class ReturnUrlFilter extends OncePerRequestFilter {
 
     private final List<String> allowedOrigins;
 
-    public ReturnUrlFilter(@Value("${app.security.allowed-origins}") String allowedOrigins) {
-        this.allowedOrigins = Arrays.stream(allowedOrigins.split(","))
-                .map(String::trim)
-                .filter(StringUtils::hasText)
-                .toList();
+    public ReturnUrlFilter(SecurityProperties securityProperties) {
+        this.allowedOrigins = securityProperties.allowedOrigins();
     }
 
     @Override

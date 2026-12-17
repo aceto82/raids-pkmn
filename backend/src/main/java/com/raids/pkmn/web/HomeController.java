@@ -1,16 +1,11 @@
 package com.raids.pkmn.web;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
-
 import jakarta.servlet.http.HttpSession;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.util.StringUtils;
 
 import com.raids.pkmn.security.ReturnUrlFilter;
+import com.raids.pkmn.security.SecurityProperties;
 
 /**
  * Controlador de la raíz del backend.
@@ -25,8 +20,8 @@ public class HomeController {
 
     private final String defaultFrontendOrigin;
 
-    public HomeController(@Value("${app.security.allowed-origins}") String allowedOrigins) {
-        this.defaultFrontendOrigin = parseOrigins(allowedOrigins).orElse("http://localhost:4200");
+    public HomeController(SecurityProperties securityProperties) {
+        this.defaultFrontendOrigin = securityProperties.resolvedFrontendOrigin();
     }
 
     /**
@@ -42,13 +37,5 @@ public class HomeController {
             return "redirect:" + returnUrl;
         }
         return "redirect:" + defaultFrontendOrigin;
-    }
-
-    private Optional<String> parseOrigins(String allowedOrigins) {
-        List<String> origins = Arrays.stream(allowedOrigins.split(","))
-                .map(String::trim)
-                .filter(StringUtils::hasText)
-                .toList();
-        return origins.stream().findFirst();
     }
 }
