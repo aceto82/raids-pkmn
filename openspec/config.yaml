@@ -7,6 +7,11 @@ context: |
   Los artifacts de OpenSpec (proposal, specs, design, tasks) se escriben en español.
   Durante las pruebas E2E/manuales, pedir al usuario el usuario y la contraseña con
   los que debe autenticarse; no usar credenciales asumidas ni escritas en el repositorio.
+  Antes de implementar o revisar código, revisar los skills disponibles —
+  `.agents/skills/` del repo y `~/.agents/skills/` del usuario — cuyos temas
+  correspondan a la tarea (backend Spring Boot/Java, frontend Angular, testing,
+  arquitectura, patrones de diseño, Docker, etc.), leer su SKILL.md y seguir las
+  buenas prácticas que documentan.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
