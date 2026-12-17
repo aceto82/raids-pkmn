@@ -168,6 +168,10 @@ El sistema SHALL redirigir al usuario al login de Keycloak cuando una llamada a 
 - **WHEN** una llamada a la API devuelve HTTP 401
 - **THEN** la app redirige el navegador al endpoint de login del backend
 
+#### Scenario: El error 401 se propaga al llamador
+- **WHEN** una llamada a la API devuelve HTTP 401 y la redirección al login está en curso
+- **THEN** el error llega al canal de error del llamador (no como valor de éxito) y sus handlers de error actúan: p. ej. rollback de un update optimista, o permanecer en el formulario sin navegar como si la operación se hubiera completado
+
 #### Scenario: Cerrar sesión
 - **WHEN** un usuario autenticado pulsa "Cerrar sesión"
 - **THEN** la app llama al endpoint de logout del backend
@@ -406,6 +410,10 @@ El sistema SHALL mantener una conexión al stream de eventos SSE desde que el us
 #### Scenario: Varias raids nuevas en ráfaga
 - **WHEN** llegan varias notificaciones de raids nuevas en una ráfaga corta de tiempo
 - **THEN** la app muestra una sola notificación indicando la cantidad de raids convocadas
+
+#### Scenario: Reconexión del stream tras un error de conexión
+- **WHEN** la conexión al stream de eventos SSE se cierra por un error de conexión (p. ej. sesión caducada o caída del servidor)
+- **THEN** la app restablece la conexión con reintentos acotados (intervalo creciente con tope) sin recargar la página y, una vez restablecida, se aplica la resincronización del stream de eventos
 
 ### Requirement: Resincronización del stream de eventos
 Tras una reconexión del stream de eventos SSE, la app SHALL volver a sincronizar la lista de raids con el estado actual del servidor para no perder eventos ocurridos durante la desconexión.
