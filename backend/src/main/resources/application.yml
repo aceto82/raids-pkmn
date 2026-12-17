@@ -1,3 +1,6 @@
+server:
+  port: 8080
+
 spring:
   application:
     name: raids-pkmn-backend
@@ -7,6 +10,19 @@ spring:
     import:
       - optional:file:./.env[.properties]
       - optional:file:../.env[.properties]
+  # Base de datos de la aplicación (gimnasios y niveles; change migrate-gyms-to-postgres).
+  # Credenciales vía .env (RAIDS_DB_USERNAME / RAIDS_DB_PASSWORD), con defaults de desarrollo.
+  datasource:
+    url: jdbc:postgresql://${RAIDS_DB_HOST:localhost}:${RAIDS_DB_PORT:5434}/${RAIDS_DB_NAME:db_raids}
+    username: ${RAIDS_DB_USERNAME:raids}
+    password: ${RAIDS_DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  # El esquema lo gestionan las migraciones de Flyway; Hibernate solo valida el modelo.
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
   security:
     oauth2:
       client:
@@ -27,8 +43,18 @@ spring:
             jwk-set-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/certs
             logout-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/logout
             user-name-attribute: preferred_username
+
 app:
   security:
     allowed-origins: ${APP_SECURITY_ALLOWED_ORIGINS:http://localhost:4200}
     # Origen del frontend usado como post_logout_redirect_uri en el single sign-out.
     frontend-origin: ${APP_SECURITY_FRONTEND_ORIGIN:http://localhost:4200}
+
+# Catálogo de Pokémon desde PokeAPI (change integrate-pokeapi-pokemon-catalog).
+# Si la API no responde al arrancar, se usa el snapshot empaquetado (pokemon.data.resource).
+pokemon:
+  api:
+    base-url: https://pokeapi.co/api/v2
+    page-size: 100
+    connect-timeout: 2s
+    read-timeout: 5s
