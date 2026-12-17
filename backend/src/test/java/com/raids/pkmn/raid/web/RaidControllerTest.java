@@ -13,6 +13,11 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +41,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.raids.pkmn.gym.repository.GymJpaRepository;
 import com.raids.pkmn.niveles.repository.NivelJpaRepository;
 import com.raids.pkmn.raid.entity.Raid;
+import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
 import com.raids.pkmn.raid.repository.RaidJpaRepository;
 import com.raids.pkmn.raid.response.RaidResponse;
 import com.raids.pkmn.raid.service.RaidService;
@@ -75,6 +81,9 @@ class RaidControllerTest {
 
     @Autowired
     private RaidJpaRepository raidRepository;
+
+    @Autowired
+    private RaidConfirmationJpaRepository confirmationRepository;
 
     @Autowired
     private GymJpaRepository gymRepository;
@@ -206,6 +215,62 @@ class RaidControllerTest {
         mockMvc.perform(post("/api/v1/raids/{id}/confirm", raid.getId()).with(AUTHENTICATED))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.confirmedCount").value(3));
+    }
+
+    /**
+     * Race condition B4 (change fix-confirm-race-condition): dos confirmaciones
+     * concurrentes del mismo usuario (dos dispositivos) deben tener ambas éxito —
+     * 200 equivalente a nivel de servicio—, incrementar el conteo una sola vez y
+     * dejar una única fila de confirmación. Con el check-then-act anterior
+     * (exists + save), el segundo INSERT violaba la PK compuesta y devolvía 500;
+     * con {@code ON CONFLICT DO NOTHING} las dos transacciones convergen: una
+     * inserta y la otra ve su conflicto absorbido.
+     *
+     * Corre fuera de la transacción del test (cada llamada al servicio commitea
+     * en su propia transacción, comportamiento de producción); la raid y las filas
+     * commiteadas por los hilos se limpian al final, de modo que no deja residuos.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentConfirmationsBySameUserBothSucceedWithoutDoubleCount() throws Exception {
+        Raid raid = saveRaidDirectly(OffsetDateTime.now().plusHours(1), "owner");
+
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<RaidResponse> first = pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return raidService.confirm(raid.getId(), "test-user");
+            });
+            Future<RaidResponse> second = pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return raidService.confirm(raid.getId(), "test-user");
+            });
+
+            // Ambas confirmaciones tienen éxito (ninguna revienta con 500) y el
+            // conteo incrementa una sola vez: initial 2 + 1 confirmación.
+            RaidResponse firstResponse = first.get(15, TimeUnit.SECONDS);
+            RaidResponse secondResponse = second.get(15, TimeUnit.SECONDS);
+            assertThat(firstResponse.confirmedCount()).isEqualTo(3);
+            assertThat(secondResponse.confirmedCount()).isEqualTo(3);
+            assertThat(firstResponse.confirmedByMe()).isTrue();
+            assertThat(secondResponse.confirmedByMe()).isTrue();
+
+            // La BD conserva una única fila de confirmación para el usuario.
+            assertThat(confirmationRepository.findByRaidIdInAndUsername(List.of(raid.getId()), "test-user"))
+                    .hasSize(1);
+        } finally {
+            pool.shutdownNow();
+            // Los hilos commitearon: la limpieza manual no la cubre el rollback del
+            // test. Corre en una transacción propia explícita (mismo patrón que
+            // rolledBackCreateDoesNotBroadcastEvent): el método del test está en
+            // NOT_SUPPORTED y las queries derivadas de borrado la necesitan.
+            TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+            transactionTemplate.executeWithoutResult(status -> {
+                confirmationRepository.deleteByRaidId(raid.getId());
+                raidRepository.deleteById(raid.getId());
+            });
+        }
     }
 
     @Test

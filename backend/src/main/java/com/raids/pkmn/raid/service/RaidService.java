@@ -12,6 +12,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -155,19 +156,30 @@ public class RaidService {
 
     /**
      * Confirma la asistencia del usuario a una raid activa. Idempotente: si ya
-     * había confirmado, no duplica el conteo. Publica
+     * había confirmado, no duplica el conteo. La inserción es atómica
+     * ({@code ON CONFLICT DO NOTHING} sobre la PK compuesta), de modo que dos
+     * confirmaciones concurrentes del mismo usuario no violan la PK ni devuelven
+     * 500 (hallazgo B4, change fix-confirm-race-condition). Si la raid se borrara
+     * entre {@link #requireActiveRaid} y el insert, la violación de la FK se
+     * traduce a {@link RaidNotFoundException} (404), coherente con el contrato
+     * "404 si la raid no existe o ya no está activa". Publica
      * {@code raid_attendance_changed} solo cuando el conteo cambia; se difunde
      * tras el commit de esta transacción.
      */
     @Transactional
     public RaidResponse confirm(UUID raidId, String username) {
         Raid raid = requireActiveRaid(raidId);
-        boolean newlyConfirmed = !confirmationRepository.existsByRaidIdAndUsername(raidId, username);
-        if (newlyConfirmed) {
-            confirmationRepository.save(new RaidConfirmation(raidId, username, OffsetDateTime.now()));
+        int inserted;
+        try {
+            inserted = confirmationRepository.insertIfAbsent(raidId, username, OffsetDateTime.now());
+        } catch (DataIntegrityViolationException ex) {
+            // La única violación de integridad posible en esta sentencia es la FK
+            // de raid_id (la raid fue borrada a mitad de vuelo): el conflicto de PK
+            // lo absorbe ON CONFLICT. Ver javadoc de insertIfAbsent.
+            throw new RaidNotFoundException(raidId);
         }
         RaidResponse response = toResponse(raid, username);
-        if (newlyConfirmed) {
+        if (inserted > 0) {
             eventPublisher.publishEvent(RaidEvent.attendanceChanged(raidId, response.confirmedCount()));
         }
         return response;
