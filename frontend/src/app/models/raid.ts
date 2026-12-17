@@ -1,5 +1,6 @@
 import { Gym } from './gym';
 import { Nivel } from './nivel';
+import { PokemonSprites } from './pokemon';
 
 /**
  * Raid tal como la devuelve el backend (GET /api/v1/raids,
@@ -13,9 +14,8 @@ export interface Raid {
   bossTypes: string[];
   bossShiny: boolean;
   bossDark: boolean;
-  /** URL del sprite oficial del jefe (null si no está en el catálogo). */
-  spriteUrl: string | null;
-  shinySpriteUrl: string | null;
+  /** Sprites oficiales del jefe, normal y shiny (null si no está en el catálogo). */
+  sprites: PokemonSprites | null;
   nivel: Nivel | null;
   gymColor: string;
   weatherBoosted: boolean;
