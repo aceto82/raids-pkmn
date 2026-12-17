@@ -1,5 +1,15 @@
 server:
   port: 8080
+  servlet:
+    session:
+      cookie:
+        # Cookie de sesión endurecida (change harden-session-cookie-and-document-csrf,
+        # hallazgo B5): SameSite=Lax explícito, no delegado al default del navegador,
+        # bajo la premisa de despliegue same-site entre frontend y API (los requests
+        # cross-site no llevan la cookie). HttpOnly ya es default de Boot; se
+        # explicita para que la configuración lea como contrato completo de la cookie.
+        same-site: lax
+        http-only: true
 
 spring:
   application:
