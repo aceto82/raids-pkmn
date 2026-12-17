@@ -1,5 +1,5 @@
-import { HttpEvent, HttpInterceptorFn, HttpHandlerFn } from '@angular/common/http';
-import { catchError, of, throwError } from 'rxjs';
+import { HttpInterceptorFn, HttpHandlerFn } from '@angular/common/http';
+import { catchError, throwError } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 
@@ -52,8 +52,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next: HttpHandlerFn) =>
       const status = (error as { status?: number })?.status;
       if (status === 401) {
         navigateToLogin(getLoginUrl());
-        return of(error as HttpEvent<unknown>);
       }
-      return throwError(error);
+      // El error siempre se propaga al canal de error del llamador: la redirección
+      // al login no debe enmascararlo como valor de éxito (F2 del informe 2026-12-16).
+      return throwError(() => error);
     }),
   );
