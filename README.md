@@ -375,9 +375,11 @@ cd backend
 mvn test        # 101 tests (endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids)
 ```
 
-Los tests `@SpringBootTest` (controladores y configuración de seguridad) requieren la base de datos `db-raids` en ejecución (Flyway siembra el catálogo que los tests verifican).
+Los tests de integración `@SpringBootTest` (controladores y configuración de seguridad) usan un PostgreSQL efímero vía Testcontainers (imagen `postgres:18.0`, la misma del stack de desarrollo): Flyway aplica las migraciones V1–V3 en cada arranque y siembra el catálogo que los tests verifican. La suite no necesita ninguna base de datos preconfigurada — el único prerrequisito es tener Docker disponible.
 
 Los tests de seguridad levantan un servidor OIDC simulado, por lo que no necesitan un Keycloak real ni variables de entorno.
+
+GitHub Actions ejecuta esta suite en cada push a `main` y en cada pull request (`.github/workflows/backend-ci.yml`).
 
 Frontend:
 
