@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import jakarta.validation.Valid;
+
 import com.raids.pkmn.raid.response.RaidResponse;
 import com.raids.pkmn.raid.service.RaidEventStreamRegistry;
 import com.raids.pkmn.raid.service.RaidService;
@@ -52,11 +54,13 @@ public class RaidController {
 
     /**
      * Publica una raid. La hora se valida contra el reloj del servidor: debe
-     * estar entre ahora y ahora+3h (400 si queda fuera de la ventana).
+     * estar entre ahora y ahora+3h (400 si queda fuera de la ventana). El cuerpo
+     * se valida con Bean Validation antes de invocar al servicio (400 si algún
+     * campo incumple sus restricciones).
      */
     @PreAuthorize("isAuthenticated()")
     @PostMapping
-    public ResponseEntity<RaidResponse> create(@RequestBody RaidCreateRequest request, Principal principal) {
+    public ResponseEntity<RaidResponse> create(@Valid @RequestBody RaidCreateRequest request, Principal principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(raidService.create(request, principal.getName()));
     }
 
