@@ -22,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 
 import com.raids.pkmn.gym.entity.Gym;
@@ -43,6 +44,10 @@ import com.raids.pkmn.raid.web.RaidCreateRequest;
  * Tests unitarios de {@link RaidService} (change add-raid-persistence-and-realtime,
  * tasks 2.1, 2.3, 2.4 y 2.5): validación de horario, listado de activas,
  * confirmaciones idempotentes, borrado por el creador y limpieza de retención.
+ *
+ * Los eventos se verifican como publicación vía {@link ApplicationEventPublisher}
+ * (change fix-sse-events-after-commit): {@code RaidEventListener} los difunde al
+ * stream SSE tras el commit de la transacción.
  */
 @ExtendWith(MockitoExtension.class)
 class RaidServiceTest {
@@ -67,7 +72,7 @@ class RaidServiceTest {
     private PokemonRepository pokemonRepository;
 
     @Mock
-    private RaidEventStreamRegistry eventStream;
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private RaidService raidService;
@@ -123,7 +128,7 @@ class RaidServiceTest {
         assertThat(response.shinySpriteUrl()).isEqualTo("https://sprite/shiny.png");
         assertThat(response.confirmedCount()).isEqualTo(2);
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
-        verify(eventStream).broadcast(captor.capture());
+        verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().type()).isEqualTo("raid_created");
         assertThat(captor.getValue().data()).isSameAs(response);
     }
@@ -135,7 +140,7 @@ class RaidServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("anterior");
         verifyNoInteractions(raidRepository);
-        verifyNoInteractions(eventStream);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -172,7 +177,7 @@ class RaidServiceTest {
         assertThatThrownBy(() -> raidService.create(request(raidTime), USER))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nivel");
-        verifyNoInteractions(eventStream);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -227,7 +232,7 @@ class RaidServiceTest {
         assertThat(response.confirmedCount()).isEqualTo(5); // initial 2 + 3 confirmaciones
         assertThat(response.confirmedByMe()).isTrue();
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
-        verify(eventStream).broadcast(captor.capture());
+        verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().type()).isEqualTo("raid_attendance_changed");
         assertThat(captor.getValue().data())
                 .isEqualTo(new RaidEvent.AttendancePayload(raid.getId(), 5));
@@ -243,7 +248,7 @@ class RaidServiceTest {
         raidService.confirm(raid.getId(), USER);
 
         verify(confirmationRepository, never()).save(any(RaidConfirmation.class));
-        verifyNoInteractions(eventStream);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -254,7 +259,7 @@ class RaidServiceTest {
         assertThatThrownBy(() -> raidService.confirm(inactive.getId(), USER))
                 .isInstanceOf(RaidNotFoundException.class)
                 .hasMessageContaining("no está activa");
-        verifyNoInteractions(eventStream);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -278,7 +283,7 @@ class RaidServiceTest {
         assertThat(response.confirmedCount()).isEqualTo(4); // initial 2 + 2
         assertThat(response.confirmedByMe()).isFalse();
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
-        verify(eventStream).broadcast(captor.capture());
+        verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().type()).isEqualTo("raid_attendance_changed");
         assertThat(captor.getValue().data())
                 .isEqualTo(new RaidEvent.AttendancePayload(raid.getId(), 4));
@@ -294,7 +299,7 @@ class RaidServiceTest {
         RaidResponse response = raidService.unconfirm(raid.getId(), USER);
 
         assertThat(response.confirmedCount()).isEqualTo(4);
-        verifyNoInteractions(eventStream);
+        verifyNoInteractions(eventPublisher);
     }
 
     // --- 2.4 borrado por el creador ---
@@ -309,7 +314,7 @@ class RaidServiceTest {
         verify(confirmationRepository).deleteByRaidId(raid.getId());
         verify(raidRepository).delete(raid);
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
-        verify(eventStream).broadcast(captor.capture());
+        verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().type()).isEqualTo("raid_deleted");
         assertThat(captor.getValue().data()).isEqualTo(new RaidEvent.DeletedPayload(raid.getId()));
     }
@@ -322,7 +327,7 @@ class RaidServiceTest {
         assertThatThrownBy(() -> raidService.delete(raid.getId(), USER))
                 .isInstanceOf(AccessDeniedException.class);
         verify(raidRepository, never()).delete(any(Raid.class));
-        verifyNoInteractions(eventStream);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test

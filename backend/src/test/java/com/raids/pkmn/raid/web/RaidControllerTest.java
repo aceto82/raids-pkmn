@@ -1,6 +1,7 @@
 package com.raids.pkmn.raid.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,7 +23,10 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -77,6 +81,9 @@ class RaidControllerTest {
 
     @Autowired
     private NivelJpaRepository nivelRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private UUID gymId() {
         return gymRepository.findAll().get(0).getId();
@@ -280,7 +287,15 @@ class RaidControllerTest {
                 .andExpect(request().asyncStarted());
     }
 
+    /**
+     * Se ejecuta fuera de la transacción del test (change fix-sse-events-after-commit):
+     * la difusión de eventos es post-commit y una transacción de test que se revierte
+     * nunca commitea, así que no vería ningún evento. Cada llamada al servicio
+     * commitea en su propia transacción (comportamiento de producción); el test
+     * elimina la raid al final, de modo que no deja residuos.
+     */
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void connectedClientReceivesCreateConfirmAndDeleteEvents() throws Exception {
         // Cliente conectado al stream antes de operar.
         MvcResult stream = mockMvc.perform(get("/api/v1/raids/stream").with(AUTHENTICATED))
@@ -297,5 +312,35 @@ class RaidControllerTest {
         assertThat(content).contains("raid_attendance_changed");
         assertThat(content).contains("raid_deleted");
         assertThat(content).contains(created.id().toString());
+    }
+
+    /**
+     * Test de regresión del evento fantasma (hallazgo B3, change
+     * fix-sse-events-after-commit): una operación que termina en rollback no debe
+     * dejar evento alguno en los clientes conectados. Con la difusión intra-accional
+     * (código previo al arreglo) este test falla: {@code raid_created} se entregaba
+     * antes de que la transacción se revirtiera.
+     *
+     * La transacción del {@link TransactionTemplate} es real (el método corre fuera
+     * de la transacción del test): {@code create} se ejecuta y publica su evento,
+     * y el fallo posterior revierte el commit — el listener AFTER_COMMIT no llega a
+     * dispararse.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void rolledBackCreateDoesNotBroadcastEvent() throws Exception {
+        // Cliente conectado al stream antes de operar.
+        MvcResult stream = mockMvc.perform(get("/api/v1/raids/stream").with(AUTHENTICATED))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(status -> {
+            raidService.create(validRequest(OffsetDateTime.now().plusHours(1)), "owner");
+            throw new IllegalStateException("fallo forzado para revocar la transacción");
+        })).isInstanceOf(IllegalStateException.class);
+
+        String content = stream.getResponse().getContentAsString();
+        assertThat(content).doesNotContain("raid_created");
     }
 }

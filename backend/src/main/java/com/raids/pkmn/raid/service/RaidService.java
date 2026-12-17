@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,26 +56,27 @@ public class RaidService {
     private final GymJpaRepository gymRepository;
     private final NivelJpaRepository nivelRepository;
     private final PokemonRepository pokemonRepository;
-    private final RaidEventStreamRegistry eventStream;
+    private final ApplicationEventPublisher eventPublisher;
 
     public RaidService(RaidJpaRepository raidRepository,
                        RaidConfirmationJpaRepository confirmationRepository,
                        GymJpaRepository gymRepository,
                        NivelJpaRepository nivelRepository,
                        PokemonRepository pokemonRepository,
-                       RaidEventStreamRegistry eventStream) {
+                       ApplicationEventPublisher eventPublisher) {
         this.raidRepository = raidRepository;
         this.confirmationRepository = confirmationRepository;
         this.gymRepository = gymRepository;
         this.nivelRepository = nivelRepository;
         this.pokemonRepository = pokemonRepository;
-        this.eventStream = eventStream;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
      * Publica una raid validando la hora contra el reloj del servidor: debe ser
      * posterior o igual a {@code now} y no superar las 3 horas por delante.
-     * Difunde el evento {@code raid_created} a los clientes conectados.
+     * Publica el evento {@code raid_created}; se difunde a los clientes conectados
+     * tras el commit de esta transacción.
      */
     @Transactional
     public RaidResponse create(RaidCreateRequest request, String username) {
@@ -104,7 +106,7 @@ public class RaidService {
                 now);
         Raid saved = raidRepository.save(raid);
         RaidResponse response = toResponse(saved, username);
-        eventStream.broadcast(RaidEvent.created(response));
+        eventPublisher.publishEvent(RaidEvent.created(response));
         return response;
     }
 
@@ -153,8 +155,9 @@ public class RaidService {
 
     /**
      * Confirma la asistencia del usuario a una raid activa. Idempotente: si ya
-     * había confirmado, no duplica el conteo. Difunde
-     * {@code raid_attendance_changed} solo cuando el conteo cambia.
+     * había confirmado, no duplica el conteo. Publica
+     * {@code raid_attendance_changed} solo cuando el conteo cambia; se difunde
+     * tras el commit de esta transacción.
      */
     @Transactional
     public RaidResponse confirm(UUID raidId, String username) {
@@ -165,7 +168,7 @@ public class RaidService {
         }
         RaidResponse response = toResponse(raid, username);
         if (newlyConfirmed) {
-            eventStream.broadcast(RaidEvent.attendanceChanged(raidId, response.confirmedCount()));
+            eventPublisher.publishEvent(RaidEvent.attendanceChanged(raidId, response.confirmedCount()));
         }
         return response;
     }
@@ -180,15 +183,15 @@ public class RaidService {
         long removed = confirmationRepository.deleteByRaidIdAndUsername(raidId, username);
         RaidResponse response = toResponse(raid, username);
         if (removed > 0) {
-            eventStream.broadcast(RaidEvent.attendanceChanged(raidId, response.confirmedCount()));
+            eventPublisher.publishEvent(RaidEvent.attendanceChanged(raidId, response.confirmedCount()));
         }
         return response;
     }
 
     /**
      * Elimina una raid y sus confirmaciones. Solo el creador puede eliminarla;
-     * los demás usuarios reciben {@link AccessDeniedException} (403). Difunde
-     * {@code raid_deleted}.
+     * los demás usuarios reciben {@link AccessDeniedException} (403). Publica
+     * {@code raid_deleted}; se difunde tras el commit de esta transacción.
      */
     @Transactional
     public void delete(UUID raidId, String username) {
@@ -199,7 +202,7 @@ public class RaidService {
         }
         confirmationRepository.deleteByRaidId(raidId);
         raidRepository.delete(raid);
-        eventStream.broadcast(RaidEvent.deleted(raidId));
+        eventPublisher.publishEvent(RaidEvent.deleted(raidId));
     }
 
     /**
