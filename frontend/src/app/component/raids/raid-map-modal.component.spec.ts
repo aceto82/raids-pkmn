@@ -69,7 +69,10 @@ describe('RaidMapModalComponent', () => {
     expect(iframe.src).toContain('marker=7.06,-73.85');
     // El bbox (~500 m) rodea el gimnasio; se compara numéricamente por la
     // representación flotante de los límites (p. ej. -73.85499999999999).
-    const bbox = iframe.src.match(/bbox=([^&]+)/)?.[1].split(',').map(Number);
+    const bbox = iframe.src
+      .match(/bbox=([^&]+)/)?.[1]
+      .split(',')
+      .map(Number);
     expect(bbox?.[0]).toBeCloseTo(-73.855, 6);
     expect(bbox?.[1]).toBeCloseTo(7.055, 6);
     expect(bbox?.[2]).toBeCloseTo(-73.845, 6);
@@ -79,7 +82,9 @@ describe('RaidMapModalComponent', () => {
   it('el botón Cerrar cierra el modal', () => {
     const fixture = createComponent();
 
-    const buttons = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    const buttons = fixture.nativeElement.querySelectorAll(
+      'button',
+    ) as NodeListOf<HTMLButtonElement>;
     const button = Array.from(buttons).find((b) => b.textContent?.trim() === 'Cerrar');
     expect(button).toBeDefined();
     button?.click();

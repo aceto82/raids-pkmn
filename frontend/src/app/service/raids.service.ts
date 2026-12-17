@@ -11,7 +11,6 @@ import { Raid, RaidCreateRequest } from '../models/raid';
  */
 @Injectable({ providedIn: 'root' })
 export class RaidsService {
-
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.backendUrl;
 

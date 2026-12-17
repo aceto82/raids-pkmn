@@ -22,7 +22,6 @@ import { GYM_COLOR_EMOJI, RaidFormData, WEATHER_BOOST_ICONS } from '../models/ra
  */
 @Injectable({ providedIn: 'root' })
 export class FormatService {
-
   /**
    * Construye el texto completo de la raid.
    */

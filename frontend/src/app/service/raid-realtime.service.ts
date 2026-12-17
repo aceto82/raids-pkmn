@@ -23,7 +23,6 @@ import { Raid, RaidRealtimeEvent } from '../models/raid';
  */
 @Injectable({ providedIn: 'root' })
 export class RaidRealtimeService implements OnDestroy {
-
   /** Ventana de ráfaga para agrupar notificaciones de raids nuevas (ms). */
   static readonly NOTIFICATION_BATCH_WINDOW_MS = 3000;
 

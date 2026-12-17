@@ -33,7 +33,8 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
         {
           provide: PokemonsService,
           useValue: {
-            searchPokemons: () => of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
+            searchPokemons: () =>
+              of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
             getPokemon: () => of(null),
           },
         },
@@ -73,7 +74,9 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
     ).map((l) => l.textContent?.trim());
     expect(fieldLabels).not.toContain('Clima');
     const formGridCheckboxes = Array.from(
-      fixture.nativeElement.querySelectorAll('.form-grid > mat-checkbox label') as NodeListOf<Element>,
+      fixture.nativeElement.querySelectorAll(
+        '.form-grid > mat-checkbox label',
+      ) as NodeListOf<Element>,
     ).map((l) => l.textContent?.trim());
     expect(formGridCheckboxes).toEqual(['URL mapa']);
   });
@@ -91,8 +94,9 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
     selectEl?.click();
     fixture.detectChanges();
 
-    const options = Array.from(document.querySelectorAll('mat-option'))
-      .map((o) => o.textContent?.trim());
+    const options = Array.from(document.querySelectorAll('mat-option')).map((o) =>
+      o.textContent?.trim(),
+    );
     expect(options).toEqual(['Amarillo', 'Azul', 'Rojo', 'Blanco']);
   });
 
@@ -170,7 +174,8 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
         {
           provide: PokemonsService,
           useValue: {
-            searchPokemons: () => of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
+            searchPokemons: () =>
+              of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
             getPokemon: () => of(null),
           },
         },
@@ -291,7 +296,7 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
 
   it('confirmados 21 es inválido (máximo 20) y deshabilita "Generar formato"', () => {
     const fixture = TestBed.createComponent(GymComponent);
-fixture.detectChanges();
+    fixture.detectChanges();
     const component = fixture.componentInstance;
     makeFormValid(component);
     fixture.detectChanges();
@@ -355,7 +360,8 @@ describe('GymComponent - publicar raid', () => {
         {
           provide: PokemonsService,
           useValue: {
-            searchPokemons: () => of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
+            searchPokemons: () =>
+              of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
             getPokemon: () => of(null),
           },
         },
@@ -396,7 +402,9 @@ describe('GymComponent - publicar raid', () => {
     const component = fixture.componentInstance;
     fillValidForm(component);
     fixture.detectChanges();
-    expect((fixture.nativeElement.querySelector('.publish-button') as HTMLButtonElement).disabled).toBeFalse();
+    expect(
+      (fixture.nativeElement.querySelector('.publish-button') as HTMLButtonElement).disabled,
+    ).toBeFalse();
 
     component.publish();
 
@@ -418,7 +426,9 @@ describe('GymComponent - publicar raid', () => {
     createRaid.and.returnValue(
       throwError(() => ({
         status: 400,
-        error: { message: 'La hora de la raid no puede ser anterior a la hora actual del servidor' },
+        error: {
+          message: 'La hora de la raid no puede ser anterior a la hora actual del servidor',
+        },
       })),
     );
     const fixture = TestBed.createComponent(GymComponent);
