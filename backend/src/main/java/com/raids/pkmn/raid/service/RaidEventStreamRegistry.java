@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -12,29 +13,50 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * (change add-raid-persistence-and-realtime).
  *
  * Mantiene un {@link SseEmitter} por conexión y difunde los eventos a todos
- * los suscritos. Las conexiones muertas se retiran al completar, expirar o
- * fallar el envío. El volumen esperado es bajo (app de comunidad), por lo que
- * un registro en memoria es suficiente para la instancia única del backend.
+ * los suscritos. Las conexiones muertas se retiran al completar, al fallar el
+ * envío o al fallar el heartbeat periódico ({@link #heartbeat()}), que además
+ * mantiene la conexión viva ante proxies intermedios. El volumen esperado es
+ * bajo (app de comunidad), por lo que un registro en memoria es suficiente
+ * para la instancia única del backend.
  */
 @Component
 public class RaidEventStreamRegistry {
+
+    /** Intervalo entre heartbeats al stream SSE (ms). */
+    static final long HEARTBEAT_INTERVAL_MILLIS = 30_000L;
 
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
     /**
      * Registra un nuevo cliente y devuelve su emitter. El emitter no expira por
-     * timeout: la reconexión la gestiona el cliente (EventSource nativo).
+     * timeout (se crean con timeout 0): la reconexión la gestiona el cliente
+     * (EventSource nativo) y la detección de conexiones muertas la hacen el
+     * heartbeat y los fallos de envío.
      */
     public SseEmitter subscribe() {
         SseEmitter emitter = createEmitter();
         emitters.add(emitter);
         emitter.onCompletion(() -> emitters.remove(emitter));
-        emitter.onTimeout(() -> {
-            emitters.remove(emitter);
-            emitter.complete();
-        });
         emitter.onError(ignored -> emitters.remove(emitter));
         return emitter;
+    }
+
+    /**
+     * Envía un comentario heartbeat (ignorado por los clientes EventSource según
+     * la especificación SSE) a todos los suscritos y retira los que fallen al
+     * enviar (conexión caída). Así las conexiones muertas en silencio se
+     * detectan aunque no ocurra ningún evento de dominio, y las conexiones
+     * vivas no las cortan los proxies por inactividad.
+     */
+    @Scheduled(fixedDelay = HEARTBEAT_INTERVAL_MILLIS)
+    public void heartbeat() {
+        for (SseEmitter emitter : emitters) {
+            try {
+                emitter.send(SseEmitter.event().comment("hb"));
+            } catch (Exception e) {
+                emitters.remove(emitter);
+            }
+        }
     }
 
     /**
