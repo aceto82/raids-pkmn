@@ -18,7 +18,6 @@ import org.springframework.context.event.EventListener;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -66,29 +65,24 @@ public class PokemonDataLoader {
     @Autowired
     public PokemonDataLoader(ResourceLoader resourceLoader,
                              ObjectMapper objectMapper,
-                             @Value("${pokemon.data.resource:classpath:pokemons.json}") String resourceLocation,
-                             @Value("${pokemon.data.types-resource:classpath:pokemon-types.json}") String typesResourceLocation,
-                             @Value("${pokemon.api.base-url:https://pokeapi.co/api/v2}") String baseUrl,
-                             @Value("${pokemon.api.page-size:100}") int pageSize,
-                             @Value("${pokemon.api.connect-timeout:2s}") Duration connectTimeout,
-                             @Value("${pokemon.api.read-timeout:5s}") Duration readTimeout,
-                             @Value("${pokemon.api.refresh-on-startup:true}") boolean refreshOnStartup) {
-        this(resourceLoader, objectMapper, resourceLocation, typesResourceLocation, pageSize, refreshOnStartup,
-                buildRestClient(baseUrl, connectTimeout, readTimeout));
+                             PokemonProperties properties) {
+        this(resourceLoader, objectMapper, properties,
+                buildRestClient(properties.api().baseUrl(), properties.api().connectTimeout(),
+                        properties.api().readTimeout()));
     }
 
     /**
      * Constructor para tests: permite inyectar un {@link RestClient} ya construido
      * (por ejemplo, enlazado a un MockRestServiceServer).
      */
-    PokemonDataLoader(ResourceLoader resourceLoader, ObjectMapper objectMapper, String resourceLocation,
-                      String typesResourceLocation, int pageSize, boolean refreshOnStartup, RestClient restClient) {
+    PokemonDataLoader(ResourceLoader resourceLoader, ObjectMapper objectMapper, PokemonProperties properties,
+                      RestClient restClient) {
         this.resourceLoader = resourceLoader;
         this.objectMapper = objectMapper;
-        this.resourceLocation = resourceLocation;
-        this.typesResourceLocation = typesResourceLocation;
-        this.pageSize = pageSize;
-        this.refreshOnStartup = refreshOnStartup;
+        this.resourceLocation = properties.data().resource();
+        this.typesResourceLocation = properties.data().typesResource();
+        this.pageSize = properties.api().pageSize();
+        this.refreshOnStartup = properties.api().refreshOnStartup();
         this.restClient = restClient;
     }
 

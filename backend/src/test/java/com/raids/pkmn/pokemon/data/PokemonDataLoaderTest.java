@@ -5,6 +5,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import java.time.Duration;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,9 @@ class PokemonDataLoaderTest {
 
     private PokemonDataLoader newLoader(RestClient.Builder builder) {
         return new PokemonDataLoader(new DefaultResourceLoader(), OBJECT_MAPPER,
-                "classpath:test-pokemons.json", "classpath:pokemon-types.json", 2, false,
+                new PokemonProperties(
+                        new PokemonProperties.Api(BASE_URL, 2, Duration.ofSeconds(2), Duration.ofSeconds(5), false),
+                        new PokemonProperties.Data("classpath:test-pokemons.json", "classpath:pokemon-types.json")),
                 builder.baseUrl(BASE_URL).build());
     }
 

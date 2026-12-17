@@ -57,8 +57,11 @@ spring:
 app:
   security:
     allowed-origins: ${APP_SECURITY_ALLOWED_ORIGINS:http://localhost:4200}
-    # Origen del frontend usado como post_logout_redirect_uri en el single sign-out.
-    frontend-origin: ${APP_SECURITY_FRONTEND_ORIGIN:http://localhost:4200}
+    # Origen explícito del frontend para post_logout_redirect_uri y la redirección
+    # por defecto del home. Default vacío a propósito: si no se define, se resuelve
+    # al primer allowed-origins y, si no hay, a http://localhost:4200
+    # (SecurityProperties.resolvedFrontendOrigin, change introduce-configuration-properties).
+    frontend-origin: ${APP_SECURITY_FRONTEND_ORIGIN:}
 
 # Catálogo de Pokémon desde PokeAPI (change integrate-pokeapi-pokemon-catalog).
 # Si la API no responde al arrancar, se usa el snapshot empaquetado (pokemon.data.resource).
@@ -68,3 +71,11 @@ pokemon:
     page-size: 100
     connect-timeout: 2s
     read-timeout: 5s
+    # Refresco asíncrono desde la PokeAPI tras el arranque (change
+    # speed-up-pokemon-catalog-loading); en tests se desactiva vía properties.
+    refresh-on-startup: true
+  # Recursos del snapshot empaquetado: fuente única de los defaults (antes vivían
+  # en los @Value de PokemonDataLoader; change introduce-configuration-properties).
+  data:
+    resource: classpath:pokemons.json
+    types-resource: classpath:pokemon-types.json
