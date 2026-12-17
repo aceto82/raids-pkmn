@@ -2,6 +2,7 @@ package com.raids.pkmn.raid.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -184,6 +185,30 @@ class RaidControllerTest {
                         .content(json(validRequest(OffsetDateTime.now().plusHours(4)))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void createWithUnknownGymReturnsBadRequest() throws Exception {
+        RaidCreateRequest request = new RaidCreateRequest(UUID.randomUUID(), 150, "Mewtwo",
+                List.of("psychic"), false, false, nivelId(), "yellow", false, 1, 2,
+                OffsetDateTime.now().plusHours(1));
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("gimnasio")));
+    }
+
+    @Test
+    void createWithUnknownNivelReturnsBadRequest() throws Exception {
+        RaidCreateRequest request = new RaidCreateRequest(gymId(), 150, "Mewtwo",
+                List.of("psychic"), false, false, UUID.randomUUID(), "yellow", false, 1, 2,
+                OffsetDateTime.now().plusHours(1));
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("nivel")));
     }
 
     @Test

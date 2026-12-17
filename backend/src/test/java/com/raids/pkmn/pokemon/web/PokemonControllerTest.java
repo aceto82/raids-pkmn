@@ -2,6 +2,7 @@ package com.raids.pkmn.pokemon.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -55,6 +56,28 @@ class PokemonControllerTest {
                 .andExpect(jsonPath("$.totalPages").isNumber())
                 .andExpect(jsonPath("$.pageNumber").isNumber())
                 .andExpect(jsonPath("$.pageSize").isNumber());
+    }
+
+    @Test
+    void listPokemonsWithNegativePageReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/pokemons?page=-1").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void listPokemonsWithNegativeSizeReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/pokemons?size=-5").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void listPokemonsWithOversizedSizeIsClampedToMax() throws Exception {
+        mockMvc.perform(get("/api/v1/pokemons?size=1000000").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pageSize").value(100))
+                .andExpect(jsonPath("$.content.length()").value(lessThanOrEqualTo(100)));
     }
 
     @Test

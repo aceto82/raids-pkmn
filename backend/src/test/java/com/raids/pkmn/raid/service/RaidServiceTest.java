@@ -35,7 +35,10 @@ import com.raids.pkmn.pokemon.model.PokemonSprites;
 import com.raids.pkmn.pokemon.repository.PokemonRepository;
 import com.raids.pkmn.raid.entity.Raid;
 import com.raids.pkmn.raid.entity.RaidConfirmation;
+import com.raids.pkmn.raid.exception.InvalidRaidScheduleException;
 import com.raids.pkmn.raid.exception.RaidNotFoundException;
+import com.raids.pkmn.raid.exception.UnknownGymException;
+import com.raids.pkmn.raid.exception.UnknownNivelException;
 import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
 import com.raids.pkmn.raid.repository.RaidJpaRepository;
 import com.raids.pkmn.raid.response.RaidResponse;
@@ -139,7 +142,7 @@ class RaidServiceTest {
     void createWithPastTimeRejectsAndDoesNotPersist() {
         OffsetDateTime past = OffsetDateTime.now().minusMinutes(1);
         assertThatThrownBy(() -> raidService.create(request(past), USER))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidRaidScheduleException.class)
                 .hasMessageContaining("anterior");
         verifyNoInteractions(raidRepository);
         verifyNoInteractions(eventPublisher);
@@ -149,7 +152,7 @@ class RaidServiceTest {
     void createWithTimeMoreThanThreeHoursAheadRejects() {
         OffsetDateTime farFuture = OffsetDateTime.now().plusHours(3).plusMinutes(1);
         assertThatThrownBy(() -> raidService.create(request(farFuture), USER))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidRaidScheduleException.class)
                 .hasMessageContaining("3 horas");
         verifyNoInteractions(raidRepository);
     }
@@ -171,13 +174,13 @@ class RaidServiceTest {
         OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
         when(gymRepository.existsById(GYM_ID)).thenReturn(false);
         assertThatThrownBy(() -> raidService.create(request(raidTime), USER))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(UnknownGymException.class)
                 .hasMessageContaining("gimnasio");
 
         when(gymRepository.existsById(GYM_ID)).thenReturn(true);
         when(nivelRepository.existsById(NIVEL_ID)).thenReturn(false);
         assertThatThrownBy(() -> raidService.create(request(raidTime), USER))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(UnknownNivelException.class)
                 .hasMessageContaining("nivel");
         verifyNoInteractions(eventPublisher);
     }
