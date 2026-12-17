@@ -298,20 +298,22 @@ Publica una raid. Respuesta `201 Created` con la raid creada; difunde el evento 
 
 | Campo | Tipo | Descripción |
 |-------|------|-------------|
-| `gymId` | UUID | Gimnasio de la raid (debe existir, si no `400`) |
-| `bossId` | entero | Número de la Pokédex del jefe |
-| `bossName` | texto | Nombre del jefe |
-| `bossTypes` | lista de textos | Tipos del jefe (p. ej. `["Eléctrico"]`) |
+| `gymId` | UUID | Gimnasio de la raid (obligatorio; debe existir, si no `400`) |
+| `bossId` | entero | Número de la Pokédex del jefe (positivo) |
+| `bossName` | texto | Nombre del jefe (obligatorio, máximo 255 caracteres) |
+| `bossTypes` | lista de textos | Tipos del jefe (máximo 2; p. ej. `["Eléctrico"]`) |
 | `bossShiny` | booleano | Jefe shiny |
 | `bossDark` | booleano | Jefe en modo oscuro |
-| `nivelId` | UUID | Nivel de raid (debe existir, si no `400`) |
-| `gymColor` | texto | Color del gimnasio: `blue`, `red`, `yellow` o `white` |
+| `nivelId` | UUID | Nivel de raid (obligatorio; debe existir, si no `400`) |
+| `gymColor` | texto | Color del gimnasio: `blue`, `red`, `yellow` o `white` (obligatorio, máximo 10 caracteres) |
 | `weatherBoosted` | booleano | Boost meteorológico |
-| `round` | entero | Ronda de la raid |
-| `initialConfirmed` | entero | Confirmados iniciales fuera de la app |
-| `raidTime` | texto ISO-8601 | Hora de la raid con el offset de la zona horaria del cliente |
+| `round` | entero | Ronda de la raid (entre 1 y 6) |
+| `initialConfirmed` | entero | Confirmados iniciales fuera de la app (entre 1 y 20) |
+| `raidTime` | texto ISO-8601 | Hora de la raid con el offset de la zona horaria del cliente (obligatoria) |
 
 La hora se valida contra el reloj del servidor: debe estar entre `ahora` y `ahora + 3 horas`; fuera de esa ventana responde `400`.
+
+Los campos se validan con Bean Validation antes de procesar la petición: un cuerpo con campos obligatorios ausentes, valores fuera de rango o de longitud responde `400` con el cuerpo de error estándar `{"status": 400, "message": "..."}` y la raid no se publica.
 
 ```bash
 curl -X POST 'http://localhost:8080/api/v1/raids' \
@@ -370,7 +372,7 @@ Backend:
 
 ```bash
 cd backend
-mvn test        # 91 tests (endpoints de seguridad, servicios, controladores y configuración)
+mvn test        # 101 tests (endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids)
 ```
 
 Los tests `@SpringBootTest` (controladores y configuración de seguridad) requieren la base de datos `db-raids` en ejecución (Flyway siembra el catálogo que los tests verifican).
