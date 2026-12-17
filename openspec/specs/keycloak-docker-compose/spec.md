@@ -1,4 +1,4 @@
-# deployment/keycloak-docker-compose Specification
+# keycloak-docker-compose Specification
 
 ## Purpose
 Defines the Docker Compose configuration for deploying Keycloak with a PostgreSQL backend, facilitating quick local or CI deployment.
