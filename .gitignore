@@ -13,3 +13,4 @@ target/
 
 .playwright-cli/
 .agents/
+.dev/
