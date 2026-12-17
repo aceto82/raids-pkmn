@@ -24,6 +24,7 @@
 
 - **Backend**: Seguir las convenciones de Spring Boot 4 y Java 21 (records, sealed classes, pattern matching, virtual threads cuando aplique), aplicar principios SOLID.
 - **Frontend**: Seguir las convenciones de Angular 22 (signals, standalone components, control flow syntax `@if`/`@for`).
+- **Frontend — lint y format**: Antes de commitear cambios del frontend, ejecutar `pnpm format` y `pnpm lint` en `frontend/` y verificar que ambos queden en verde (Prettier con `printWidth: 100` y `singleQuote: true`; `pnpm format:check` verifica sin escribir).
 - **API REST**: Comunicación entre frontend y backend mediante endpoints REST con JSON.
 - **No guardar datos sensibles**: La aplicación no almacena información personal del usuario.
 - **Priorizar usabilidad**: El flujo debe ser rápido y simple — ingresar datos, generar texto, copiar, listo.
