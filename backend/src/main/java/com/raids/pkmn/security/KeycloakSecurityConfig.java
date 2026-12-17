@@ -1,4 +1,4 @@
-package com.raids.pkmn;
+package com.raids.pkmn.security;
 
 import java.util.Arrays;
 import java.util.List;
