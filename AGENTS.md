@@ -22,6 +22,7 @@
 
 ## Reglas para Agentes
 
+- **Skills de buenas prácticas**: Antes de implementar o revisar código, revisar los skills disponibles — `.agents/skills/` del repo y `~/.agents/skills/` del usuario — cuyos temas correspondan a la tarea (backend Spring Boot/Java, frontend Angular, testing, arquitectura, patrones de diseño, Docker, etc.), leer su `SKILL.md` y seguir las buenas prácticas que documentan.
 - **Backend**: Seguir las convenciones de Spring Boot 4 y Java 21 (records, sealed classes, pattern matching, virtual threads cuando aplique), aplicar principios SOLID.
 - **Frontend**: Seguir las convenciones de Angular 22 (signals, standalone components, control flow syntax `@if`/`@for`).
 - **Frontend — lint y format**: Antes de commitear cambios del frontend, ejecutar `pnpm format` y `pnpm lint` en `frontend/` y verificar que ambos queden en verde (Prettier con `printWidth: 100` y `singleQuote: true`; `pnpm format:check` verifica sin escribir).
