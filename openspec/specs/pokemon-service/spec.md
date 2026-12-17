@@ -71,6 +71,13 @@ El sistema SHALL cargar el catálogo de Pokémon al arrancar la aplicación desd
 - **WHEN** un usuario autenticado realiza GET `/api/v1/pokemons?search=<texto>` o GET `/api/v1/pokemons/{id}`
 - **THEN** la respuesta mantiene el comportamiento actual: filtrado por nombre sin distinguir mayúsculas y detalle con sprites, con 404 para identificadores inexistentes
 
+### Requirement: Propagación del catálogo refrescado
+El sistema SHALL servir el catálogo de Pokémon refrescado desde la PokeAPI a todos sus consumidores (búsqueda y detalle de Pokémon, y resolución de los sprites de los jefes de las raids) sin requerir el reinicio de la aplicación.
+
+#### Scenario: Consumidores sirven el catálogo refrescado
+- **WHEN** el refresco asíncrono reemplaza de forma atómica el catálogo en memoria tras el arranque
+- **THEN** la búsqueda, el detalle de Pokémon y la resolución de sprites de raids sirven el catálogo refrescado sin que sea necesario reiniciar la aplicación
+
 ### Requirement: Tipos de Pokémon desde mapeo estático
 El sistema SHALL incorporar los tipos de cada Pokémon a partir de un mapeo estático `id→tipos` empaquetado como recurso de la aplicación y SHALL incluirlos en las respuestas de lista y detalle. El snapshot de fallback empaquetado SHALL incluir igualmente los tipos.
 
