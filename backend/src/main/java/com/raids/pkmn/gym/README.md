@@ -3,7 +3,7 @@
 API REST de consulta de gimnasios de Pokémon GO. Los datos se persisten en PostgreSQL
 (base `db_raids`, contenedor `db-raids` del docker-compose) y el esquema/catálogo se
 gestionan con migraciones Flyway (`src/main/resources/db/migration`), sembradas desde
-`Gimnasios.xlsx` (change migrate-gyms-to-postgres). La aplicación es de solo lectura:
+`docs/Gimnasios.xlsx` (change migrate-gyms-to-postgres). La aplicación es de solo lectura:
 no hay endpoints de escritura.
 
 Base URL: `http://localhost:8080/api/v1/gyms`
