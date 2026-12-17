@@ -23,6 +23,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 
 import tools.jackson.databind.ObjectMapper;
 import com.raids.pkmn.gym.repository.GymJpaRepository;
@@ -33,18 +37,25 @@ import com.raids.pkmn.raid.response.RaidResponse;
 import com.raids.pkmn.raid.service.RaidService;
 
 /**
- * Tests de integración de {@link RaidController} contra la base real
- * (change add-raid-persistence-and-realtime, tasks 2.2, 2.3, 2.4, 3.1 y 3.2):
- * listado, publicación validada, confirmaciones, borrado por el creador,
- * autenticación y stream SSE.
+ * Tests de integración de {@link RaidController} contra un PostgreSQL efímero
+ * (change add-raid-persistence-and-realtime, tasks 2.2, 2.3, 2.4, 3.1 y 3.2;
+ * migrado a Testcontainers en add-testcontainers-and-ci): listado, publicación
+ * validada, confirmaciones, borrado por el creador, autenticación y stream SSE.
  *
- * {@code @Transactional} revierte cada caso sobre la base de desarrollo; el
- * gimnasio y el nivel se toman del catálogo sembrado por Flyway.
+ * Flyway aplica las migraciones sobre la base del contenedor en cada arranque;
+ * {@code @Transactional} revierte cada caso y el gimnasio y el nivel se toman
+ * del catálogo sembrado por Flyway.
  */
 @SpringBootTest(properties = "pokemon.api.base-url=http://127.0.0.1:1")
 @AutoConfigureMockMvc
+@Testcontainers
 @Transactional
 class RaidControllerTest {
+
+    /** PostgreSQL efímero (misma imagen que el stack de desarrollo); {@code @ServiceConnection} cablea el datasource. */
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0");
 
     private static final RequestPostProcessor AUTHENTICATED =
             SecurityMockMvcRequestPostProcessors.user("test-user");
