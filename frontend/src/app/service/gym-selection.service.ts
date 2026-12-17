@@ -10,7 +10,6 @@ import { Gym } from '../models/gym';
  */
 @Injectable({ providedIn: 'root' })
 export class GymSelectionService {
-
   selectedGym = signal<Gym | null>(null);
 
   /**

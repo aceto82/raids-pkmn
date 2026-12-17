@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
-import { ɵbypassSanitizationTrustResourceUrl } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -52,7 +52,9 @@ const REFRESH_INTERVAL_MS = 60_000;
     <div class="raids-page">
       <header class="page-header">
         <h1>Raids convocadas</h1>
-        <p class="page-subtitle">Raids activas. Cada raid se desactiva 20 minutos después de su hora.</p>
+        <p class="page-subtitle">
+          Raids activas. Cada raid se desactiva 20 minutos después de su hora.
+        </p>
       </header>
 
       @if (loading()) {
@@ -94,7 +96,12 @@ const REFRESH_INTERVAL_MS = 60_000;
                     }
                     @if (raid.weatherBoosted) {
                       <span class="badge badge-weather">
-                        <img class="badge-icon" src="assets/weather-boost.svg" alt="" aria-hidden="true" />
+                        <img
+                          class="badge-icon"
+                          src="assets/weather-boost.svg"
+                          alt=""
+                          aria-hidden="true"
+                        />
                         Potenciado por el clima
                       </span>
                     }
@@ -122,7 +129,9 @@ const REFRESH_INTERVAL_MS = 60_000;
                   @if (spriteUrl(raid); as src) {
                     <img class="raid-sprite" [src]="src" [alt]="raid.bossName" loading="lazy" />
                   } @else {
-                    <mat-icon class="raid-sprite-fallback" aria-hidden="true">pest_control</mat-icon>
+                    <mat-icon class="raid-sprite-fallback" aria-hidden="true"
+                      >pest_control</mat-icon
+                    >
                   }
                 </div>
               </div>
@@ -178,263 +187,265 @@ const REFRESH_INTERVAL_MS = 60_000;
       }
     </div>
   `,
-  styles: [`
-    .raids-page {
-      max-width: var(--rp-page-max-width);
-      margin: 0 auto;
-      padding: var(--rp-page-padding);
-    }
-    .page-header {
-      margin-bottom: 20px;
-    }
-    .page-header h1 {
-      margin: 0 0 4px;
-      font-size: 1.75rem;
-      font-weight: 700;
-      letter-spacing: 0.2px;
-    }
-    .page-subtitle {
-      margin: 0;
-      opacity: 0.75;
-      font-size: 0.95rem;
-    }
+  styles: [
+    `
+      .raids-page {
+        max-width: var(--rp-page-max-width);
+        margin: 0 auto;
+        padding: var(--rp-page-padding);
+      }
+      .page-header {
+        margin-bottom: 20px;
+      }
+      .page-header h1 {
+        margin: 0 0 4px;
+        font-size: 1.75rem;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+      }
+      .page-subtitle {
+        margin: 0;
+        opacity: 0.75;
+        font-size: 0.95rem;
+      }
 
-    .state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      padding: 48px 16px;
-      text-align: center;
-      opacity: 0.85;
-    }
-    .state p {
-      margin: 0;
-    }
-    .state-icon {
-      font-size: 48px;
-      width: 48px;
-      height: 48px;
-      opacity: 0.5;
-    }
-    .state-hint {
-      font-size: 0.85rem;
-      opacity: 0.7;
-    }
+      .state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding: 48px 16px;
+        text-align: center;
+        opacity: 0.85;
+      }
+      .state p {
+        margin: 0;
+      }
+      .state-icon {
+        font-size: 48px;
+        width: 48px;
+        height: 48px;
+        opacity: 0.5;
+      }
+      .state-hint {
+        font-size: 0.85rem;
+        opacity: 0.7;
+      }
 
-    /* Cuadrícula responsiva: una columna en pantallas estrechas, varias en
+      /* Cuadrícula responsiva: una columna en pantallas estrechas, varias en
        anchas (mismo patrón que la lista de gimnasios). */
-    .raid-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-      gap: 16px;
-    }
+      .raid-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 16px;
+      }
 
-    /* Tarjeta: tinte del primer tipo del jefe (como la card del formulario)
+      /* Tarjeta: tinte del primer tipo del jefe (como la card del formulario)
        sobre la superficie del tema, con la estructura Pokémon (jefe) + gimnasio. */
-    .raid-card {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding: 16px;
-      cursor: pointer;
-      background:
-        linear-gradient(
-          color-mix(in srgb, var(--rp-boss-tint, transparent) 14%, transparent),
-          color-mix(in srgb, var(--rp-boss-tint, transparent) 14%, transparent)
-        ),
-        var(--rp-surface);
-      border: 1px solid var(--rp-outline);
-      border-radius: var(--rp-radius-lg);
-      box-shadow: var(--rp-elevation-1);
-    }
-    .raid-card:focus-visible {
-      outline: 2px solid var(--rp-accent);
-      outline-offset: 2px;
-    }
+      .raid-card {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px;
+        cursor: pointer;
+        background:
+          linear-gradient(
+            color-mix(in srgb, var(--rp-boss-tint, transparent) 14%, transparent),
+            color-mix(in srgb, var(--rp-boss-tint, transparent) 14%, transparent)
+          ),
+          var(--rp-surface);
+        border: 1px solid var(--rp-outline);
+        border-radius: var(--rp-radius-lg);
+        box-shadow: var(--rp-elevation-1);
+      }
+      .raid-card:focus-visible {
+        outline: 2px solid var(--rp-accent);
+        outline-offset: 2px;
+      }
 
-    .raid-boss {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .raid-boss-info {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .raid-boss-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .raid-boss-name {
-      margin: 0;
-      font-size: 1.3rem;
-      font-weight: 800;
-      line-height: 1.1;
-    }
-    .badge {
-      font-size: 0.7rem;
-      font-weight: 600;
-      padding: 2px 8px;
-      border-radius: var(--rp-radius-pill);
-      background: var(--rp-surface-strong);
-      white-space: nowrap;
-    }
-    .badge-weather {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .badge-icon {
-      width: 14px;
-      height: 14px;
-      display: block;
-    }
-    .raid-types {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .type-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 10px 3px 3px;
-      border-radius: var(--rp-radius-pill);
-      font-weight: 600;
-      font-size: 0.78rem;
-    }
-    .type-pill-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: #ffffff;
-    }
-    .type-pill-icon img {
-      width: 14px;
-      height: 14px;
-    }
-    .raid-boss-meta {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .chip {
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 2px 10px;
-      border-radius: var(--rp-radius-pill);
-      background: var(--rp-surface-strong);
-    }
+      .raid-boss {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .raid-boss-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .raid-boss-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .raid-boss-name {
+        margin: 0;
+        font-size: 1.3rem;
+        font-weight: 800;
+        line-height: 1.1;
+      }
+      .badge {
+        font-size: 0.7rem;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: var(--rp-radius-pill);
+        background: var(--rp-surface-strong);
+        white-space: nowrap;
+      }
+      .badge-weather {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .badge-icon {
+        width: 14px;
+        height: 14px;
+        display: block;
+      }
+      .raid-types {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .type-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px 3px 3px;
+        border-radius: var(--rp-radius-pill);
+        font-weight: 600;
+        font-size: 0.78rem;
+      }
+      .type-pill-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #ffffff;
+      }
+      .type-pill-icon img {
+        width: 14px;
+        height: 14px;
+      }
+      .raid-boss-meta {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 2px 10px;
+        border-radius: var(--rp-radius-pill);
+        background: var(--rp-surface-strong);
+      }
 
-    /* Panel del sprite al estilo de la card del jefe del formulario. */
-    .raid-sprite-panel {
-      position: relative;
-      flex: 0 0 96px;
-      height: 96px;
-      border-radius: var(--rp-radius-md);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-    .raid-sprite {
-      width: 80px;
-      height: 80px;
-      object-fit: contain;
-    }
-    .raid-sprite-fallback {
-      font-size: 32px;
-      width: 32px;
-      height: 32px;
-      opacity: 0.6;
-    }
+      /* Panel del sprite al estilo de la card del jefe del formulario. */
+      .raid-sprite-panel {
+        position: relative;
+        flex: 0 0 96px;
+        height: 96px;
+        border-radius: var(--rp-radius-md);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .raid-sprite {
+        width: 80px;
+        height: 80px;
+        object-fit: contain;
+      }
+      .raid-sprite-fallback {
+        font-size: 32px;
+        width: 32px;
+        height: 32px;
+        opacity: 0.6;
+      }
 
-    .raid-gym {
-      display: flex;
-      gap: 8px;
-      align-items: flex-start;
-    }
-    .gym-icon {
-      color: var(--rp-accent);
-      flex-shrink: 0;
-    }
-    .raid-gym-text {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-    .raid-gym-name {
-      font-weight: 700;
-      font-size: 0.95rem;
-    }
-    .raid-gym-address {
-      font-size: 0.83rem;
-      opacity: 0.75;
-    }
+      .raid-gym {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+      }
+      .gym-icon {
+        color: var(--rp-accent);
+        flex-shrink: 0;
+      }
+      .raid-gym-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .raid-gym-name {
+        font-weight: 700;
+        font-size: 0.95rem;
+      }
+      .raid-gym-address {
+        font-size: 0.83rem;
+        opacity: 0.75;
+      }
 
-    .raid-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      border-top: 1px solid var(--rp-outline);
-      padding-top: 12px;
-      flex-wrap: wrap;
-    }
-    .raid-meta {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .meta-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 0.85rem;
-      opacity: 0.85;
-    }
-    .meta-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-    }
-    .confirm-button {
-      border-radius: var(--rp-radius-pill);
-      white-space: nowrap;
-    }
-    .confirm-button.confirmed {
-      border-color: var(--rp-accent);
-      color: var(--rp-accent);
-    }
-    .raid-footer-actions {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .delete-button {
-      opacity: 0.7;
-    }
-    .delete-button:hover {
-      opacity: 1;
-      color: #e5484d;
-    }
-  `],
+      .raid-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        border-top: 1px solid var(--rp-outline);
+        padding-top: 12px;
+        flex-wrap: wrap;
+      }
+      .raid-meta {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .meta-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.85rem;
+        opacity: 0.85;
+      }
+      .meta-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+      }
+      .confirm-button {
+        border-radius: var(--rp-radius-pill);
+        white-space: nowrap;
+      }
+      .confirm-button.confirmed {
+        border-color: var(--rp-accent);
+        color: var(--rp-accent);
+      }
+      .raid-footer-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .delete-button {
+        opacity: 0.7;
+      }
+      .delete-button:hover {
+        opacity: 1;
+        color: #e5484d;
+      }
+    `,
+  ],
 })
 export class RaidsComponent implements OnInit, OnDestroy {
-
   private readonly raidsService = inject(RaidsService);
   private readonly realtime = inject(RaidRealtimeService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly sanitizer = inject(DomSanitizer);
 
   readonly raids = signal<Raid[]>([]);
   readonly loading = signal(true);
@@ -447,12 +458,8 @@ export class RaidsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.load();
-    this.subscriptions.add(
-      this.realtime.events.subscribe((event) => this.onRealtimeEvent(event)),
-    );
-    this.subscriptions.add(
-      this.realtime.resync.subscribe(() => this.load()),
-    );
+    this.subscriptions.add(this.realtime.events.subscribe((event) => this.onRealtimeEvent(event)));
+    this.subscriptions.add(this.realtime.resync.subscribe(() => this.load()));
     // Refresco ligero: la expiración de las raids no genera eventos SSE.
     this.refreshTimer = setInterval(() => this.load(), REFRESH_INTERVAL_MS);
   }
@@ -614,13 +621,14 @@ export class RaidsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Sprite del jefe (shiny si está marcado y existe); null si no hay sprite.
+   * Sprite del jefe: ilustración oficial shiny si está marcado, normal en caso
+   * contrario; null si no hay sprite (el template muestra el icono de fallback).
    * El tipo se infiere (SafeResourceUrl | null) porque la URL confiable de
    * Angular no es asignable a `string`.
    */
   spriteUrl(raid: Raid) {
-    const url = raid.bossShiny && raid.shinySpriteUrl ? raid.shinySpriteUrl : raid.spriteUrl;
-    return url ? ɵbypassSanitizationTrustResourceUrl(url) : null;
+    const url = raid.bossShiny ? raid.sprites?.front_shiny : raid.sprites?.front_default;
+    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
   }
 
   /** Hora en formato 12 horas (mismo formato que el texto generado). */

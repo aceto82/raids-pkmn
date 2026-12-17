@@ -22,6 +22,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 
 import com.raids.pkmn.gym.entity.Gym;
@@ -43,6 +45,10 @@ import com.raids.pkmn.raid.web.RaidCreateRequest;
  * Tests unitarios de {@link RaidService} (change add-raid-persistence-and-realtime,
  * tasks 2.1, 2.3, 2.4 y 2.5): validación de horario, listado de activas,
  * confirmaciones idempotentes, borrado por el creador y limpieza de retención.
+ *
+ * Los eventos se verifican como publicación vía {@link ApplicationEventPublisher}
+ * (change fix-sse-events-after-commit): {@code RaidEventListener} los difunde al
+ * stream SSE tras el commit de la transacción.
  */
 @ExtendWith(MockitoExtension.class)
 class RaidServiceTest {
@@ -67,7 +73,7 @@ class RaidServiceTest {
     private PokemonRepository pokemonRepository;
 
     @Mock
-    private RaidEventStreamRegistry eventStream;
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private RaidService raidService;
@@ -120,10 +126,11 @@ class RaidServiceTest {
         assertThat(response.gym().name()).isEqualTo("Gym Centro");
         assertThat(response.nivel().descripcion()).isEqualTo("Nivel 5");
         assertThat(response.bossTypes()).containsExactly("psychic", "fighting");
-        assertThat(response.shinySpriteUrl()).isEqualTo("https://sprite/shiny.png");
+        assertThat(response.sprites().frontDefault()).isEqualTo("https://sprite/front.png");
+        assertThat(response.sprites().frontShiny()).isEqualTo("https://sprite/shiny.png");
         assertThat(response.confirmedCount()).isEqualTo(2);
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
-        verify(eventStream).broadcast(captor.capture());
+        verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().type()).isEqualTo("raid_created");
         assertThat(captor.getValue().data()).isSameAs(response);
     }
@@ -135,7 +142,7 @@ class RaidServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("anterior");
         verifyNoInteractions(raidRepository);
-        verifyNoInteractions(eventStream);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -172,7 +179,7 @@ class RaidServiceTest {
         assertThatThrownBy(() -> raidService.create(request(raidTime), USER))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nivel");
-        verifyNoInteractions(eventStream);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -210,12 +217,15 @@ class RaidServiceTest {
     // --- 2.3 confirmación por usuario ---
 
     @Test
-    void confirmActiveRaidSavesConfirmationAndBroadcastsAttendance() {
+    void confirmActiveRaidInsertsConfirmationAndBroadcastsAttendance() {
         Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
         when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
-        // Primera llamada (comprobación en confirm): aún no confirmado; segunda
-        // (toResponse): ya confirmado tras el save.
-        when(confirmationRepository.existsByRaidIdAndUsername(raid.getId(), USER)).thenReturn(false, true);
+        // Insert atómico (ON CONFLICT DO NOTHING): 1 fila porque el usuario aún
+        // no había confirmado.
+        when(confirmationRepository.insertIfAbsent(eq(raid.getId()), eq(USER), any(OffsetDateTime.class)))
+                .thenReturn(1);
+        // toResponse: ya confirmado tras el insert.
+        when(confirmationRepository.existsByRaidIdAndUsername(raid.getId(), USER)).thenReturn(true);
         when(gymRepository.findById(raid.getGymId())).thenReturn(Optional.of(gym()));
         when(nivelRepository.findById(raid.getNivelId())).thenReturn(Optional.of(nivel()));
         when(pokemonRepository.findById((long) raid.getBossId())).thenReturn(Optional.of(pokemon()));
@@ -223,11 +233,11 @@ class RaidServiceTest {
 
         RaidResponse response = raidService.confirm(raid.getId(), USER);
 
-        verify(confirmationRepository).save(any(RaidConfirmation.class));
+        verify(confirmationRepository).insertIfAbsent(eq(raid.getId()), eq(USER), any(OffsetDateTime.class));
         assertThat(response.confirmedCount()).isEqualTo(5); // initial 2 + 3 confirmaciones
         assertThat(response.confirmedByMe()).isTrue();
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
-        verify(eventStream).broadcast(captor.capture());
+        verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().type()).isEqualTo("raid_attendance_changed");
         assertThat(captor.getValue().data())
                 .isEqualTo(new RaidEvent.AttendancePayload(raid.getId(), 5));
@@ -237,13 +247,30 @@ class RaidServiceTest {
     void confirmWhenAlreadyConfirmedDoesNotDuplicateNorBroadcast() {
         Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
         when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
-        when(confirmationRepository.existsByRaidIdAndUsername(raid.getId(), USER)).thenReturn(true);
+        // El insert atómico no inserta nada: el conflicto lo absorbe ON CONFLICT
+        // porque el usuario ya había confirmado.
+        when(confirmationRepository.insertIfAbsent(eq(raid.getId()), eq(USER), any(OffsetDateTime.class)))
+                .thenReturn(0);
         stubSingleRaidLookups(raid, 3, true);
 
         raidService.confirm(raid.getId(), USER);
 
-        verify(confirmationRepository, never()).save(any(RaidConfirmation.class));
-        verifyNoInteractions(eventStream);
+        verify(confirmationRepository).insertIfAbsent(eq(raid.getId()), eq(USER), any(OffsetDateTime.class));
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void confirmTranslatesForeignKeyViolationToNotFound() {
+        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
+        // La raid fue borrada entre requireActiveRaid y el insert: la FK de
+        // raid_confirmation.raid_id ya no tiene padre (ON CONFLICT no cubre FK).
+        when(confirmationRepository.insertIfAbsent(eq(raid.getId()), eq(USER), any(OffsetDateTime.class)))
+                .thenThrow(new DataIntegrityViolationException("violación de la FK de raid_id"));
+
+        assertThatThrownBy(() -> raidService.confirm(raid.getId(), USER))
+                .isInstanceOf(RaidNotFoundException.class);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -254,7 +281,7 @@ class RaidServiceTest {
         assertThatThrownBy(() -> raidService.confirm(inactive.getId(), USER))
                 .isInstanceOf(RaidNotFoundException.class)
                 .hasMessageContaining("no está activa");
-        verifyNoInteractions(eventStream);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -278,7 +305,7 @@ class RaidServiceTest {
         assertThat(response.confirmedCount()).isEqualTo(4); // initial 2 + 2
         assertThat(response.confirmedByMe()).isFalse();
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
-        verify(eventStream).broadcast(captor.capture());
+        verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().type()).isEqualTo("raid_attendance_changed");
         assertThat(captor.getValue().data())
                 .isEqualTo(new RaidEvent.AttendancePayload(raid.getId(), 4));
@@ -294,7 +321,7 @@ class RaidServiceTest {
         RaidResponse response = raidService.unconfirm(raid.getId(), USER);
 
         assertThat(response.confirmedCount()).isEqualTo(4);
-        verifyNoInteractions(eventStream);
+        verifyNoInteractions(eventPublisher);
     }
 
     // --- 2.4 borrado por el creador ---
@@ -309,7 +336,7 @@ class RaidServiceTest {
         verify(confirmationRepository).deleteByRaidId(raid.getId());
         verify(raidRepository).delete(raid);
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
-        verify(eventStream).broadcast(captor.capture());
+        verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().type()).isEqualTo("raid_deleted");
         assertThat(captor.getValue().data()).isEqualTo(new RaidEvent.DeletedPayload(raid.getId()));
     }
@@ -322,7 +349,7 @@ class RaidServiceTest {
         assertThatThrownBy(() -> raidService.delete(raid.getId(), USER))
                 .isInstanceOf(AccessDeniedException.class);
         verify(raidRepository, never()).delete(any(Raid.class));
-        verifyNoInteractions(eventStream);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test

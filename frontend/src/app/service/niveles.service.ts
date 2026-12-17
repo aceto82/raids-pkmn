@@ -10,7 +10,6 @@ import { Nivel } from '../models/nivel';
  */
 @Injectable({ providedIn: 'root' })
 export class NivelesService {
-
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.backendUrl;
 

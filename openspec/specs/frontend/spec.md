@@ -168,6 +168,10 @@ El sistema SHALL redirigir al usuario al login de Keycloak cuando una llamada a 
 - **WHEN** una llamada a la API devuelve HTTP 401
 - **THEN** la app redirige el navegador al endpoint de login del backend
 
+#### Scenario: El error 401 se propaga al llamador
+- **WHEN** una llamada a la API devuelve HTTP 401 y la redirección al login está en curso
+- **THEN** el error llega al canal de error del llamador (no como valor de éxito) y sus handlers de error actúan: p. ej. rollback de un update optimista, o permanecer en el formulario sin navegar como si la operación se hubiera completado
+
 #### Scenario: Cerrar sesión
 - **WHEN** un usuario autenticado pulsa "Cerrar sesión"
 - **THEN** la app llama al endpoint de logout del backend
@@ -407,6 +411,10 @@ El sistema SHALL mantener una conexión al stream de eventos SSE desde que el us
 - **WHEN** llegan varias notificaciones de raids nuevas en una ráfaga corta de tiempo
 - **THEN** la app muestra una sola notificación indicando la cantidad de raids convocadas
 
+#### Scenario: Reconexión del stream tras un error de conexión
+- **WHEN** la conexión al stream de eventos SSE se cierra por un error de conexión (p. ej. sesión caducada o caída del servidor)
+- **THEN** la app restablece la conexión con reintentos acotados (intervalo creciente con tope) sin recargar la página y, una vez restablecida, se aplica la resincronización del stream de eventos
+
 ### Requirement: Resincronización del stream de eventos
 Tras una reconexión del stream de eventos SSE, la app SHALL volver a sincronizar la lista de raids con el estado actual del servidor para no perder eventos ocurridos durante la desconexión.
 
@@ -450,3 +458,23 @@ El backend SHALL indicar en cada raid si el usuario actual puede eliminarla (`ca
 #### Scenario: Error al eliminar
 - **WHEN** el creador pulsa eliminar y el backend falla
 - **THEN** la app restaura la tarjeta y muestra un aviso de error
+
+### Requirement: Configuración de entorno del build de producción
+El build de producción del frontend SHALL usar su propia configuración de environment,
+distinta de la de desarrollo, y el artefacto generado SHALL reflejar esa configuración
+sin incluir URLs de desarrollo (localhost) horneadas. Mientras no exista un servidor de
+producción, dicha configuración SHALL ser un placeholder explícito y documentado: llamadas
+a la API como rutas relativas (mismo origen) y URL del frontend pendiente de completar
+al desplegar.
+
+#### Scenario: El build de producción usa su propio environment
+- **WHEN** se construye el frontend en modo producción
+- **THEN** el bundle generado refleja la configuración de environment de producción y no la de desarrollo
+
+#### Scenario: Sin URLs de desarrollo horneadas en el artefacto
+- **WHEN** se inspecciona el JavaScript generado por el build de producción
+- **THEN** no contiene las URLs de desarrollo (ni `localhost:8080` ni `localhost:4200`)
+
+#### Scenario: Llamadas a la API same-origin bajo el placeholder de producción
+- **WHEN** la aplicación construida en modo producción realiza llamadas a la API
+- **THEN** las URLs se resuelven como rutas relativas sobre el mismo origen, sin ningún origen absoluto de desarrollo

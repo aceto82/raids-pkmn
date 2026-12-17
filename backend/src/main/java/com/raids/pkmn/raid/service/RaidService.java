@@ -11,6 +11,8 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,7 @@ import com.raids.pkmn.raid.exception.RaidNotFoundException;
 import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
 import com.raids.pkmn.raid.repository.RaidJpaRepository;
 import com.raids.pkmn.raid.response.RaidResponse;
+import com.raids.pkmn.raid.response.RaidSprites;
 import com.raids.pkmn.raid.web.RaidCreateRequest;
 
 /**
@@ -55,26 +58,27 @@ public class RaidService {
     private final GymJpaRepository gymRepository;
     private final NivelJpaRepository nivelRepository;
     private final PokemonRepository pokemonRepository;
-    private final RaidEventStreamRegistry eventStream;
+    private final ApplicationEventPublisher eventPublisher;
 
     public RaidService(RaidJpaRepository raidRepository,
                        RaidConfirmationJpaRepository confirmationRepository,
                        GymJpaRepository gymRepository,
                        NivelJpaRepository nivelRepository,
                        PokemonRepository pokemonRepository,
-                       RaidEventStreamRegistry eventStream) {
+                       ApplicationEventPublisher eventPublisher) {
         this.raidRepository = raidRepository;
         this.confirmationRepository = confirmationRepository;
         this.gymRepository = gymRepository;
         this.nivelRepository = nivelRepository;
         this.pokemonRepository = pokemonRepository;
-        this.eventStream = eventStream;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
      * Publica una raid validando la hora contra el reloj del servidor: debe ser
      * posterior o igual a {@code now} y no superar las 3 horas por delante.
-     * Difunde el evento {@code raid_created} a los clientes conectados.
+     * Publica el evento {@code raid_created}; se difunde a los clientes conectados
+     * tras el commit de esta transacción.
      */
     @Transactional
     public RaidResponse create(RaidCreateRequest request, String username) {
@@ -104,7 +108,7 @@ public class RaidService {
                 now);
         Raid saved = raidRepository.save(raid);
         RaidResponse response = toResponse(saved, username);
-        eventStream.broadcast(RaidEvent.created(response));
+        eventPublisher.publishEvent(RaidEvent.created(response));
         return response;
     }
 
@@ -142,8 +146,7 @@ public class RaidService {
                     return toResponse(raid,
                             gymResponse(gyms.get(raid.getGymId())),
                             nivelResponse(niveles.get(raid.getNivelId())),
-                            pokemon == null ? null : pokemon.spriteUrl(),
-                            pokemon == null || pokemon.sprites() == null ? null : pokemon.sprites().frontShiny(),
+                            pokemonSprites(pokemon),
                             splitTypes(raid.getBossTypes()),
                             confirmedCount,
                             confirmedByMe.contains(raid.getId()), username);
@@ -153,19 +156,31 @@ public class RaidService {
 
     /**
      * Confirma la asistencia del usuario a una raid activa. Idempotente: si ya
-     * había confirmado, no duplica el conteo. Difunde
-     * {@code raid_attendance_changed} solo cuando el conteo cambia.
+     * había confirmado, no duplica el conteo. La inserción es atómica
+     * ({@code ON CONFLICT DO NOTHING} sobre la PK compuesta), de modo que dos
+     * confirmaciones concurrentes del mismo usuario no violan la PK ni devuelven
+     * 500 (hallazgo B4, change fix-confirm-race-condition). Si la raid se borrara
+     * entre {@link #requireActiveRaid} y el insert, la violación de la FK se
+     * traduce a {@link RaidNotFoundException} (404), coherente con el contrato
+     * "404 si la raid no existe o ya no está activa". Publica
+     * {@code raid_attendance_changed} solo cuando el conteo cambia; se difunde
+     * tras el commit de esta transacción.
      */
     @Transactional
     public RaidResponse confirm(UUID raidId, String username) {
         Raid raid = requireActiveRaid(raidId);
-        boolean newlyConfirmed = !confirmationRepository.existsByRaidIdAndUsername(raidId, username);
-        if (newlyConfirmed) {
-            confirmationRepository.save(new RaidConfirmation(raidId, username, OffsetDateTime.now()));
+        int inserted;
+        try {
+            inserted = confirmationRepository.insertIfAbsent(raidId, username, OffsetDateTime.now());
+        } catch (DataIntegrityViolationException ex) {
+            // La única violación de integridad posible en esta sentencia es la FK
+            // de raid_id (la raid fue borrada a mitad de vuelo): el conflicto de PK
+            // lo absorbe ON CONFLICT. Ver javadoc de insertIfAbsent.
+            throw new RaidNotFoundException(raidId);
         }
         RaidResponse response = toResponse(raid, username);
-        if (newlyConfirmed) {
-            eventStream.broadcast(RaidEvent.attendanceChanged(raidId, response.confirmedCount()));
+        if (inserted > 0) {
+            eventPublisher.publishEvent(RaidEvent.attendanceChanged(raidId, response.confirmedCount()));
         }
         return response;
     }
@@ -180,15 +195,15 @@ public class RaidService {
         long removed = confirmationRepository.deleteByRaidIdAndUsername(raidId, username);
         RaidResponse response = toResponse(raid, username);
         if (removed > 0) {
-            eventStream.broadcast(RaidEvent.attendanceChanged(raidId, response.confirmedCount()));
+            eventPublisher.publishEvent(RaidEvent.attendanceChanged(raidId, response.confirmedCount()));
         }
         return response;
     }
 
     /**
      * Elimina una raid y sus confirmaciones. Solo el creador puede eliminarla;
-     * los demás usuarios reciben {@link AccessDeniedException} (403). Difunde
-     * {@code raid_deleted}.
+     * los demás usuarios reciben {@link AccessDeniedException} (403). Publica
+     * {@code raid_deleted}; se difunde tras el commit de esta transacción.
      */
     @Transactional
     public void delete(UUID raidId, String username) {
@@ -199,7 +214,7 @@ public class RaidService {
         }
         confirmationRepository.deleteByRaidId(raidId);
         raidRepository.delete(raid);
-        eventStream.broadcast(RaidEvent.deleted(raidId));
+        eventPublisher.publishEvent(RaidEvent.deleted(raidId));
     }
 
     /**
@@ -262,19 +277,26 @@ public class RaidService {
         return toResponse(raid,
                 gymResponse(gym),
                 nivelResponse(nivel),
-                pokemon == null ? null : pokemon.spriteUrl(),
-                pokemon == null || pokemon.sprites() == null ? null : pokemon.sprites().frontShiny(),
+                pokemonSprites(pokemon),
                 splitTypes(raid.getBossTypes()),
                 confirmedCount,
                 confirmedByMe, username);
     }
 
-    private RaidResponse toResponse(Raid raid, GymResponse gym, NivelResponse nivel, String spriteUrl,
-                                    String shinySpriteUrl, List<String> bossTypes, int confirmedCount,
+    private RaidResponse toResponse(Raid raid, GymResponse gym, NivelResponse nivel, RaidSprites sprites,
+                                    List<String> bossTypes, int confirmedCount,
                                     boolean confirmedByMe, String username) {
         boolean canDelete = username != null && username.equals(raid.getCreatedBy());
-        return RaidResponse.of(raid, gym, nivel, spriteUrl, shinySpriteUrl, bossTypes, confirmedCount,
+        return RaidResponse.of(raid, gym, nivel, sprites, bossTypes, confirmedCount,
                 confirmedByMe, canDelete);
+    }
+
+    /** Sprites del jefe desde el catálogo; null si el pokemon no existe o no trae sprites. */
+    private static RaidSprites pokemonSprites(PokemonInfoRecord pokemon) {
+        if (pokemon == null || pokemon.sprites() == null) {
+            return null;
+        }
+        return new RaidSprites(pokemon.sprites().frontDefault(), pokemon.sprites().frontShiny());
     }
 
     private Map<Integer, PokemonInfoRecord> pokemonCatalog(List<Raid> raids) {

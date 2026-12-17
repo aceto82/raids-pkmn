@@ -1,4 +1,4 @@
-import { HttpRequest, HttpResponse } from '@angular/common/http';
+import { HttpRequest, HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { firstValueFrom } from 'rxjs';
 
@@ -17,12 +17,20 @@ describe('authInterceptor', () => {
 
   const request = () => new HttpRequest('GET', '/api/v1/gyms');
 
-  it('redirige al login cuando la respuesta es 401', async () => {
-    const next = () => throwError(() => new HttpResponse({ status: 401, statusText: 'Unauthorized' }));
+  it('redirige al login y propaga el error 401 al canal de error', async () => {
+    const error = new HttpErrorResponse({ status: 401, statusText: 'Unauthorized' });
+    const next = () => throwError(() => error);
 
-    const result = await firstValueFrom(authInterceptor(request(), next));
+    let caught: unknown;
+    try {
+      await firstValueFrom(authInterceptor(request(), next));
+    } catch (e) {
+      caught = e;
+    }
 
-    expect(result).toBeInstanceOf(HttpResponse);
+    // El error llega por el canal de error (no como valor de éxito) y la redirección
+    // al login se ejecuta igualmente (F2 del informe 2026-12-16).
+    expect(caught).toBe(error);
     expect(capturedUrl).toBe(getLoginUrl());
     expect(capturedUrl).toBe(
       `${environment.backendUrl}/oauth2/authorization/keycloak?returnUrl=${encodeURIComponent(environment.frontendUrl)}`,

@@ -38,17 +38,14 @@ import { environment } from '../../../environments/environment';
             font-weight="700"
             fill="#ffffff"
             text-anchor="middle"
-          >RP</text>
+          >
+            RP
+          </text>
         </svg>
         <span class="brand-name">Raids PKMN</span>
       </div>
       <div class="header-actions">
-        <button
-          mat-icon-button
-          routerLink="/"
-          matTooltip="Inicio"
-          aria-label="Inicio"
-        >
+        <button mat-icon-button routerLink="/" matTooltip="Inicio" aria-label="Inicio">
           <mat-icon>home</mat-icon>
         </button>
         <button
@@ -62,7 +59,9 @@ import { environment } from '../../../environments/environment';
         <button
           mat-icon-button
           (click)="themeService.toggle()"
-          [matTooltip]="themeService.theme() === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'"
+          [matTooltip]="
+            themeService.theme() === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
+          "
           aria-label="Cambiar tema"
         >
           <mat-icon>{{ themeService.theme() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
@@ -78,93 +77,91 @@ import { environment } from '../../../environments/environment';
       </div>
     </mat-toolbar>
   `,
-  styles: [`
-    .app-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 20px;
-      background: var(--rp-header-bg);
-      border-bottom: 1px solid var(--rp-outline);
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      isolation: isolate;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      position: relative;
-      z-index: 1;
-      cursor: pointer;
-    }
-    .brand-logo {
-      width: 28px;
-      height: 28px;
-      display: block;
-    }
-    .brand-name {
-      font-size: 1.25rem;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-    }
-    .header-actions {
-      display: flex;
-      gap: 8px;
-      position: relative;
-      z-index: 1;
-    }
+  styles: [
+    `
+      .app-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 20px;
+        background: var(--rp-header-bg);
+        border-bottom: 1px solid var(--rp-outline);
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        isolation: isolate;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        position: relative;
+        z-index: 1;
+        cursor: pointer;
+      }
+      .brand-logo {
+        width: 28px;
+        height: 28px;
+        display: block;
+      }
+      .brand-name {
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+      }
+      .header-actions {
+        display: flex;
+        gap: 8px;
+        position: relative;
+        z-index: 1;
+      }
 
-    /* Fractal-glass: ::before aporta los halos violeta; ::after las tiras
+      /* Fractal-glass: ::before aporta los halos violeta; ::after las tiras
        verticales con blur y gradiente en mix-blend-overlay, como las 13 tiras
        del diseño. Los tintes viven en tokens por tema. */
-    .app-header::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background:
-        radial-gradient(560px 280px at 72% -20%, var(--rp-halo-strong), transparent 70%),
-        radial-gradient(420px 220px at 18% -30%, var(--rp-halo-soft), transparent 70%);
-    }
-    .app-header::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background:
-        repeating-linear-gradient(
-          90deg,
-          var(--rp-strip) 0 54px,
-          rgba(0, 0, 0, 0) 54px 110px
-        ),
-        linear-gradient(
-          100deg,
-          rgba(255, 255, 255, 0.008) -20%,
-          rgba(40, 40, 40, 0.093) 76%,
-          rgba(255, 255, 255, 0.008) 124%
-        );
-      mix-blend-mode: overlay;
-      -webkit-backdrop-filter: blur(16px) saturate(1.25);
-      backdrop-filter: blur(16px) saturate(1.25);
-    }
-
-    /* Fallback para navegadores sin backdrop-filter: fondo sólido y sin tiras. */
-    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-      .app-header {
-        background: var(--rp-bg-2);
+      .app-header::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background:
+          radial-gradient(560px 280px at 72% -20%, var(--rp-halo-strong), transparent 70%),
+          radial-gradient(420px 220px at 18% -30%, var(--rp-halo-soft), transparent 70%);
       }
       .app-header::after {
-        display: none;
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background:
+          repeating-linear-gradient(90deg, var(--rp-strip) 0 54px, rgba(0, 0, 0, 0) 54px 110px),
+          linear-gradient(
+            100deg,
+            rgba(255, 255, 255, 0.008) -20%,
+            rgba(40, 40, 40, 0.093) 76%,
+            rgba(255, 255, 255, 0.008) 124%
+          );
+        mix-blend-mode: overlay;
+        -webkit-backdrop-filter: blur(16px) saturate(1.25);
+        backdrop-filter: blur(16px) saturate(1.25);
       }
-    }
 
-    /* Acento violeta en las acciones. */
-    .header-actions mat-icon-button:hover mat-icon {
-      color: var(--rp-accent-bright);
-    }
-  `],
+      /* Fallback para navegadores sin backdrop-filter: fondo sólido y sin tiras. */
+      @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        .app-header {
+          background: var(--rp-bg-2);
+        }
+        .app-header::after {
+          display: none;
+        }
+      }
+
+      /* Acento violeta en las acciones. */
+      .header-actions mat-icon-button:hover mat-icon {
+        color: var(--rp-accent-bright);
+      }
+    `,
+  ],
 })
 export class HeaderComponent {
   themeService = inject(ThemeService);

@@ -1,4 +1,4 @@
-package com.raids.pkmn;
+package com.raids.pkmn.security;
 
 import java.util.Arrays;
 import java.util.List;
@@ -30,6 +30,35 @@ import org.springframework.web.util.UriComponentsBuilder;
 /**
  * Configuración de seguridad: login OAuth 2.0 / OpenID Connect contra Keycloak,
  * sesión de servidor y CORS con credenciales para el frontend Angular.
+ *
+ * <p><b>Decisión sobre CSRF</b> (change harden-session-cookie-and-document-csrf,
+ * hallazgo B5 del informe de revisión): CSRF se desactiva en {@code /api/**} porque
+ * la API la consume una SPA Angular autenticada por cookie de sesión. Las premisas
+ * que lo hacen aceptable:
+ * <ul>
+ *   <li>{@code POST /api/v1/raids} exige cuerpo JSON: un formulario cross-origin no
+ *       puede fijar {@code application/json} (request simple → 415/400) y un fetch
+ *       con JSON fuerza preflight, bloqueado por la whitelist CORS.</li>
+ *   <li>Los endpoints DELETE son inalcanzables por formularios (HTML no soporta
+ *       DELETE y {@code HiddenHttpMethodFilter} está deshabilitado) y por fetch
+ *       DELETE (preflight).</li>
+ *   <li>La superficie restante es {@code POST /api/v1/raids/{id}/confirm} (sin body):
+ *       alcanzable por un formulario cross-origin simple solo si el navegador envía
+ *       la cookie cross-site —lo que contradice el default Lax de los navegadores
+ *       modernos— y el atacante conoce el UUID de una raid activa; el impacto es
+ *       menor (la víctima queda "confirmada").</li>
+ *   <li>La cookie de sesión se emite con {@code SameSite=Lax} y {@code HttpOnly}
+ *       explícitos ({@code server.servlet.session.cookie.*}): la app asume un
+ *       despliegue same-site (frontend y API en el mismo registrable domain); los
+ *       XHR cross-site no llevan la cookie.</li>
+ * </ul>
+ *
+ * <p><b>Disparador para revisitar la decisión:</b> un despliegue cross-site
+ * (frontend y API en registrable domains distintos) o una escalada del modelo de
+ * amenaza. En ese caso {@code SameSite=None} + tokens CSRF
+ * ({@code CookieCsrfTokenRepository} + interceptor custom en Angular, dado que el
+ * XSRF integrado sólo aplica a requests same-origin), o Bearer tokens, pasan a ser
+ * requisito.
  */
 @Configuration
 @EnableWebSecurity
