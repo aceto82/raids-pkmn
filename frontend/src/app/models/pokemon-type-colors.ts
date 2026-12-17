@@ -3,9 +3,24 @@
  * `tipos.svg` (diseño de Figma, nodo 1203-27365).
  */
 export type PokemonTypeName =
-  | 'water' | 'dragon' | 'electric' | 'fairy' | 'ghost' | 'fire' | 'ice'
-  | 'grass' | 'bug' | 'fighting' | 'normal' | 'dark' | 'steel' | 'rock'
-  | 'psychic' | 'ground' | 'poison' | 'flying';
+  | 'water'
+  | 'dragon'
+  | 'electric'
+  | 'fairy'
+  | 'ghost'
+  | 'fire'
+  | 'ice'
+  | 'grass'
+  | 'bug'
+  | 'fighting'
+  | 'normal'
+  | 'dark'
+  | 'steel'
+  | 'rock'
+  | 'psychic'
+  | 'ground'
+  | 'poison'
+  | 'flying';
 
 /**
  * Color de cada tipo, tomado del fill de su icono (`assets/type-icons/<tipo>.svg`).

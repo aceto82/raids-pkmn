@@ -42,45 +42,46 @@ import { Raid } from '../../models/raid';
       <button mat-button type="button" (click)="close()">Cerrar</button>
     </mat-dialog-actions>
   `,
-  styles: [`
-    .modal-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 1.2rem;
-    }
-    .gym-icon {
-      color: var(--rp-accent);
-    }
-    .address {
-      margin: 0 0 12px;
-      opacity: 0.8;
-    }
-    .map {
-      border-radius: var(--rp-radius-md);
-      overflow: hidden;
-      border: 1px solid var(--rp-outline);
-    }
-    .map iframe {
-      display: block;
-    }
-    .coords {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      margin: 12px 0 0;
-      font-size: 0.85rem;
-      opacity: 0.75;
-    }
-    .coords-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-    }
-  `],
+  styles: [
+    `
+      .modal-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 1.2rem;
+      }
+      .gym-icon {
+        color: var(--rp-accent);
+      }
+      .address {
+        margin: 0 0 12px;
+        opacity: 0.8;
+      }
+      .map {
+        border-radius: var(--rp-radius-md);
+        overflow: hidden;
+        border: 1px solid var(--rp-outline);
+      }
+      .map iframe {
+        display: block;
+      }
+      .coords {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin: 12px 0 0;
+        font-size: 0.85rem;
+        opacity: 0.75;
+      }
+      .coords-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+      }
+    `,
+  ],
 })
 export class RaidMapModalComponent {
-
   private readonly dialogRef = inject(MatDialogRef<RaidMapModalComponent>);
   readonly raid = inject<Raid>(MAT_DIALOG_DATA);
 
@@ -93,7 +94,8 @@ export class RaidMapModalComponent {
     const delta = 0.005;
     const bbox = `${lon - delta},${lat - delta},${lon + delta},${lat + delta}`;
     return ɵbypassSanitizationTrustResourceUrl(
-      `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=transportmap&marker=${lat},${lon}`);
+      `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=transportmap&marker=${lat},${lon}`,
+    );
   });
 
   close(): void {

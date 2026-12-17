@@ -18,7 +18,8 @@ describe('authInterceptor', () => {
   const request = () => new HttpRequest('GET', '/api/v1/gyms');
 
   it('redirige al login cuando la respuesta es 401', async () => {
-    const next = () => throwError(() => new HttpResponse({ status: 401, statusText: 'Unauthorized' }));
+    const next = () =>
+      throwError(() => new HttpResponse({ status: 401, statusText: 'Unauthorized' }));
 
     const result = await firstValueFrom(authInterceptor(request(), next));
 

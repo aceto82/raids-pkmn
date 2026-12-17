@@ -103,13 +103,21 @@ describe('FormatService', () => {
     });
 
     it('combinan oscuro y shiny', () => {
-      const text = service.buildFormat({ ...baseData, bossOscuro: true, bossShiny: true }, gym, nivel);
+      const text = service.buildFormat(
+        { ...baseData, bossOscuro: true, bossShiny: true },
+        gym,
+        nivel,
+      );
 
       expect(text).toContain('Jefe: Charizard oscuro ✨');
     });
 
     it('añade el icono de clima de un único tipo', () => {
-      const text = service.buildFormat({ ...baseData, weatherBoosted: true, bossTypes: ['fire'] }, gym, nivel);
+      const text = service.buildFormat(
+        { ...baseData, weatherBoosted: true, bossTypes: ['fire'] },
+        gym,
+        nivel,
+      );
 
       expect(text).toContain('Jefe: Charizard ⬆️☀️');
     });
@@ -144,7 +152,13 @@ describe('FormatService', () => {
 
     it('combina oscuro, shiny y clima en el orden correcto', () => {
       const text = service.buildFormat(
-        { ...baseData, bossOscuro: true, bossShiny: true, weatherBoosted: true, bossTypes: ['ice'] },
+        {
+          ...baseData,
+          bossOscuro: true,
+          bossShiny: true,
+          weatherBoosted: true,
+          bossTypes: ['ice'],
+        },
         gym,
         nivel,
       );
@@ -153,9 +167,15 @@ describe('FormatService', () => {
     });
 
     it('usa el emoji correcto según el color del gimnasio', () => {
-      expect(service.buildFormat({ ...baseData, gymColor: 'blue' }, gym, nivel)).toContain('Gimnasio: Gimnasio Central 💙');
-      expect(service.buildFormat({ ...baseData, gymColor: 'red' }, gym, nivel)).toContain('Gimnasio: Gimnasio Central ❤');
-      expect(service.buildFormat({ ...baseData, gymColor: 'white' }, gym, nivel)).toContain('Gimnasio: Gimnasio Central 🤍');
+      expect(service.buildFormat({ ...baseData, gymColor: 'blue' }, gym, nivel)).toContain(
+        'Gimnasio: Gimnasio Central 💙',
+      );
+      expect(service.buildFormat({ ...baseData, gymColor: 'red' }, gym, nivel)).toContain(
+        'Gimnasio: Gimnasio Central ❤',
+      );
+      expect(service.buildFormat({ ...baseData, gymColor: 'white' }, gym, nivel)).toContain(
+        'Gimnasio: Gimnasio Central 🤍',
+      );
     });
   });
 
@@ -197,9 +217,7 @@ describe('FormatService', () => {
 
   describe('buildMapUrl', () => {
     it('genera la URL de OpenStreetMap con las coordenadas', () => {
-      expect(buildMapUrl(gym)).toBe(
-        'https://www.openstreetmap.org/?mlat=40.4153&mllon=-3.6845',
-      );
+      expect(buildMapUrl(gym)).toBe('https://www.openstreetmap.org/?mlat=40.4153&mllon=-3.6845');
     });
   });
 });

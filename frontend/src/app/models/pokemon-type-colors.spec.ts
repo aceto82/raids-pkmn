@@ -1,8 +1,4 @@
-import {
-  POKEMON_TYPE_COLORS,
-  POKEMON_TYPE_LABELS,
-  typeTextColor,
-} from './pokemon-type-colors';
+import { POKEMON_TYPE_COLORS, POKEMON_TYPE_LABELS, typeTextColor } from './pokemon-type-colors';
 
 describe('POKEMON_TYPE_COLORS', () => {
   it('define color para grass y poison (tipos usados en la card)', () => {

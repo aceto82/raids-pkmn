@@ -93,10 +93,16 @@ describe('RaidsService', () => {
     service.createRaid(request).subscribe({ error: (e) => (error = e) });
 
     const req = httpMock.expectOne(`${environment.backendUrl}/api/v1/raids`);
-    req.flush({ status: 400, message: 'La hora de la raid no puede ser anterior a la hora actual del servidor' }, {
-      status: 400,
-      statusText: 'Bad Request',
-    });
+    req.flush(
+      {
+        status: 400,
+        message: 'La hora de la raid no puede ser anterior a la hora actual del servidor',
+      },
+      {
+        status: 400,
+        statusText: 'Bad Request',
+      },
+    );
     expect(error?.status).toBe(400);
   });
 

@@ -40,7 +40,6 @@
   --rp-accent-bright: #8b5cf6;
   --mat-sys-primary: #6d28d9;
   --mat-sys-on-primary: #ffffff;
-
 }
 
 // Campos de texto unificados (diseño Raycast de referencia, change
@@ -139,14 +138,12 @@ html[data-theme='light'] {
 // fractal-glass, en ambos temas.
 html[data-theme='dark'] body {
   background:
-    radial-gradient(900px 420px at 75% -10%, var(--rp-halo-soft), transparent 70%),
-    var(--rp-bg);
+    radial-gradient(900px 420px at 75% -10%, var(--rp-halo-soft), transparent 70%), var(--rp-bg);
   color: var(--rp-text);
 }
 html[data-theme='light'] body {
   background:
-    radial-gradient(900px 420px at 75% -10%, var(--rp-halo-strong), transparent 70%),
-    var(--rp-bg);
+    radial-gradient(900px 420px at 75% -10%, var(--rp-halo-strong), transparent 70%), var(--rp-bg);
   color: var(--rp-text);
 }
 
@@ -160,8 +157,9 @@ html[data-theme='light'] body {
   border-radius: var(--rp-radius-sm) !important;
 }
 
-.mat-mdc-form-field-icon-suffix, [dir=rtl] .mat-mdc-form-field-icon-prefix {
-    padding: 0 4px 0 4px !important;
+.mat-mdc-form-field-icon-suffix,
+[dir='rtl'] .mat-mdc-form-field-icon-prefix {
+  padding: 0 4px 0 4px !important;
 }
 
 // .mat-mdc-form-field-flex {
@@ -217,7 +215,8 @@ html[data-theme='dark'] .mat-mdc-select-panel .mat-mdc-option.mdc-list-item--sel
 // El prefijo `html` eleva la especificidad por encima de la regla de Material.
 html .mdc-text-field--outlined .mdc-notched-outline--upgraded .mdc-floating-label--float-above,
 html .mdc-text-field--outlined.mdc-notched-outline--upgraded .mdc-floating-label--float-above {
-  transform: translateY(calc(calc(6.75px + var(--mat-form-field-container-height, 56px) / 2) * -1)) scale(0.75);
+  transform: translateY(calc(calc(6.75px + var(--mat-form-field-container-height, 56px) / 2) * -1))
+    scale(0.75);
 }
 
 // Botón primario de alto contraste: claro con texto oscuro en dark,

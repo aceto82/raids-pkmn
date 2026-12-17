@@ -10,7 +10,6 @@ import { Pokemon, PokemonPageResponse } from '../models/pokemon';
  */
 @Injectable({ providedIn: 'root' })
 export class PokemonsService {
-
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.backendUrl;
 
