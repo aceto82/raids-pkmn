@@ -7,7 +7,7 @@ Exponer una API REST para consultar el catálogo de Pokémon y el detalle de cad
 ## Requirements
 
 ### Requirement: Listar Pokémon paginados y buscables
-El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de Pokémon, con filtrado opcional por nombre.
+El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de Pokémon, con filtrado opcional por nombre. El tamaño de página SHALL tener un tope máximo de 100 elementos: un `size` mayor se recorta al tope y la respuesta refleja el tamaño efectivo. Los parámetros de paginación inválidos (`page` o `size` negativos) SHALL rechazarse con HTTP 400 y un mensaje de error descriptivo.
 
 #### Scenario: Listar todos los Pokémon
 - **WHEN** un usuario autenticado realiza GET `/api/v1/pokemons?page=0&size=20`
@@ -28,6 +28,14 @@ El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de Pok�
 #### Scenario: Autenticación requerida
 - **WHEN** un cliente sin sesión realiza GET `/api/v1/pokemons`
 - **THEN** la respuesta es HTTP 401 Unauthorized
+
+#### Scenario: Tamaño de página por encima del tope
+- **WHEN** un usuario autenticado realiza GET `/api/v1/pokemons?size=1000000`
+- **THEN** la respuesta es HTTP 200 con como máximo 100 elementos y los metadatos reflejan el tamaño de página efectivo (100)
+
+#### Scenario: Parámetros de paginación inválidos
+- **WHEN** un usuario autenticado realiza GET `/api/v1/pokemons?page=-1` o GET `/api/v1/pokemons?size=-5`
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la petición no se procesa
 
 ### Requirement: Obtener detalle de un Pokémon
 El sistema SHALL exponer un endpoint GET que devuelva el detalle de un Pokémon por su ID, incluyendo sus tipos y sus sprites normal y shiny derivados de las ilustraciones oficiales.
