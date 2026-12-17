@@ -31,6 +31,10 @@ class PokemonRepositoryImplTest {
             new PokemonInfoRecord(150L, "Mewtwo", List.of("psychic"), "https://cdn.example.com/150.png", SPRITES),
             new PokemonInfoRecord(151L, "Mew", List.of("psychic"), "https://cdn.example.com/151.png", SPRITES));
 
+    /** Catálogo distinto al de {@link #FIXTURE}: simula el reemplazo atómico del refresco asíncrono. */
+    private static final List<PokemonInfoRecord> REFRESHED_FIXTURE = List.of(
+            new PokemonInfoRecord(6L, "Charmander", List.of("fire"), "https://cdn.example.com/6.png", SPRITES));
+
     private static final Pageable PAGE = PageRequest.of(0, 10);
 
     private PokemonRepositoryImpl repository;
@@ -89,6 +93,27 @@ class PokemonRepositoryImplTest {
         Optional<PokemonInfoRecord> result = repository.findById(999999L);
 
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    void servesCatalogRefreshedByLoaderWithoutRestart() {
+        PokemonDataLoader dataLoader = mock(PokemonDataLoader.class);
+        when(dataLoader.getPokemons()).thenReturn(FIXTURE);
+        PokemonRepositoryImpl repository = new PokemonRepositoryImpl(dataLoader);
+
+        assertThat(repository.findById(25L)).isPresent();
+
+        // El refresco asíncrono reemplaza de forma atómica el catálogo del loader.
+        when(dataLoader.getPokemons()).thenReturn(REFRESHED_FIXTURE);
+
+        assertThat(repository.findById(25L)).isEmpty();
+        Optional<PokemonInfoRecord> refreshed = repository.findById(6L);
+        assertThat(refreshed).isPresent();
+        assertThat(refreshed.get().name()).isEqualTo("Charmander");
+        assertThat(repository.findAll(PAGE).getContent())
+                .extracting(PokemonInfoRecord::id)
+                .containsExactly(6L);
+        assertThat(repository.findAllBySearch("charmander", PAGE).getContent()).hasSize(1);
     }
 
     @Test

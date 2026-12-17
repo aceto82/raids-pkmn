@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.support.PageableExecutionUtils;
@@ -15,21 +14,23 @@ import com.raids.pkmn.pokemon.model.PokemonInfoRecord;
 
 /**
  * Implementación en memoria del repositorio de Pokémon.
- * Los datos se cargan una única vez desde {@link PokemonDataLoader} y se filtran con Java Streams.
+ * Lee el catálogo vigente de {@link PokemonDataLoader} en cada operación: el refresco
+ * asíncrono del loader reemplaza la lista de forma atómica (campo {@code volatile}) y
+ * este repositorio la sirve sin requerir el reinicio de la aplicación. El filtrado se
+ * hace con Java Streams.
  */
 @Component
 public class PokemonRepositoryImpl implements PokemonRepository {
 
-    private final List<PokemonInfoRecord> pokemons;
+    private final PokemonDataLoader dataLoader;
 
-    @Autowired
     public PokemonRepositoryImpl(PokemonDataLoader dataLoader) {
-        this.pokemons = dataLoader.getPokemons();
+        this.dataLoader = dataLoader;
     }
 
     @Override
     public Page<PokemonInfoRecord> findAll(Pageable pageable) {
-        return page(pokemons, pageable);
+        return page(dataLoader.getPokemons(), pageable);
     }
 
     @Override
@@ -39,11 +40,11 @@ public class PokemonRepositoryImpl implements PokemonRepository {
 
     @Override
     public Optional<PokemonInfoRecord> findById(Long id) {
-        return pokemons.stream().filter(pokemon -> pokemon.id().equals(id)).findFirst();
+        return dataLoader.getPokemons().stream().filter(pokemon -> pokemon.id().equals(id)).findFirst();
     }
 
     private List<PokemonInfoRecord> filter(Predicate<PokemonInfoRecord> predicate) {
-        return pokemons.stream().filter(predicate).toList();
+        return dataLoader.getPokemons().stream().filter(predicate).toList();
     }
 
     private Page<PokemonInfoRecord> page(List<PokemonInfoRecord> content, Pageable pageable) {
