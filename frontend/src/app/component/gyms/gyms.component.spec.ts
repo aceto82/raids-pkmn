@@ -114,6 +114,9 @@ describe('GymsComponent', () => {
     fixture.detectChanges();
     tick();
     expect(scrollToSpy.calls.count()).toBe(1);
-    expect(scrollToSpy.calls.mostRecent().args[0] as ScrollToOptions).toEqual({ top: 480, behavior: 'smooth' });
+    expect(scrollToSpy.calls.mostRecent().args[0] as ScrollToOptions).toEqual({
+      top: 480,
+      behavior: 'smooth',
+    });
   }));
 });

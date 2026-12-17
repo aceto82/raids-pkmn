@@ -10,7 +10,6 @@ import { Gym, GymPageResponse } from '../models/gym';
  */
 @Injectable({ providedIn: 'root' })
 export class GymsService {
-
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.backendUrl;
 

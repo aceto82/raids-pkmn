@@ -14,7 +14,6 @@ export type Theme = 'light' | 'dark';
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-
   theme = signal<Theme>(this.initialTheme());
 
   constructor() {

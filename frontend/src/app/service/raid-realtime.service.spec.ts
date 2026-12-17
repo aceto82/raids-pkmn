@@ -12,6 +12,10 @@ import { RaidRealtimeService } from './raid-realtime.service';
  * y permite emitarlos manualmente (change add-raid-persistence-and-realtime).
  */
 class FakeEventSource {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSED = 2;
+
   static instances: FakeEventSource[] = [];
 
   url: string;
@@ -19,6 +23,7 @@ class FakeEventSource {
   onopen: (() => void) | null = null;
   onerror: (() => void) | null = null;
   closed = false;
+  readyState = FakeEventSource.CONNECTING;
 
   private listeners = new Map<string, Set<(event: Event) => void>>();
 
@@ -42,14 +47,18 @@ class FakeEventSource {
   }
 
   open(): void {
+    this.readyState = FakeEventSource.OPEN;
     this.onopen?.();
   }
 
-  fail(): void {
+  /** Simula un error de conexión; por defecto deja la conexión en CLOSED (error HTTP). */
+  fail(state: number = FakeEventSource.CLOSED): void {
+    this.readyState = state;
     this.onerror?.();
   }
 
   close(): void {
+    this.readyState = FakeEventSource.CLOSED;
     this.closed = true;
   }
 }
@@ -76,8 +85,7 @@ describe('RaidRealtimeService', () => {
     bossTypes: ['psychic'],
     bossShiny: false,
     bossDark: false,
-    spriteUrl: null,
-    shinySpriteUrl: null,
+    sprites: null,
     nivel: null,
     gymColor: 'yellow',
     weatherBoosted: false,
@@ -151,6 +159,69 @@ describe('RaidRealtimeService', () => {
 
     expect(service.isConnected()).toBeTrue();
     expect(resyncSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('reintenta la conexión cuando la source muere en CLOSED', () => {
+    startService();
+    source.open();
+    source.fail();
+    expect(FakeEventSource.instances.length).toBe(1);
+
+    jasmine.clock().tick(RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS);
+
+    // Se recreó la conexión y la anterior quedó cerrada.
+    expect(FakeEventSource.instances.length).toBe(2);
+    const retry = FakeEventSource.instances[1];
+    expect(retry.url).toBe(`${environment.backendUrl}/api/v1/raids/stream`);
+    expect(source.closed).toBeTrue();
+  });
+
+  it('el backoff crece ×2 hasta el tope de 30 s', () => {
+    startService();
+    source.open();
+
+    source.fail();
+    jasmine.clock().tick(2000);
+    expect(FakeEventSource.instances.length).toBe(2);
+    FakeEventSource.instances[1].fail();
+    jasmine.clock().tick(4000);
+    expect(FakeEventSource.instances.length).toBe(3);
+    FakeEventSource.instances[2].fail();
+    jasmine.clock().tick(8000);
+    expect(FakeEventSource.instances.length).toBe(4);
+    FakeEventSource.instances[3].fail();
+    jasmine.clock().tick(16000);
+    expect(FakeEventSource.instances.length).toBe(5);
+
+    // El siguiente reintento respeta el tope: 30 s, no 32 s.
+    FakeEventSource.instances[4].fail();
+    jasmine.clock().tick(RaidRealtimeService.RECONNECT_DELAY_MAX_MS - 1);
+    expect(FakeEventSource.instances.length).toBe(5);
+    jasmine.clock().tick(1);
+    expect(FakeEventSource.instances.length).toBe(6);
+  });
+
+  it('no programa reintentos cuando la conexión queda en CONNECTING', () => {
+    startService();
+    source.open();
+    // Error de red: EventSource reintenta por su cuenta; el servicio no interfiere.
+    source.fail(FakeEventSource.CONNECTING);
+
+    jasmine.clock().tick(60000);
+
+    expect(FakeEventSource.instances.length).toBe(1);
+  });
+
+  it('no reintenta después de destruir el servicio', () => {
+    startService();
+    source.open();
+    source.fail(); // programa un reintento pendiente
+    service.ngOnDestroy();
+
+    jasmine.clock().tick(60000);
+
+    expect(FakeEventSource.instances.length).toBe(1);
+    expect(source.closed).toBeTrue();
   });
 
   it('propaga raid_created en events', () => {

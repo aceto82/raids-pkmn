@@ -10,8 +10,9 @@ import { Raid, RaidRealtimeEvent } from '../models/raid';
  * Conexión en tiempo real al stream SSE de raids
  * (change add-raid-persistence-and-realtime).
  *
- * Singleton de root: abre el `EventSource` al crearse (la sesión vive en el
- * backend, por lo que la app siempre está autenticada). Expone:
+ * Singleton de root: abre el `EventSource` al crearse y, si la conexión muere por un
+ * error HTTP (p. ej. sesión caducada), la restablece con backoff acotado (change
+ * fix-auth-interceptor-401-and-sse-reconnect). Expone:
  *
  * - `events`: los eventos del dominio para que la pantalla `/raids` actualice
  *   su lista sin recargar.
@@ -23,9 +24,12 @@ import { Raid, RaidRealtimeEvent } from '../models/raid';
  */
 @Injectable({ providedIn: 'root' })
 export class RaidRealtimeService implements OnDestroy {
-
   /** Ventana de ráfaga para agrupar notificaciones de raids nuevas (ms). */
   static readonly NOTIFICATION_BATCH_WINDOW_MS = 3000;
+  /** Retardo inicial del backoff de reconexión del stream SSE (ms). */
+  static readonly RECONNECT_DELAY_INITIAL_MS = 2000;
+  /** Tope del backoff de reconexión del stream SSE (ms). */
+  static readonly RECONNECT_DELAY_MAX_MS = 30000;
 
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
@@ -35,24 +39,38 @@ export class RaidRealtimeService implements OnDestroy {
   /** (Re)conexión establecida tras la apertura inicial: re-sincronizar listas. */
   readonly resync = new Subject<void>();
 
-  /** Estado de la conexión al stream (la reconexión la gestiona EventSource). */
+  /** Estado de la conexión al stream (los errores de red los reintenta EventSource;
+   * los errores HTTP, el backoff del servicio). */
   readonly isConnected = signal(false);
 
   private source: EventSource | null = null;
   private openedOnce = false;
   private pendingNewRaids = 0;
   private batchTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectDelayMs = RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS;
 
   constructor() {
     this.connect();
   }
 
-  /** Abre (o reabre) la conexión al stream SSE. */
+  /**
+   * Abre (o reabre) la conexión al stream SSE. Idempotente: si ya hay una conexión
+   * viva (abierta o reconectando), no crea otra.
+   */
   connect(): void {
+    if (this.source !== null && this.source.readyState !== EventSource.CLOSED) {
+      return;
+    }
+    this.clearReconnectTimer();
+    this.source?.close();
     this.source = new EventSource(`${environment.backendUrl}/api/v1/raids/stream`, {
       withCredentials: true,
     });
     this.source.onopen = () => {
+      // (Re)conexión exitosa: el backoff vuelve a su valor inicial y no hay reintento pendiente.
+      this.reconnectDelayMs = RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS;
+      this.clearReconnectTimer();
       this.isConnected.set(true);
       if (this.openedOnce) {
         // Reconexión tras una caída: pueden faltar eventos ocurridos offline.
@@ -60,7 +78,16 @@ export class RaidRealtimeService implements OnDestroy {
       }
       this.openedOnce = true;
     };
-    this.source.onerror = () => this.isConnected.set(false);
+    this.source.onerror = () => {
+      this.isConnected.set(false);
+      // Un error HTTP (p. ej. 401 por sesión caducada) cierra el EventSource sin
+      // reintento automático: se reintenta con backoff acotado (design D3). Un error
+      // de red deja la conexión en CONNECTING y el propio EventSource reintenta, así
+      // que no se interviene para evitar dobles reintentos.
+      if (this.source?.readyState === EventSource.CLOSED) {
+        this.scheduleReconnect();
+      }
+    };
     this.listen<Raid>('raid_created', (data) => ({ type: 'raid_created', data }));
     this.listen<{ raidId: string; confirmedCount: number }>('raid_attendance_changed', (data) => ({
       type: 'raid_attendance_changed',
@@ -74,10 +101,33 @@ export class RaidRealtimeService implements OnDestroy {
       clearTimeout(this.batchTimer);
       this.batchTimer = null;
     }
+    this.clearReconnectTimer();
     this.source?.close();
     this.source = null;
     this.events.complete();
     this.resync.complete();
+  }
+
+  /** Programa un reintento con backoff exponencial (2 s → ×2 → tope 30 s). */
+  private scheduleReconnect(): void {
+    if (this.reconnectTimer !== null) {
+      return;
+    }
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.reconnectDelayMs = Math.min(
+        this.reconnectDelayMs * 2,
+        RaidRealtimeService.RECONNECT_DELAY_MAX_MS,
+      );
+      this.connect();
+    }, this.reconnectDelayMs);
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
   }
 
   private listen<T>(name: string, wrap: (data: T) => RaidRealtimeEvent): void {

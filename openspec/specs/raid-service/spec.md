@@ -97,6 +97,10 @@ El sistema SHALL permitir que todo usuario autenticado confirme su asistencia a 
 - **WHEN** un usuario autenticado intenta confirmar dos veces su asistencia a la misma raid
 - **THEN** la cantidad de confirmados incrementa una sola vez
 
+#### Scenario: Confirmaciones concurrentes del mismo usuario
+- **WHEN** el mismo usuario autenticado confirma su asistencia a la misma raid activa desde dos dispositivos a la vez (dos peticiones concurrentes)
+- **THEN** ambas peticiones responden HTTP 200, la cantidad de confirmados incrementa una sola vez y queda una única confirmación para ese usuario y raid
+
 #### Scenario: Confirmar raid inactiva o inexistente
 - **WHEN** un usuario autenticado intenta confirmar asistencia a una raid inactiva o que no existe
 - **THEN** la respuesta es HTTP 404 con un mensaje de error descriptivo
@@ -130,3 +134,14 @@ El sistema SHALL exponer un stream de eventos Server-Sent Events autenticado que
 #### Scenario: Stream requiere autenticación
 - **WHEN** un cliente no autenticado intenta abrir el stream de eventos
 - **THEN** la respuesta es HTTP 401 Unauthorized
+
+### Requirement: Los eventos SSE se difunden únicamente tras el commit exitoso
+El sistema SHALL difundir cada evento del stream SSE únicamente después del commit
+exitoso de la transacción que originó el cambio (creación de una raid, confirmar o
+quitar la confirmación de asistencia, y eliminación de una raid). Si la operación
+termina en rollback, ningún cliente conectado recibe su evento.
+
+#### Scenario: Operación revertida no notifica
+- **WHEN** una operación que crearía, modificaría o eliminaría una raid termina en
+  rollback (su transacción no llega a commit)
+- **THEN** ningún cliente conectado recibe el evento de esa operación

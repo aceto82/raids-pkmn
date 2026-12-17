@@ -28,8 +28,7 @@ describe('RaidsComponent', () => {
     bossTypes: ['psychic', 'fighting'],
     bossShiny: false,
     bossDark: true,
-    spriteUrl: 'https://sprite/front.png',
-    shinySpriteUrl: 'https://sprite/shiny.png',
+    sprites: { front_default: 'https://sprite/front.png', front_shiny: 'https://sprite/shiny.png' },
     nivel: { id: 'nivel-5', descripcion: 'Nivel 5', icono: 'star', estado: 'A' },
     gymColor: 'yellow',
     weatherBoosted: false,
@@ -68,12 +67,12 @@ describe('RaidsComponent', () => {
     // una respuesta; los tests que necesiten otro comportamiento la sobreescriben.
     raidsServiceMock = {
       listRaids: jasmine.createSpy('listRaids'),
-      confirmAttendance: jasmine.createSpy('confirmAttendance').and.returnValue(
-        of({ ...raid, confirmedCount: 3, confirmedByMe: true }),
-      ),
-      unconfirmAttendance: jasmine.createSpy('unconfirmAttendance').and.returnValue(
-        of({ ...raid, confirmedCount: 2, confirmedByMe: false }),
-      ),
+      confirmAttendance: jasmine
+        .createSpy('confirmAttendance')
+        .and.returnValue(of({ ...raid, confirmedCount: 3, confirmedByMe: true })),
+      unconfirmAttendance: jasmine
+        .createSpy('unconfirmAttendance')
+        .and.returnValue(of({ ...raid, confirmedCount: 2, confirmedByMe: false })),
       deleteRaid: jasmine.createSpy('deleteRaid').and.returnValue(of(undefined)),
     };
     dialogOpen = jasmine.createSpy('open');
@@ -179,7 +178,9 @@ describe('RaidsComponent', () => {
     events.next({ type: 'raid_attendance_changed', data: { raidId: 'raid-1', confirmedCount: 9 } });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain('9 confirmados');
+    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain(
+      '9 confirmados',
+    );
   });
 
   it('quita la tarjeta cuando llega raid_deleted', () => {
@@ -211,9 +212,12 @@ describe('RaidsComponent', () => {
     fixture.detectChanges();
 
     expect(raidsServiceMock.confirmAttendance).toHaveBeenCalledWith('raid-1');
-    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain('3 confirmados');
-    expect(fixture.nativeElement.querySelector('.confirm-button')?.textContent)
-      .toContain('Quitar confirmación');
+    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain(
+      '3 confirmados',
+    );
+    expect(fixture.nativeElement.querySelector('.confirm-button')?.textContent).toContain(
+      'Quitar confirmación',
+    );
   });
 
   it('quitar confirmación decrementa el conteo y el botón vuelve a confirmar', () => {
@@ -226,9 +230,12 @@ describe('RaidsComponent', () => {
     fixture.detectChanges();
 
     expect(raidsServiceMock.unconfirmAttendance).toHaveBeenCalledWith('raid-1');
-    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain('2 confirmados');
-    expect(fixture.nativeElement.querySelector('.confirm-button')?.textContent)
-      .toContain('Confirmar asistencia');
+    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain(
+      '2 confirmados',
+    );
+    expect(fixture.nativeElement.querySelector('.confirm-button')?.textContent).toContain(
+      'Confirmar asistencia',
+    );
   });
 
   it('revierte la confirmación optimista y avisa si el servidor falla', () => {
@@ -238,9 +245,12 @@ describe('RaidsComponent', () => {
     (fixture.nativeElement.querySelector('.confirm-button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain('2 confirmados');
-    expect(fixture.nativeElement.querySelector('.confirm-button')?.textContent)
-      .toContain('Confirmar asistencia');
+    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain(
+      '2 confirmados',
+    );
+    expect(fixture.nativeElement.querySelector('.confirm-button')?.textContent).toContain(
+      'Confirmar asistencia',
+    );
     expect(snackBarOpen).toHaveBeenCalled();
   });
 
