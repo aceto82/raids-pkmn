@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { startWith } from 'rxjs';
 import { ɵbypassSanitizationTrustResourceUrl } from '@angular/core';
-import { AbstractControl, FormBuilder, FormGroup, FormControl, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
@@ -579,7 +579,7 @@ export class GymComponent {
       next: (niveles) => {
         this.niveles.set(niveles);
       },
-      error: (e) => {
+      error: () => {
         this.niveles.set([]);
       },
     });

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 
 import { Gym } from '../models/gym';
 import { Nivel } from '../models/nivel';
-import { GYM_COLOR_EMOJI, GymColor, RaidFormData, WEATHER_BOOST_ICONS } from '../models/raid-form';
+import { GYM_COLOR_EMOJI, RaidFormData, WEATHER_BOOST_ICONS } from '../models/raid-form';
 
 /**
  * Genera el texto formateado de la raid listo para copiar y compartir.
