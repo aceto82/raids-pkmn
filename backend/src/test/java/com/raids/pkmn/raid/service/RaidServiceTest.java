@@ -126,7 +126,8 @@ class RaidServiceTest {
         assertThat(response.gym().name()).isEqualTo("Gym Centro");
         assertThat(response.nivel().descripcion()).isEqualTo("Nivel 5");
         assertThat(response.bossTypes()).containsExactly("psychic", "fighting");
-        assertThat(response.shinySpriteUrl()).isEqualTo("https://sprite/shiny.png");
+        assertThat(response.sprites().frontDefault()).isEqualTo("https://sprite/front.png");
+        assertThat(response.sprites().frontShiny()).isEqualTo("https://sprite/shiny.png");
         assertThat(response.confirmedCount()).isEqualTo(2);
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
         verify(eventPublisher).publishEvent(captor.capture());
