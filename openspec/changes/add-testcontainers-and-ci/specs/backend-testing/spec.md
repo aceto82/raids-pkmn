@@ -1,0 +1,44 @@
+# Spec Delta
+
+## Purpose
+
+Define el contrato de verificación del backend: cómo se ejecuta la suite de tests sin infraestructura preconfigurada (PostgreSQL efímero vía Testcontainers), cómo quedan cubiertas las migraciones de base de datos contra el motor real y cómo CI valida la suite en cada cambio.
+
+## ADDED Requirements
+
+### Requirement: La suite de tests se ejecuta sin infraestructura preconfigurada
+El sistema SHALL permitir ejecutar la suite completa de tests del backend sin una base de datos preconfigurada ni servicios externos: los tests de integración SHALL usar un PostgreSQL efímero proporcionado por Testcontainers y el único prerrequisito de ejecución SHALL ser Docker disponible. Los tests de integración SHALL NOT depender del dataset de desarrollo (catálogos sembrados a mano ni raids residuales de usos previos).
+
+#### Scenario: Suite en una máquina solo con Docker
+- **WHEN** un desarrollador ejecuta `mvn test` en una máquina que solo tiene Docker (sin base de datos de desarrollo)
+- **THEN** la suite se ejecuta completa y pasa, sin conexión a ninguna base de datos externa
+
+#### Scenario: Base de datos de desarrollo inaccesible
+- **WHEN** los tests de integración se ejecutan con la base de datos de desarrollo detenida o inalcanzable
+- **THEN** los tests pasan porque no la conectan: el datasource se resuelve desde el contenedor efímero
+
+### Requirement: Migraciones cubiertas contra el motor real de producción
+El sistema SHALL aplicar las migraciones Flyway (V1–V3) sobre una base PostgreSQL fresca en cada arranque de los tests de integración, dejando disponibles los catálogos sembrados (gimnasios y niveles) que los tests consumen. La imagen PostgreSQL del contenedor de tests SHALL coincidir con la utilizada por el stack de desarrollo, de modo que migraciones y dialecto se validen sobre el mismo motor que producción.
+
+#### Scenario: Base fresca con migraciones y catálogo sembrado
+- **WHEN** un test de integración arranca contra el contenedor efímero
+- **THEN** Flyway aplica V1–V3 y los catálogos quedan sembrados, permitiendo que los tests resuelvan gimnasios y niveles reales
+
+#### Scenario: Aislamiento entre ejecuciones
+- **WHEN** la suite se ejecuta dos veces seguidas
+- **THEN** cada ejecución parte de una base limpia del contenedor, sin datos residuales de ejecuciones anteriores
+
+### Requirement: CI ejecuta la suite en cada push
+El repositorio SHALL incluir un workflow de CI que ejecute la suite de tests del backend (`mvn test`) en cada push a la rama principal y en cada pull request, sobre un runner Linux con Java 21 y Docker disponibles.
+
+#### Scenario: Push a la rama principal
+- **WHEN** se hace push de un commit a `main`
+- **THEN** el workflow se ejecuta y reporta el resultado de la suite
+
+#### Scenario: Pull request abierto
+- **WHEN** se abre o actualiza un pull request
+- **THEN** el workflow se ejecuta sobre el código del PR
+
+#### Scenario: Suite fallida
+- **WHEN** la suite de tests falla en CI
+- **THEN** el workflow reporta estado fallido (rojo) en el push o PR correspondiente
