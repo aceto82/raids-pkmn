@@ -125,7 +125,11 @@ export class PokemonSearchComponent {
    */
   @Input()
   set disabled(value: boolean) {
-    value ? this.searchControl.disable() : this.searchControl.enable();
+    if (value) {
+      this.searchControl.disable();
+    } else {
+      this.searchControl.enable();
+    }
   }
 
   get disabled(): boolean {
