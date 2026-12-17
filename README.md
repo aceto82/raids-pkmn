@@ -387,6 +387,17 @@ CHROME_BIN=/usr/bin/chromium pnpm exec ng test --watch=false --browsers=ChromeHe
 
 Cubre el servicio de formato (texto completo, secciones opcionales, oscuro/shiny, hora 12h), el interceptor de autenticación (redirección en 401), el servicio de tiempo real (SSE), los servicios y componentes de raids/gimnasios/búsqueda, el store del listado y los colores de tipos.
 
+## Linting y formato
+
+El frontend usa ESLint (con angular-eslint: reglas de TypeScript, plantillas y accesibilidad) y Prettier para el formato:
+
+```bash
+cd frontend
+pnpm lint          # comprueba el código con ESLint
+pnpm format        # aplica el formato Prettier sobre el código
+pnpm format:check  # comprueba el formato sin escribir (útil en CI)
+```
+
 ## Documentación
 
 - `AGENTS.md` — stack, convenciones y reglas para agentes.
