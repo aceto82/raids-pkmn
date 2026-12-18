@@ -4,7 +4,6 @@ import java.util.UUID;
 
 import jakarta.validation.constraints.Min;
 
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,7 +39,6 @@ public class GymController {
      * parámetros negativos se rechazan con 400
      * (change harden-pagination-and-exception-handling).
      */
-    @PreAuthorize("isAuthenticated()")
     @GetMapping
     public GymPageResponse listGyms(
             @RequestParam(name = "city", required = false) String city,
@@ -55,7 +53,6 @@ public class GymController {
     /**
      * Devuelve el detalle de un gimnasio por su UUID.
      */
-    @PreAuthorize("isAuthenticated()")
     @GetMapping("/{id}")
     public GymResponse getGym(@PathVariable UUID id) {
         return GymResponse.from(gymService.getGym(id));

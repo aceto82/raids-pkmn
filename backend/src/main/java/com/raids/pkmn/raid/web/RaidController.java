@@ -6,7 +6,6 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -57,7 +56,6 @@ public class RaidController {
      * {@link Pagination#MAX_PAGE_SIZE} y los parámetros negativos se rechazan
      * con 400 (change unify-naming-and-harden-raids).
      */
-    @PreAuthorize("isAuthenticated()")
     @GetMapping
     public RaidPageResponse listActive(
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
@@ -72,7 +70,6 @@ public class RaidController {
      * se valida con Bean Validation antes de invocar al servicio (400 si algún
      * campo incumple sus restricciones).
      */
-    @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<RaidResponse> create(@Valid @RequestBody RaidCreateRequest request, Principal principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(raidService.create(request, principal.getName()));
@@ -82,7 +79,6 @@ public class RaidController {
      * Confirma la asistencia del usuario a una raid activa (idempotente por
      * usuario). 404 si la raid no existe o ya no está activa.
      */
-    @PreAuthorize("isAuthenticated()")
     @PostMapping("/{id}/confirm")
     public RaidResponse confirm(@PathVariable UUID id, Principal principal) {
         return raidService.confirm(id, principal.getName());
@@ -92,7 +88,6 @@ public class RaidController {
      * Quita la confirmación de asistencia del usuario (idempotente). 404 si la
      * raid no existe o ya no está activa.
      */
-    @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{id}/confirm")
     public RaidResponse unconfirm(@PathVariable UUID id, Principal principal) {
         return raidService.unconfirm(id, principal.getName());
@@ -102,7 +97,6 @@ public class RaidController {
      * Elimina una raid y sus confirmaciones. Solo el creador puede eliminarla
      * (403 para los demás). 204 si se eliminó.
      */
-    @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id, Principal principal) {
         raidService.delete(id, principal.getName());
@@ -113,7 +107,6 @@ public class RaidController {
      * Stream de eventos SSE (raid_created, raid_attendance_changed,
      * raid_deleted). La reconexión la gestiona el cliente (EventSource nativo).
      */
-    @PreAuthorize("isAuthenticated()")
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream() {
         return eventStream.subscribe();

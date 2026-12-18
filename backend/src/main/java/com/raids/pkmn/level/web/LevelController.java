@@ -5,7 +5,6 @@ import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.raids.pkmn.level.response.LevelResponse;
 import com.raids.pkmn.level.service.LevelService;
@@ -26,7 +25,6 @@ public class LevelController {
     /**
      * Lista los niveles de incursión disponibles.
      */
-    @PreAuthorize("isAuthenticated()")
     @GetMapping
     public List<LevelResponse> listLevels() {
         return levelService.getLevels().stream().map(LevelResponse::from).toList();
