@@ -16,6 +16,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Raid, RaidPage, RaidRealtimeEvent } from '../../models/raid';
 import { RaidsService } from '../../service/raids.service';
 import { RaidRealtimeService } from '../../service/raid-realtime.service';
+import { RaidListStore } from '../../store/raid-list.store';
 import { RaidMapModalComponent } from './raid-map-modal.component';
 import { RaidCardComponent } from './raid-card/raid-card.component';
 import { ListStateComponent } from '../shared/list-state/list-state.component';
@@ -42,6 +43,10 @@ const PAGE_SIZE = 8;
  * Se mantiene al día en tiempo real con el stream SSE: raids nuevas, cambios de
  * conteo y borrados se reflejan sin recargar; al resincronizar la conexión se
  * vuelve a consultar la lista para no perder eventos caídos.
+ *
+ * La colección vive en `RaidListStore` (change introduce-raid-list-store): el
+ * recurso solo aporta el fetch y las mutaciones (eventos SSE y actualizaciones
+ * optimistas) son operaciones de entidad del store (design D1-D5).
  */
 @Component({
   selector: 'app-raids',
@@ -54,15 +59,16 @@ const PAGE_SIZE = 8;
 export class RaidsComponent implements OnInit, OnDestroy {
   private readonly raidsService = inject(RaidsService);
   private readonly realtime = inject(RaidRealtimeService);
+  private readonly raidListStore = inject(RaidListStore);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
   /**
-   * Fuente de verdad del render (decisión D4): el valor del recurso es de solo lectura
-   * y la lista se muta con los eventos SSE, así que la señal local se alimenta del
-   * recurso resuelto y de los eventos del stream.
+   * Fuente de verdad del render (decisión D4 de migrate-async-state-to-resource):
+   * la colección la posee el store y el recurso solo aporta el fetch. Se alinea
+   * con el patrón de alias de señales de `GymsComponent`.
    */
-  readonly raids = signal<Raid[]>([]);
+  readonly raids = this.raidListStore.entities;
   /** Página visible del listado paginado en servidor (0-based). */
   readonly page = signal(0);
   readonly totalPages = signal(0);
@@ -75,7 +81,9 @@ export class RaidsComponent implements OnInit, OnDestroy {
     this.raidsService.listRaidsRequest(this.page(), PAGE_SIZE),
   );
 
-  readonly loading = computed(() => this.listResource.isLoading() && this.raids().length === 0);
+  readonly loading = computed(
+    () => this.listResource.isLoading() && this.raidListStore.entities().length === 0,
+  );
 
   readonly error = computed(() => this.listResource.status() === 'error');
 
@@ -85,18 +93,21 @@ export class RaidsComponent implements OnInit, OnDestroy {
   private readonly pendingToggles = new Set<string>();
 
   constructor() {
-    // El recurso solo aporta el fetch: la señal local manda en el template.
+    // El recurso solo aporta el fetch: la colección del store manda en el template.
     effect(() => {
       if (!this.listResource.hasValue()) {
         return;
       }
       const paginated = this.listResource.value() as RaidPage;
-      this.raids.set(paginated.content);
+      this.raidListStore.setCollection(paginated.content);
       this.totalPages.set(paginated.totalPages);
     });
   }
 
   ngOnInit(): void {
+    // El store es root: se vacía al montar para que la pantalla arranque con
+    // estado de carga como antes (design D3).
+    this.raidListStore.reset();
     this.subscriptions.add(this.realtime.events.subscribe((event) => this.onRealtimeEvent(event)));
     this.subscriptions.add(this.realtime.resync.subscribe(() => this.reload()));
     // Refresco ligero: la expiración de las raids no genera eventos SSE.
@@ -136,14 +147,12 @@ export class RaidsComponent implements OnInit, OnDestroy {
       }
       case 'raid_attendance_changed': {
         const { raidId, confirmedCount } = event.data;
-        this.raids.update((list) =>
-          list.map((raid) => (raid.id === raidId ? { ...raid, confirmedCount } : raid)),
-        );
+        this.raidListStore.applyAttendance(raidId, confirmedCount);
         break;
       }
       case 'raid_deleted': {
         const { raidId } = event.data;
-        this.raids.update((list) => list.filter((raid) => raid.id !== raidId));
+        this.raidListStore.removeRaid(raidId);
         break;
       }
     }
@@ -160,17 +169,13 @@ export class RaidsComponent implements OnInit, OnDestroy {
     }
     this.pendingToggles.add(raid.id);
 
-    const wasConfirmed = raid.confirmedByMe;
-    this.raids.update((list) =>
-      list.map((item) =>
-        item.id === raid.id
-          ? {
-              ...item,
-              confirmedByMe: !wasConfirmed,
-              confirmedCount: item.confirmedCount + (wasConfirmed ? -1 : 1),
-            }
-          : item,
-      ),
+    // Snapshot de la entidad actual para el rollback (design D4).
+    const previous = this.raidListStore.entities().find((item) => item.id === raid.id) ?? raid;
+    const wasConfirmed = previous.confirmedByMe;
+    this.raidListStore.updateConfirmation(
+      raid.id,
+      !wasConfirmed,
+      previous.confirmedCount + (wasConfirmed ? -1 : 1),
     );
 
     const request = wasConfirmed
@@ -179,20 +184,10 @@ export class RaidsComponent implements OnInit, OnDestroy {
 
     request.subscribe({
       next: (updated) => {
-        this.raids.update((list) => list.map((item) => (item.id === raid.id ? updated : item)));
+        this.raidListStore.upsertRaid(updated);
       },
       error: () => {
-        this.raids.update((list) =>
-          list.map((item) =>
-            item.id === raid.id
-              ? {
-                  ...item,
-                  confirmedByMe: wasConfirmed,
-                  confirmedCount: item.confirmedCount + (wasConfirmed ? 1 : -1),
-                }
-              : item,
-          ),
-        );
+        this.raidListStore.upsertRaid(previous);
         this.snackBar.open('No se pudo actualizar la confirmación', 'Cerrar', { duration: 4000 });
       },
       complete: () => this.pendingToggles.delete(raid.id),
@@ -206,12 +201,14 @@ export class RaidsComponent implements OnInit, OnDestroy {
    */
   deleteRaid(raid: Raid, event: Event): void {
     event.stopPropagation();
-    const previous = this.raids();
-    this.raids.update((list) => list.filter((item) => item.id !== raid.id));
+    // Snapshot de la lista completa: la restauración devuelve el orden original
+    // (design D5; re-insertar la entidad sola con upsert la dejaría al final).
+    const previous = this.raidListStore.entities();
+    this.raidListStore.removeRaid(raid.id);
     this.raidsService.deleteRaid(raid.id).subscribe({
       next: () => this.snackBar.open('Raid eliminada', 'Cerrar', { duration: 4000 }),
       error: () => {
-        this.raids.set(previous);
+        this.raidListStore.setCollection(previous);
         this.snackBar.open('No se pudo eliminar la raid', 'Cerrar', { duration: 4000 });
       },
     });
