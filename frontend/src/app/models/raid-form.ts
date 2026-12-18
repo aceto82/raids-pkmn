@@ -21,7 +21,7 @@ export interface RaidFormData {
   /** Tipos del jefe (claves en inglés); alimentan los iconos de clima del formato. */
   bossTypes: string[];
   bossShiny: boolean;
-  bossOscuro: boolean;
+  bossDark: boolean;
   levelId: string;
   gymColor: GymColor;
   /** El jefe está potenciado por el clima (checkbox "Clima potenciado"). */

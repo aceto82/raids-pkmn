@@ -4,14 +4,14 @@ import { of, throwError } from 'rxjs';
 
 import { GymComponent } from './gym.component';
 import { GymSelectionService } from '../../service/gym-selection.service';
-import { NivelesService } from '../../service/niveles.service';
+import { LevelService } from '../../service/level.service';
 import { PokemonsService } from '../../service/pokemons.service';
 import { RaidsService } from '../../service/raids.service';
 import { Router } from '@angular/router';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Gym } from '../../models/gym';
-import { Nivel } from '../../models/nivel';
+import { Level } from '../../models/level';
 import { RaidCreateRequest, toIsoWithOffset } from '../../models/raid';
 
 describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
@@ -23,13 +23,13 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
     coordinates: { latitude: 7, longitude: -73 },
   };
 
-  const nivel: Nivel = { id: 'nivel-3', descripcion: 'Nivel 3', icono: 'star', estado: 'A' };
+  const level: Level = { id: 'nivel-3', description: 'Nivel 3', icon: 'star', status: 'A' };
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [GymComponent],
       providers: [
-        { provide: NivelesService, useValue: { getNiveles: () => of([nivel]) } },
+        { provide: LevelService, useValue: { getLevels: () => of([level]) } },
         {
           provide: PokemonsService,
           useValue: {
@@ -124,7 +124,7 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
       types: ['electric'],
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
     } as never);
-    component.levelIdControl.setValue(nivel.id);
+    component.levelIdControl.setValue(level.id);
     component.gymColorControl.setValue('yellow');
     component.timeControl.setValue('21:30');
 
@@ -146,7 +146,7 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
     coordinates: { latitude: 7, longitude: -73 },
   };
 
-  const nivel: Nivel = { id: 'nivel-3', descripcion: 'Nivel 3', icono: 'star', estado: 'A' };
+  const level: Level = { id: 'nivel-3', description: 'Nivel 3', icon: 'star', status: 'A' };
 
   let selection: InstanceType<typeof GymSelectionService>;
 
@@ -157,7 +157,7 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
       name: 'Pikachu',
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
     } as never);
-    component.levelIdControl.setValue(nivel.id);
+    component.levelIdControl.setValue(level.id);
     component.gymColorControl.setValue('yellow');
     component.timeControl.setValue('21:30');
   }
@@ -170,7 +170,7 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
     TestBed.configureTestingModule({
       imports: [GymComponent],
       providers: [
-        { provide: NivelesService, useValue: { getNiveles: () => of([nivel]) } },
+        { provide: LevelService, useValue: { getLevels: () => of([level]) } },
         {
           provide: PokemonsService,
           useValue: {
@@ -345,7 +345,7 @@ describe('GymComponent - publicar raid', () => {
     coordinates: { latitude: 7, longitude: -73 },
   };
 
-  const nivel: Nivel = { id: 'nivel-3', descripcion: 'Nivel 3', icono: 'star', estado: 'A' };
+  const level: Level = { id: 'nivel-3', description: 'Nivel 3', icon: 'star', status: 'A' };
 
   let createRaid: jasmine.Spy;
   let navigate: jasmine.Spy;
@@ -358,7 +358,7 @@ describe('GymComponent - publicar raid', () => {
     TestBed.configureTestingModule({
       imports: [GymComponent],
       providers: [
-        { provide: NivelesService, useValue: { getNiveles: () => of([nivel]) } },
+        { provide: LevelService, useValue: { getLevels: () => of([level]) } },
         {
           provide: PokemonsService,
           useValue: {
@@ -384,7 +384,7 @@ describe('GymComponent - publicar raid', () => {
       types: ['psychic'],
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
     } as never);
-    component.levelIdControl.setValue(nivel.id);
+    component.levelIdControl.setValue(level.id);
     component.gymColorControl.setValue('yellow');
     component.timeControl.setValue('15:30');
   }
@@ -413,7 +413,7 @@ describe('GymComponent - publicar raid', () => {
     expect(createRaid).toHaveBeenCalledTimes(1);
     const request = createRaid.calls.mostRecent().args[0] as RaidCreateRequest;
     expect(request.gymId).toBe(gym.id);
-    expect(request.nivelId).toBe(nivel.id);
+    expect(request.levelId).toBe(level.id);
     expect(request.bossName).toBe('Mewtwo');
     expect(request.bossTypes).toEqual(['psychic']);
     expect(request.initialConfirmed).toBe(1);

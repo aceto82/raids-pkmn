@@ -9,7 +9,7 @@ import { RaidMapModalComponent } from './raid-map-modal.component';
 import { RaidsService } from '../../service/raids.service';
 import { RaidRealtimeService } from '../../service/raid-realtime.service';
 import { Gym } from '../../models/gym';
-import { Raid, RaidRealtimeEvent, toIsoWithOffset } from '../../models/raid';
+import { Raid, RaidPage, RaidRealtimeEvent, toIsoWithOffset } from '../../models/raid';
 
 describe('RaidsComponent', () => {
   const gym: Gym = {
@@ -29,7 +29,7 @@ describe('RaidsComponent', () => {
     bossShiny: false,
     bossDark: true,
     sprites: { front_default: 'https://sprite/front.png', front_shiny: 'https://sprite/shiny.png' },
-    nivel: { id: 'nivel-5', descripcion: 'Nivel 5', icono: 'star', estado: 'A' },
+    level: { id: 'nivel-5', description: 'Nivel 5', icon: 'star', status: 'A' },
     gymColor: 'yellow',
     weatherBoosted: false,
     round: 1,
@@ -52,8 +52,15 @@ describe('RaidsComponent', () => {
   let snackBarOpen: jasmine.Spy;
   let fixture: ComponentFixture<RaidsComponent>;
 
-  function create(list: Raid[] = [raid]): ComponentFixture<RaidsComponent> {
-    raidsServiceMock.listRaids.and.returnValue(of(list));
+  function create(list: Raid[] = [raid], totalPages = 1): ComponentFixture<RaidsComponent> {
+    const page: RaidPage = {
+      content: list,
+      totalPages,
+      totalElements: list.length,
+      pageNumber: 0,
+      pageSize: 8,
+    };
+    raidsServiceMock.listRaids.and.returnValue(of(page));
     const created = TestBed.createComponent(RaidsComponent);
     created.detectChanges();
     fixture = created;
@@ -155,21 +162,24 @@ describe('RaidsComponent', () => {
   });
 
   it('muestra el spinner mientras carga', () => {
-    raidsServiceMock.listRaids.and.returnValue(new Subject<Raid[]>());
+    raidsServiceMock.listRaids.and.returnValue(new Subject<RaidPage>());
     fixture = TestBed.createComponent(RaidsComponent);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('mat-spinner')).not.toBeNull();
   });
 
-  it('agrega tarjetas cuando llega raid_created', () => {
+  it('recarga la página visible cuando llega raid_created', () => {
     create();
+    expect(raidsServiceMock.listRaids).toHaveBeenCalledTimes(1);
 
     events.next({ type: 'raid_created', data: { ...raid, id: 'raid-2', bossName: 'Rayquaza' } });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('.raid-card').length).toBe(2);
-    expect(fixture.nativeElement.textContent).toContain('Rayquaza');
+    // Con paginación en servidor la raid nueva puede caer en cualquier página:
+    // el componente recarga la página visible en vez de insertarla a mano.
+    expect(raidsServiceMock.listRaids).toHaveBeenCalledTimes(2);
+    expect(raidsServiceMock.listRaids).toHaveBeenCalledWith(0, 8);
   });
 
   it('actualiza el conteo cuando llega raid_attendance_changed', () => {
@@ -200,6 +210,37 @@ describe('RaidsComponent', () => {
     resync.next();
 
     expect(raidsServiceMock.listRaids).toHaveBeenCalledTimes(2);
+  });
+
+  it('no muestra el paginador cuando hay una sola página', () => {
+    create();
+
+    expect(fixture.nativeElement.querySelector('.pager')).toBeNull();
+  });
+
+  it('muestra el paginador y navega a la página siguiente consultando el backend', () => {
+    create([raid], 3);
+
+    const pager = fixture.nativeElement.querySelector('.pager');
+    expect(pager).not.toBeNull();
+
+    const nextButton = fixture.nativeElement.querySelector(
+      '.pager [aria-label="Página siguiente"]',
+    ) as HTMLButtonElement;
+    nextButton.click();
+    fixture.detectChanges();
+
+    expect(raidsServiceMock.listRaids.calls.mostRecent().args).toEqual([1, 8]);
+    expect(fixture.componentInstance.page()).toBe(1);
+  });
+
+  it('acota la navegación a las páginas existentes', () => {
+    create([raid], 2);
+
+    fixture.componentInstance.gotoPage(99);
+
+    expect(fixture.componentInstance.page()).toBe(1);
+    expect(raidsServiceMock.listRaids.calls.mostRecent().args).toEqual([1, 8]);
   });
 
   it('confirmar asistencia incrementa el conteo y el botón pasa a quitar', () => {

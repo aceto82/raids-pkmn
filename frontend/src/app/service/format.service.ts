@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
 import { Gym } from '../models/gym';
-import { Nivel } from '../models/nivel';
+import { Level } from '../models/level';
 import { GYM_COLOR_EMOJI, RaidFormData, WEATHER_BOOST_ICONS } from '../models/raid-form';
 
 /**
@@ -25,11 +25,11 @@ export class FormatService {
   /**
    * Construye el texto completo de la raid.
    */
-  buildFormat(data: RaidFormData, gym: Gym, nivel: Nivel): string {
+  buildFormat(data: RaidFormData, gym: Gym, level: Level): string {
     const lines: string[] = [];
 
     lines.push(`*RAID POKEMON GO ${gym.city.toUpperCase()}*`);
-    lines.push(`Nivel: ${nivel.descripcion}`);
+    lines.push(`Nivel: ${level.description}`);
     lines.push(this.buildBossLine(data));
     lines.push(`Lugar: ${gym.address}`);
     lines.push(`Gimnasio: ${gym.name} ${GYM_COLOR_EMOJI[data.gymColor]}`);
@@ -58,7 +58,7 @@ export class FormatService {
    */
   buildBossLine(data: RaidFormData): string {
     let line = `Jefe: ${data.bossName}`;
-    if (data.bossOscuro) {
+    if (data.bossDark) {
       line += ' oscuro';
     }
     if (data.bossShiny) {
