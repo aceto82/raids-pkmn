@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { environment } from '../../environments/environment';
 import { Gym } from '../models/gym';
-import { Raid, RaidCreateRequest } from '../models/raid';
+import { Raid, RaidCreateRequest, RaidPage } from '../models/raid';
 import { RaidsService } from './raids.service';
 
 describe('RaidsService', () => {
@@ -28,7 +28,7 @@ describe('RaidsService', () => {
     bossShiny: false,
     bossDark: true,
     sprites: { front_default: 'https://sprite/front.png', front_shiny: 'https://sprite/shiny.png' },
-    nivel: { id: 'nivel-5', descripcion: 'Nivel 5', icono: 'star', estado: 'A' },
+    level: { id: 'nivel-5', description: 'Nivel 5', icon: 'star', status: 'A' },
     gymColor: 'yellow',
     weatherBoosted: false,
     round: 1,
@@ -46,7 +46,7 @@ describe('RaidsService', () => {
     bossTypes: ['psychic', 'fighting'],
     bossShiny: false,
     bossDark: true,
-    nivelId: 'nivel-5',
+    levelId: 'nivel-5',
     gymColor: 'yellow',
     weatherBoosted: false,
     round: 1,
@@ -66,14 +66,16 @@ describe('RaidsService', () => {
     httpMock.verify();
   });
 
-  it('listRaids consulta GET /api/v1/raids y devuelve la lista', () => {
-    let result: Raid[] | undefined;
-    service.listRaids().subscribe((raids) => (result = raids));
+  it('listRaids consulta GET /api/v1/raids paginado y devuelve la página', () => {
+    let result: RaidPage | undefined;
+    service.listRaids(0, 8).subscribe((page) => (result = page));
 
-    const req = httpMock.expectOne(`${environment.backendUrl}/api/v1/raids`);
+    const req = httpMock.expectOne((r) => r.url === `${environment.backendUrl}/api/v1/raids`);
     expect(req.request.method).toBe('GET');
-    req.flush([raid]);
-    expect(result).toEqual([raid]);
+    expect(req.request.params.get('page')).toBe('0');
+    expect(req.request.params.get('size')).toBe('8');
+    req.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
+    expect(result?.content).toEqual([raid]);
   });
 
   it('createRaid envía el cuerpo a POST /api/v1/raids', () => {

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,6 +26,12 @@ import { RaidMapModalComponent } from './raid-map-modal.component';
  * hora y la expiración no genera evento SSE (change add-raid-persistence-and-realtime).
  */
 const REFRESH_INTERVAL_MS = 60_000;
+
+/**
+ * Tamaño de página del listado de raids en servidor (consistente con el de
+ * gimnasios; change unify-naming-and-harden-raids).
+ */
+const PAGE_SIZE = 8;
 
 /**
  * Pantalla de raids convocadas (change add-raid-persistence-and-realtime):
@@ -121,7 +127,7 @@ const REFRESH_INTERVAL_MS = 60_000;
                     }
                   </div>
                   <div class="raid-boss-meta">
-                    <span class="chip">{{ raid.nivel?.descripcion ?? 'Nivel' }}</span>
+                    <span class="chip">{{ raid.level?.description ?? 'Nivel' }}</span>
                     <span class="chip">Ronda {{ raid.round }}</span>
                   </div>
                 </div>
@@ -184,6 +190,43 @@ const REFRESH_INTERVAL_MS = 60_000;
             </mat-card>
           }
         </div>
+        <!-- Paginador en servidor al estilo del listado de gimnasios:
+             ventana de números, raya separadora, total y chevron prev/next
+             (change unify-naming-and-harden-raids). -->
+        @if (totalPages() > 1) {
+          <nav class="pager" aria-label="Paginación de raids">
+            <button
+              class="pager-chevron"
+              (click)="gotoPage(page() - 1)"
+              [disabled]="page() === 0"
+              aria-label="Página anterior"
+            >
+              <mat-icon>chevron_left</mat-icon>
+            </button>
+            @if (hasLeadingGap()) {
+              <span class="pager-dash" aria-hidden="true"></span>
+            }
+            @for (p of pageWindow(); track p) {
+              <button class="pager-number" [class.active]="p === page()" (click)="gotoPage(p)">
+                {{ p + 1 }}
+              </button>
+            }
+            @if (hasTrailingGap()) {
+              <span class="pager-dash" aria-hidden="true"></span>
+              <button class="pager-number" (click)="gotoPage(totalPages() - 1)">
+                {{ totalPages() }}
+              </button>
+            }
+            <button
+              class="pager-chevron"
+              (click)="gotoPage(page() + 1)"
+              [disabled]="page() === totalPages() - 1"
+              aria-label="Página siguiente"
+            >
+              <mat-icon>chevron_right</mat-icon>
+            </button>
+          </nav>
+        }
       }
     </div>
   `,
@@ -437,6 +480,59 @@ const REFRESH_INTERVAL_MS = 60_000;
         opacity: 1;
         color: #e5484d;
       }
+
+      /* Paginador Raycast: página activa como cuadrado relleno, inactivas
+       en texto apagado, raya separadora y chevrons en los extremos. */
+      .pager {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 24px;
+      }
+      .pager-number {
+        min-width: 32px;
+        height: 32px;
+        padding: 0 8px;
+        border: none;
+        border-radius: var(--rp-radius-sm);
+        background: transparent;
+        color: var(--rp-text-muted);
+        font:
+          500 14px 'Inter',
+          'Roboto',
+          sans-serif;
+        cursor: pointer;
+      }
+      .pager-number:hover {
+        color: var(--rp-text);
+      }
+      .pager-number.active {
+        background: var(--rp-surface-strong);
+        color: var(--rp-text);
+      }
+      .pager-dash {
+        width: 40px;
+        height: 2px;
+        border-radius: 1px;
+        background: var(--rp-outline);
+      }
+      .pager-chevron {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        background: transparent;
+        color: var(--rp-text-muted);
+        cursor: pointer;
+      }
+      .pager-chevron:hover:not(:disabled) {
+        color: var(--rp-text);
+      }
+      .pager-chevron:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
     `,
   ],
 })
@@ -450,6 +546,9 @@ export class RaidsComponent implements OnInit, OnDestroy {
   readonly raids = signal<Raid[]>([]);
   readonly loading = signal(true);
   readonly error = signal(false);
+  /** Página visible del listado paginado en servidor (0-based). */
+  readonly page = signal(0);
+  readonly totalPages = signal(0);
 
   private readonly subscriptions = new Subscription();
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -472,12 +571,13 @@ export class RaidsComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** (Re)consulta la lista de raids activas. */
+  /** (Re)consulta la página visible de raids activas. */
   load(): void {
     this.error.set(false);
-    this.raidsService.listRaids().subscribe({
-      next: (raids) => {
-        this.raids.set(raids);
+    this.raidsService.listRaids(this.page(), PAGE_SIZE).subscribe({
+      next: (paginated) => {
+        this.raids.set(paginated.content);
+        this.totalPages.set(paginated.totalPages);
         this.loading.set(false);
       },
       error: () => {
@@ -487,16 +587,39 @@ export class RaidsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Navega a otra página (restringida al rango válido) y recarga. */
+  gotoPage(target: number): void {
+    const next = Math.max(0, Math.min(target, this.totalPages() - 1));
+    if (next === this.page()) {
+      return;
+    }
+    this.page.set(next);
+    this.load();
+  }
+
+  /** Ventana de hasta 5 números de página centrada en la actual. */
+  readonly pageWindow = computed(() => {
+    const total = this.totalPages();
+    const start = Math.max(0, Math.min(this.page() - 2, total - 5));
+    return Array.from({ length: Math.min(5, total) }, (_, i) => start + i);
+  });
+
+  /** Hay páginas ocultas antes de la ventana (raya separadora izquierda). */
+  readonly hasLeadingGap = computed(() => this.pageWindow().length > 0 && this.pageWindow()[0] > 0);
+
+  /** Hay páginas ocultas después de la ventana (raya + total). */
+  readonly hasTrailingGap = computed(() => {
+    const window = this.pageWindow();
+    return window.length > 0 && window[window.length - 1] < this.totalPages() - 1;
+  });
+
   /** Aplica los eventos del stream SSE sobre la lista sin recargar. */
   private onRealtimeEvent(event: RaidRealtimeEvent): void {
     switch (event.type) {
       case 'raid_created': {
-        const created = event.data;
-        this.raids.update((list) =>
-          list.some((raid) => raid.id === created.id)
-            ? list.map((raid) => (raid.id === created.id ? created : raid))
-            : [created, ...list],
-        );
+        // Con paginación en servidor la raid nueva puede caer en cualquier
+        // página: se recarga la página visible en vez de insertarla a mano.
+        this.load();
         break;
       }
       case 'raid_attendance_changed': {

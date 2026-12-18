@@ -1,5 +1,5 @@
 import { Gym } from './gym';
-import { Nivel } from './nivel';
+import { Level } from './level';
 import { PokemonSprites } from './pokemon';
 
 /**
@@ -16,7 +16,7 @@ export interface Raid {
   bossDark: boolean;
   /** Sprites oficiales del jefe, normal y shiny (null si no está en el catálogo). */
   sprites: PokemonSprites | null;
-  nivel: Nivel | null;
+  level: Level | null;
   gymColor: string;
   weatherBoosted: boolean;
   round: number;
@@ -43,12 +43,24 @@ export interface RaidCreateRequest {
   bossTypes: string[];
   bossShiny: boolean;
   bossDark: boolean;
-  nivelId: string;
+  levelId: string;
   gymColor: string;
   weatherBoosted: boolean;
   round: number;
   initialConfirmed: number;
   raidTime: string;
+}
+
+/**
+ * Página paginada de raids activas con sus metadatos planos, en el mismo shape
+ * que la paginación de gimnasios (change unify-naming-and-harden-raids).
+ */
+export interface RaidPage {
+  content: Raid[];
+  totalPages: number;
+  totalElements: number;
+  pageNumber: number;
+  pageSize: number;
 }
 
 /** Eventos en tiempo real del stream SSE del backend. */

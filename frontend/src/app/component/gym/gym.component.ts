@@ -23,7 +23,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 
 import { Gym } from '../../models/gym';
-import { Nivel } from '../../models/nivel';
+import { Level } from '../../models/level';
 import { Pokemon } from '../../models/pokemon';
 import { GymColor, RaidFormData } from '../../models/raid-form';
 import {
@@ -33,7 +33,7 @@ import {
   typeIconUrl,
 } from '../../models/pokemon-type-colors';
 import { GymSelectionService } from '../../service/gym-selection.service';
-import { NivelesService } from '../../service/niveles.service';
+import { LevelService } from '../../service/level.service';
 import { FormatService } from '../../service/format.service';
 import { RaidsService } from '../../service/raids.service';
 import { RaidCreateRequest, toIsoWithOffset } from '../../models/raid';
@@ -122,7 +122,7 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
               </div>
               <div class="boss-toggles">
                 <mat-checkbox [formControl]="bossShinyControl">Shiny</mat-checkbox>
-                <mat-checkbox [formControl]="bossOscuroControl">Oscuro</mat-checkbox>
+                <mat-checkbox [formControl]="bossDarkControl">Oscuro</mat-checkbox>
                 <mat-checkbox [formControl]="weatherControl">Clima potenciado</mat-checkbox>
               </div>
             </div>
@@ -144,9 +144,9 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
           <mat-form-field appearance="outline">
             <mat-label>Nivel</mat-label>
             <mat-select [formControl]="levelIdControl" required>
-              @for (nivel of niveles(); track nivel.id) {
-                <mat-option [value]="nivel.id">
-                  {{ nivel.descripcion }}
+              @for (level of levels(); track level.id) {
+                <mat-option [value]="level.id">
+                  {{ level.description }}
                 </mat-option>
               }
             </mat-select>
@@ -459,7 +459,7 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
 export class GymComponent {
   fb = inject(FormBuilder);
   gymSelection = inject(GymSelectionService);
-  nivelesService = inject(NivelesService);
+  levelService = inject(LevelService);
   formatService = inject(FormatService);
   clipboard = inject(Clipboard);
   router = inject(Router);
@@ -480,7 +480,7 @@ export class GymComponent {
   private readonly bossShiny = toSignal(
     this.bossShinyControl.valueChanges.pipe(startWith(this.bossShinyControl.value)),
   );
-  bossOscuroControl = new FormControl(false);
+  bossDarkControl = new FormControl(false);
   levelIdControl = new FormControl<string | null>(null, [Validators.required]);
   gymColorControl = new FormControl('', [Validators.required]);
   /** Checkbox "Clima potenciado": marca al jefe como potenciado por el clima. */
@@ -504,7 +504,7 @@ export class GymComponent {
     bossId: this.bossIdControl,
     bossName: this.bossNameControl,
     bossShiny: this.bossShinyControl,
-    bossOscuro: this.bossOscuroControl,
+    bossDark: this.bossDarkControl,
     levelId: this.levelIdControl,
     gymColor: this.gymColorControl,
     weatherBoosted: this.weatherControl,
@@ -515,7 +515,7 @@ export class GymComponent {
   });
 
   gym = signal<Gym | null>(null);
-  niveles = signal<Nivel[]>([]);
+  levels = signal<Level[]>([]);
   pokemon = signal<Pokemon | null>(null);
   generatedText = signal('');
 
@@ -595,16 +595,16 @@ export class GymComponent {
   constructor() {
     const gym = this.gymSelection.selectedGym();
     this.gym.set(gym);
-    this.loadNiveles();
+    this.loadLevels();
   }
 
-  private loadNiveles(): void {
-    this.nivelesService.getNiveles().subscribe({
-      next: (niveles) => {
-        this.niveles.set(niveles);
+  private loadLevels(): void {
+    this.levelService.getLevels().subscribe({
+      next: (levels) => {
+        this.levels.set(levels);
       },
       error: () => {
-        this.niveles.set([]);
+        this.levels.set([]);
       },
     });
   }
@@ -628,8 +628,8 @@ export class GymComponent {
     if (!gym || !this.form.valid) {
       return;
     }
-    const nivel = this.niveles().find((n) => n.id === this.levelIdControl.value);
-    if (!nivel) {
+    const level = this.levels().find((n) => n.id === this.levelIdControl.value);
+    if (!level) {
       return;
     }
 
@@ -638,7 +638,7 @@ export class GymComponent {
       bossName: this.bossNameControl.value ?? '',
       bossTypes: this.pokemon()?.types ?? [],
       bossShiny: this.bossShinyControl.value ?? false,
-      bossOscuro: this.bossOscuroControl.value ?? false,
+      bossDark: this.bossDarkControl.value ?? false,
       levelId: this.levelIdControl.value ?? '',
       gymColor: this.gymColorControl.value as GymColor,
       weatherBoosted: this.weatherControl.value ?? false,
@@ -648,7 +648,7 @@ export class GymComponent {
       confirmed: Number(this.confirmedControl.value || 0),
     };
 
-    const text = this.formatService.buildFormat(data, gym, nivel);
+    const text = this.formatService.buildFormat(data, gym, level);
     this.generatedText.set(text);
     this.clipboard.copy(text);
     this.snackBar.open('Texto copiado al portapapeles', 'Cerrar', { duration: 5000 });
@@ -666,8 +666,8 @@ export class GymComponent {
     if (!gym || !this.form.valid || this.publishing()) {
       return;
     }
-    const nivel = this.niveles().find((n) => n.id === this.levelIdControl.value);
-    if (!nivel) {
+    const level = this.levels().find((n) => n.id === this.levelIdControl.value);
+    if (!level) {
       return;
     }
     const [hours, minutes] = (this.timeControl.value ?? '').split(':').map((part) => Number(part));
@@ -686,8 +686,8 @@ export class GymComponent {
       bossName: this.bossNameControl.value ?? '',
       bossTypes: this.pokemon()?.types ?? [],
       bossShiny: this.bossShinyControl.value ?? false,
-      bossDark: this.bossOscuroControl.value ?? false,
-      nivelId: nivel.id,
+      bossDark: this.bossDarkControl.value ?? false,
+      levelId: level.id,
       gymColor: this.gymColorControl.value ?? '',
       weatherBoosted: this.weatherControl.value ?? false,
       round: Number(this.roundControl.value ?? 1),

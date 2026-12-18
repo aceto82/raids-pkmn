@@ -24,7 +24,7 @@ describe('RaidMapModalComponent', () => {
     bossShiny: false,
     bossDark: false,
     sprites: null,
-    nivel: null,
+    level: null,
     gymColor: 'yellow',
     weatherBoosted: false,
     round: 1,
