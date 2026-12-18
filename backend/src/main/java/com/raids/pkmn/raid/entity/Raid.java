@@ -48,7 +48,7 @@ public class Raid {
     private boolean bossDark;
 
     @Column(name = "nivel_id", nullable = false)
-    private UUID nivelId;
+    private UUID levelId;
 
     @Column(name = "gym_color", nullable = false, length = 10)
     private String gymColor;
@@ -74,7 +74,7 @@ public class Raid {
     }
 
     public Raid(UUID id, UUID gymId, String createdBy, int bossId, String bossName, String bossTypes,
-                boolean bossShiny, boolean bossDark, UUID nivelId, String gymColor, boolean weatherBoosted,
+                boolean bossShiny, boolean bossDark, UUID levelId, String gymColor, boolean weatherBoosted,
                 int round, int initialConfirmed, OffsetDateTime raidTime, OffsetDateTime createdAt) {
         this.id = id;
         this.gymId = gymId;
@@ -84,7 +84,7 @@ public class Raid {
         this.bossTypes = bossTypes;
         this.bossShiny = bossShiny;
         this.bossDark = bossDark;
-        this.nivelId = nivelId;
+        this.levelId = levelId;
         this.gymColor = gymColor;
         this.weatherBoosted = weatherBoosted;
         this.round = round;
@@ -125,8 +125,8 @@ public class Raid {
         return bossDark;
     }
 
-    public UUID getNivelId() {
-        return nivelId;
+    public UUID getLevelId() {
+        return levelId;
     }
 
     public String getGymColor() {

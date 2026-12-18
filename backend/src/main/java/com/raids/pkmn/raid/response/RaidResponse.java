@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.raids.pkmn.gym.response.GymResponse;
-import com.raids.pkmn.niveles.response.NivelResponse;
+import com.raids.pkmn.level.response.LevelResponse;
 import com.raids.pkmn.raid.entity.Raid;
 
 /**
@@ -25,7 +25,7 @@ public record RaidResponse(
         boolean bossShiny,
         boolean bossDark,
         RaidSprites sprites,
-        NivelResponse nivel,
+        LevelResponse level,
         String gymColor,
         boolean weatherBoosted,
         int round,
@@ -40,7 +40,7 @@ public record RaidResponse(
      * resueltos (el servicio los obtiene en lote para el listado y de a una
      * raid para las operaciones individuales).
      */
-    public static RaidResponse of(Raid raid, GymResponse gym, NivelResponse nivel, RaidSprites sprites,
+    public static RaidResponse of(Raid raid, GymResponse gym, LevelResponse level, RaidSprites sprites,
                                   List<String> bossTypes, int confirmedCount,
                                   boolean confirmedByMe, boolean canDelete) {
         return new RaidResponse(
@@ -52,7 +52,7 @@ public record RaidResponse(
                 raid.isBossShiny(),
                 raid.isBossDark(),
                 sprites,
-                nivel,
+                level,
                 raid.getGymColor(),
                 raid.isWeatherBoosted(),
                 raid.getRound(),

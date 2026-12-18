@@ -1,7 +1,6 @@
 package com.raids.pkmn.raid.web;
 
 import java.security.Principal;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -14,12 +13,18 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 
+import org.springframework.validation.annotation.Validated;
+
+import com.raids.pkmn.raid.response.RaidPageResponse;
 import com.raids.pkmn.raid.response.RaidResponse;
+import com.raids.pkmn.shared.web.Pagination;
 import com.raids.pkmn.raid.service.RaidEventStreamRegistry;
 import com.raids.pkmn.raid.service.RaidService;
 
@@ -30,9 +35,12 @@ import com.raids.pkmn.raid.service.RaidService;
  * SSE difunde en tiempo real la creación de raids, los cambios de asistencia y
  * los borrados a todos los clientes conectados.
  */
+@Validated
 @RestController
 @RequestMapping("/api/v1/raids")
 public class RaidController {
+
+    private static final int DEFAULT_PAGE_SIZE = 20;
 
     private final RaidService raidService;
     private final RaidEventStreamRegistry eventStream;
@@ -43,13 +51,19 @@ public class RaidController {
     }
 
     /**
-     * Raids activas (hora establecida + 20 minutos posterior a ahora), con el
-     * conteo de confirmados y el indicador de confirmación del usuario actual.
+     * Raids activas (hora establecida + 20 minutos posterior a ahora) paginadas
+     * en servidor, con el conteo de confirmados y el indicador de confirmación
+     * del usuario actual. El tamaño de página se recorta a
+     * {@link Pagination#MAX_PAGE_SIZE} y los parámetros negativos se rechazan
+     * con 400 (change unify-naming-and-harden-raids).
      */
     @PreAuthorize("isAuthenticated()")
     @GetMapping
-    public List<RaidResponse> listActive(Principal principal) {
-        return raidService.listActive(principal.getName());
+    public RaidPageResponse listActive(
+            @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
+            @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(0) int size,
+            Principal principal) {
+        return raidService.listActive(principal.getName(), page, Math.min(size, Pagination.MAX_PAGE_SIZE));
     }
 
     /**

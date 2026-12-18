@@ -13,9 +13,10 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import com.raids.pkmn.gym.exception.GymNotFoundException;
 import com.raids.pkmn.pokemon.exception.PokemonNotFoundException;
 import com.raids.pkmn.raid.exception.InvalidRaidScheduleException;
+import com.raids.pkmn.raid.exception.RaidLimitExceededException;
 import com.raids.pkmn.raid.exception.RaidNotFoundException;
 import com.raids.pkmn.raid.exception.UnknownGymException;
-import com.raids.pkmn.raid.exception.UnknownNivelException;
+import com.raids.pkmn.raid.exception.UnknownLevelException;
 import com.raids.pkmn.shared.response.ErrorResponse;
 
 /**
@@ -94,7 +95,18 @@ public class GlobalExceptionHandler {
     }
 
     /** Validaciones de negocio de raids (horario y referencias inexistentes): 400. */
-    @ExceptionHandler({InvalidRaidScheduleException.class, UnknownGymException.class, UnknownNivelException.class})
+    /**
+     * Límite de raids activas por usuario alcanzado: 409 Conflict, porque el
+     * cuerpo de la petición es válido y el conflicto es de estado del usuario
+     * (change unify-naming-and-harden-raids).
+     */
+    @ExceptionHandler(RaidLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handleRaidLimitExceeded(RaidLimitExceededException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse(HttpStatus.CONFLICT.value(), ex.getMessage()));
+    }
+
+    @ExceptionHandler({InvalidRaidScheduleException.class, UnknownGymException.class, UnknownLevelException.class})
     public ResponseEntity<ErrorResponse> handleInvalidRaidRequest(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
