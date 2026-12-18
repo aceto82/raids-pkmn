@@ -24,20 +24,27 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 
 import com.raids.pkmn.gym.entity.Gym;
 import com.raids.pkmn.gym.repository.GymJpaRepository;
-import com.raids.pkmn.niveles.entity.Nivel;
-import com.raids.pkmn.niveles.repository.NivelJpaRepository;
+import com.raids.pkmn.level.entity.Level;
+import com.raids.pkmn.level.repository.LevelJpaRepository;
 import com.raids.pkmn.pokemon.model.PokemonInfoRecord;
 import com.raids.pkmn.pokemon.model.PokemonSprites;
 import com.raids.pkmn.pokemon.repository.PokemonRepository;
 import com.raids.pkmn.raid.entity.Raid;
 import com.raids.pkmn.raid.entity.RaidConfirmation;
+import com.raids.pkmn.raid.exception.InvalidRaidScheduleException;
+import com.raids.pkmn.raid.exception.RaidLimitExceededException;
 import com.raids.pkmn.raid.exception.RaidNotFoundException;
+import com.raids.pkmn.raid.exception.UnknownGymException;
+import com.raids.pkmn.raid.exception.UnknownLevelException;
 import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
 import com.raids.pkmn.raid.repository.RaidJpaRepository;
+import com.raids.pkmn.raid.response.RaidPageResponse;
 import com.raids.pkmn.raid.response.RaidResponse;
 import com.raids.pkmn.raid.web.RaidCreateRequest;
 
@@ -54,7 +61,7 @@ import com.raids.pkmn.raid.web.RaidCreateRequest;
 class RaidServiceTest {
 
     private static final UUID GYM_ID = UUID.randomUUID();
-    private static final UUID NIVEL_ID = UUID.randomUUID();
+    private static final UUID LEVEL_ID = UUID.randomUUID();
     private static final String USER = "ana";
 
     @Mock
@@ -67,7 +74,7 @@ class RaidServiceTest {
     private GymJpaRepository gymRepository;
 
     @Mock
-    private NivelJpaRepository nivelRepository;
+    private LevelJpaRepository levelRepository;
 
     @Mock
     private PokemonRepository pokemonRepository;
@@ -82,8 +89,8 @@ class RaidServiceTest {
         return new Gym(GYM_ID, "Gym Centro", "Calle 10", "Barrancabermeja", 7.06, -73.85);
     }
 
-    private Nivel nivel() {
-        return new Nivel(NIVEL_ID, "Nivel 5", "icono", "A", 5);
+    private Level level() {
+        return new Level(LEVEL_ID, "Nivel 5", "icono", "A", 5);
     }
 
     private PokemonInfoRecord pokemon() {
@@ -93,17 +100,17 @@ class RaidServiceTest {
 
     private Raid raid(UUID id, OffsetDateTime raidTime, String createdBy) {
         return new Raid(id, GYM_ID, createdBy, 150, "Mewtwo", "psychic,fighting",
-                false, true, NIVEL_ID, "yellow", false, 1, 2, raidTime, OffsetDateTime.now());
+                false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime, OffsetDateTime.now());
     }
 
     private RaidCreateRequest request(OffsetDateTime raidTime) {
         return new RaidCreateRequest(GYM_ID, 150, "Mewtwo", List.of("psychic", "fighting"),
-                false, true, NIVEL_ID, "yellow", false, 1, 2, raidTime);
+                false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime);
     }
 
     private void stubSingleRaidLookups(Raid raid, long confirmationCount, boolean confirmedByMe) {
         when(gymRepository.findById(raid.getGymId())).thenReturn(Optional.of(gym()));
-        when(nivelRepository.findById(raid.getNivelId())).thenReturn(Optional.of(nivel()));
+        when(levelRepository.findById(raid.getLevelId())).thenReturn(Optional.of(level()));
         when(pokemonRepository.findById((long) raid.getBossId())).thenReturn(Optional.of(pokemon()));
         when(confirmationRepository.countByRaidId(raid.getId())).thenReturn(confirmationCount);
         when(confirmationRepository.existsByRaidIdAndUsername(raid.getId(), USER)).thenReturn(confirmedByMe);
@@ -116,7 +123,7 @@ class RaidServiceTest {
         OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
         Raid raid = raid(UUID.randomUUID(), raidTime, USER);
         when(gymRepository.existsById(GYM_ID)).thenReturn(true);
-        when(nivelRepository.existsById(NIVEL_ID)).thenReturn(true);
+        when(levelRepository.existsById(LEVEL_ID)).thenReturn(true);
         when(raidRepository.save(any(Raid.class))).thenReturn(raid);
         stubSingleRaidLookups(raid, 0, false);
 
@@ -124,7 +131,7 @@ class RaidServiceTest {
 
         assertThat(response.id()).isEqualTo(raid.getId());
         assertThat(response.gym().name()).isEqualTo("Gym Centro");
-        assertThat(response.nivel().descripcion()).isEqualTo("Nivel 5");
+        assertThat(response.level().description()).isEqualTo("Nivel 5");
         assertThat(response.bossTypes()).containsExactly("psychic", "fighting");
         assertThat(response.sprites().frontDefault()).isEqualTo("https://sprite/front.png");
         assertThat(response.sprites().frontShiny()).isEqualTo("https://sprite/shiny.png");
@@ -139,7 +146,7 @@ class RaidServiceTest {
     void createWithPastTimeRejectsAndDoesNotPersist() {
         OffsetDateTime past = OffsetDateTime.now().minusMinutes(1);
         assertThatThrownBy(() -> raidService.create(request(past), USER))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidRaidScheduleException.class)
                 .hasMessageContaining("anterior");
         verifyNoInteractions(raidRepository);
         verifyNoInteractions(eventPublisher);
@@ -149,7 +156,7 @@ class RaidServiceTest {
     void createWithTimeMoreThanThreeHoursAheadRejects() {
         OffsetDateTime farFuture = OffsetDateTime.now().plusHours(3).plusMinutes(1);
         assertThatThrownBy(() -> raidService.create(request(farFuture), USER))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidRaidScheduleException.class)
                 .hasMessageContaining("3 horas");
         verifyNoInteractions(raidRepository);
     }
@@ -158,7 +165,7 @@ class RaidServiceTest {
     void createAtExactlyThreeHoursAheadIsAccepted() {
         OffsetDateTime limit = OffsetDateTime.now().plus(RaidService.MAX_SCHEDULE_AHEAD).minusSeconds(30);
         when(gymRepository.existsById(GYM_ID)).thenReturn(true);
-        when(nivelRepository.existsById(NIVEL_ID)).thenReturn(true);
+        when(levelRepository.existsById(LEVEL_ID)).thenReturn(true);
         Raid raid = raid(UUID.randomUUID(), limit, USER);
         when(raidRepository.save(any(Raid.class))).thenReturn(raid);
         stubSingleRaidLookups(raid, 0, false);
@@ -167,18 +174,46 @@ class RaidServiceTest {
     }
 
     @Test
-    void createWithUnknownGymOrNivelRejects() {
+    void createWithUnknownGymOrLevelRejects() {
         OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
         when(gymRepository.existsById(GYM_ID)).thenReturn(false);
         assertThatThrownBy(() -> raidService.create(request(raidTime), USER))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(UnknownGymException.class)
                 .hasMessageContaining("gimnasio");
 
         when(gymRepository.existsById(GYM_ID)).thenReturn(true);
-        when(nivelRepository.existsById(NIVEL_ID)).thenReturn(false);
+        when(levelRepository.existsById(LEVEL_ID)).thenReturn(false);
         assertThatThrownBy(() -> raidService.create(request(raidTime), USER))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(UnknownLevelException.class)
                 .hasMessageContaining("nivel");
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void createAcceptsTheTwentiethActiveRaid() {
+        OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
+        when(gymRepository.existsById(GYM_ID)).thenReturn(true);
+        when(levelRepository.existsById(LEVEL_ID)).thenReturn(true);
+        when(raidRepository.countByCreatedByAndRaidTimeAfter(eq(USER), any(OffsetDateTime.class)))
+                .thenReturn(RaidService.MAX_ACTIVE_RAIDS_PER_USER - 1L);
+        Raid raid = raid(UUID.randomUUID(), raidTime, USER);
+        when(raidRepository.save(any(Raid.class))).thenReturn(raid);
+        stubSingleRaidLookups(raid, 0, false);
+
+        assertThat(raidService.create(request(raidTime), USER).id()).isNotNull();
+    }
+
+    @Test
+    void createRejectsWhenUserAlreadyHasMaxActiveRaids() {
+        OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
+        when(gymRepository.existsById(GYM_ID)).thenReturn(true);
+        when(levelRepository.existsById(LEVEL_ID)).thenReturn(true);
+        when(raidRepository.countByCreatedByAndRaidTimeAfter(eq(USER), any(OffsetDateTime.class)))
+                .thenReturn((long) RaidService.MAX_ACTIVE_RAIDS_PER_USER);
+
+        assertThatThrownBy(() -> raidService.create(request(raidTime), USER))
+                .isInstanceOf(RaidLimitExceededException.class)
+                .hasMessageContaining(String.valueOf(RaidService.MAX_ACTIVE_RAIDS_PER_USER));
         verifyNoInteractions(eventPublisher);
     }
 
@@ -187,7 +222,8 @@ class RaidServiceTest {
         OffsetDateTime now = OffsetDateTime.now();
         Raid first = raid(UUID.randomUUID(), now.plusMinutes(30), "ana");
         Raid second = raid(UUID.randomUUID(), now.minusMinutes(10), "luis");
-        when(raidRepository.findByRaidTimeAfter(any(OffsetDateTime.class))).thenReturn(List.of(first, second));
+        when(raidRepository.findByRaidTimeAfter(any(OffsetDateTime.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(first, second)));
         when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of(
                 new RaidConfirmation(first.getId(), "pedro", now),
                 new RaidConfirmation(first.getId(), "luis", now),
@@ -195,14 +231,16 @@ class RaidServiceTest {
         when(confirmationRepository.findByRaidIdInAndUsername(anyList(), eq(USER)))
                 .thenReturn(List.of(new RaidConfirmation(second.getId(), USER, now)));
         when(gymRepository.findAllById(any())).thenReturn(List.of(gym()));
-        when(nivelRepository.findAllById(any())).thenReturn(List.of(nivel()));
+        when(levelRepository.findAllById(any())).thenReturn(List.of(level()));
         when(pokemonRepository.findById(150L)).thenReturn(Optional.of(pokemon()));
 
-        List<RaidResponse> result = raidService.listActive(USER);
+        RaidPageResponse result = raidService.listActive(USER, 0, 20);
 
-        assertThat(result).hasSize(2);
-        RaidResponse firstResponse = result.stream().filter(r -> r.id().equals(first.getId())).findFirst().orElseThrow();
-        RaidResponse secondResponse = result.stream().filter(r -> r.id().equals(second.getId())).findFirst().orElseThrow();
+        assertThat(result.content()).hasSize(2);
+        assertThat(result.pageNumber()).isZero();
+        assertThat(result.totalElements()).isEqualTo(2);
+        RaidResponse firstResponse = result.content().stream().filter(r -> r.id().equals(first.getId())).findFirst().orElseThrow();
+        RaidResponse secondResponse = result.content().stream().filter(r -> r.id().equals(second.getId())).findFirst().orElseThrow();
         // initial_confirmed (2) + confirmaciones en la app (2 y 1).
         assertThat(firstResponse.confirmedCount()).isEqualTo(4);
         assertThat(firstResponse.confirmedByMe()).isFalse();
@@ -210,7 +248,7 @@ class RaidServiceTest {
         assertThat(secondResponse.confirmedByMe()).isTrue();
         // El corte enviado al repositorio es now - 20 minutos (excluye inactivas).
         ArgumentCaptor<OffsetDateTime> cutoff = ArgumentCaptor.forClass(OffsetDateTime.class);
-        verify(raidRepository).findByRaidTimeAfter(cutoff.capture());
+        verify(raidRepository).findByRaidTimeAfter(cutoff.capture(), any(Pageable.class));
         assertThat(cutoff.getValue()).isBetween(now.minusMinutes(21), now.minusMinutes(19));
     }
 
@@ -227,7 +265,7 @@ class RaidServiceTest {
         // toResponse: ya confirmado tras el insert.
         when(confirmationRepository.existsByRaidIdAndUsername(raid.getId(), USER)).thenReturn(true);
         when(gymRepository.findById(raid.getGymId())).thenReturn(Optional.of(gym()));
-        when(nivelRepository.findById(raid.getNivelId())).thenReturn(Optional.of(nivel()));
+        when(levelRepository.findById(raid.getLevelId())).thenReturn(Optional.of(level()));
         when(pokemonRepository.findById((long) raid.getBossId())).thenReturn(Optional.of(pokemon()));
         when(confirmationRepository.countByRaidId(raid.getId())).thenReturn(3L);
 

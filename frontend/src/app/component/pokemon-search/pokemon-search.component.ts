@@ -1,4 +1,15 @@
-import { Component, Input, inject, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { httpResource } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   MatAutocompleteModule,
@@ -11,7 +22,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatIconModule } from '@angular/material/icon';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
-import { Pokemon, PokemonSummary } from '../../models/pokemon';
+import { Pokemon, PokemonPageResponse, PokemonSummary } from '../../models/pokemon';
 import { PokemonsService } from '../../service/pokemons.service';
 
 /**
@@ -23,6 +34,7 @@ import { PokemonsService } from '../../service/pokemons.service';
 @Component({
   selector: 'app-pokemon-search',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
     MatFormFieldModule,
@@ -103,7 +115,7 @@ import { PokemonsService } from '../../service/pokemons.service';
   ],
 })
 export class PokemonSearchComponent {
-  pokemonsService = inject(PokemonsService);
+  private readonly pokemonsService = inject(PokemonsService);
 
   /** Control del input de búsqueda. */
   searchControl = new FormControl('');
@@ -111,64 +123,73 @@ export class PokemonSearchComponent {
   /** Término de búsqueda (se mantiene en sync con el control). */
   search = signal('');
 
-  /** Resultados de la búsqueda. */
-  pokemonOptions = signal<PokemonSummary[]>([]);
-
-  /** Estado de carga de la búsqueda. */
-  loading = signal(false);
-
-  /** Estado de error de la búsqueda. */
-  error = signal(false);
-
   /** Emite el Pokémon seleccionado (con sprites) al seleccionar una opción. */
   selectedPokemon = output<Pokemon | null>();
 
-  /**
-   * Si es true, deshabilita la búsqueda. El estado se aplica al control de forma
-   * programática (disable/enable) para evitar el atributo `disabled` en el DOM
-   * sobre un input con directiva de formulario reactivo.
-   */
-  @Input()
-  set disabled(value: boolean) {
-    if (value) {
-      this.searchControl.disable();
-    } else {
-      this.searchControl.enable();
-    }
-  }
+  private readonly destroyRef = inject(DestroyRef);
 
-  get disabled(): boolean {
-    return this.searchControl.disabled;
-  }
+  /**
+   * Término debounced que alimenta la búsqueda: el recurso solo se dispara cuando
+   * cambia, y `httpResource` cancela la petición anterior si llega una nueva
+   * (garantía de race condition, change fix-pokemon-search-race).
+   */
+  private readonly term = signal('');
+
+  /** ID del Pokémon del que se pide el detalle; `null` significa que no hay ninguno pendiente. */
+  private readonly detailId = signal<number | null>(null);
+
+  /** Búsqueda del catálogo; petición condicional: sin término no se consulta el servidor. */
+  private readonly searchResource = httpResource<PokemonPageResponse>(() => {
+    const term = this.term().trim();
+    return term ? this.pokemonsService.searchPokemonsRequest(term) : undefined;
+  });
+
+  /** Detalle del Pokémon seleccionado. */
+  private readonly detailResource = httpResource<Pokemon>(() => {
+    const id = this.detailId();
+    return id === null ? undefined : this.pokemonsService.getPokemonRequest(id);
+  });
+
+  /** Resultados de la búsqueda. */
+  readonly pokemonOptions = computed<PokemonSummary[]>(() =>
+    this.searchResource.hasValue() ? this.searchResource.value().content : [],
+  );
+
+  /** Estado de carga de la búsqueda. */
+  readonly loading = computed(() => this.searchResource.isLoading());
+
+  /** Estado de error de la búsqueda. */
+  readonly error = computed(() => this.searchResource.status() === 'error');
 
   constructor() {
     this.searchControl.valueChanges
-      .pipe(debounceTime(300), distinctUntilChanged())
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged(),
+        // takeUntilDestroyed cancela la suscripción al destruir el componente: ningún
+        // efecto sobrevive a la navegación (cambio migrate-async-state-to-resource).
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe((query) => {
         // Al seleccionar una opción el control recibe el objeto completo; el término de
         // búsqueda siempre se mantiene como string para no romper el template ni la API.
-        const term = typeof query === 'string' ? query : '';
-        this.search.set(term);
-        if (!term.trim()) {
-          this.pokemonOptions.set([]);
-          this.loading.set(false);
-          this.error.set(false);
-          return;
-        }
-        this.loading.set(true);
-        this.error.set(false);
-        this.pokemonsService.searchPokemons(term).subscribe({
-          next: (page) => {
-            this.pokemonOptions.set(page.content);
-            this.loading.set(false);
-          },
-          error: () => {
-            this.pokemonOptions.set([]);
-            this.loading.set(false);
-            this.error.set(true);
-          },
-        });
+        const value = typeof query === 'string' ? query : '';
+        this.search.set(value);
+        this.term.set(value);
       });
+
+    // El detalle se emite cuando el recurso lo resuelve; si falla se emite `null`,
+    // el mismo contrato que tenía la suscripción manual anterior.
+    effect(() => {
+      if (this.detailId() === null) {
+        return;
+      }
+      if (this.detailResource.hasValue()) {
+        this.selectedPokemon.emit(this.detailResource.value() as Pokemon);
+      } else if (this.detailResource.status() === 'error') {
+        this.selectedPokemon.emit(null);
+      }
+    });
   }
 
   /** Muestra el nombre del Pokémon en el input cuando hay una opción seleccionada. */
@@ -179,9 +200,9 @@ export class PokemonSearchComponent {
     if (!summary) {
       return;
     }
-    this.pokemonsService.getPokemon(summary.id).subscribe({
-      next: (pokemon) => this.selectedPokemon.emit(pokemon),
-      error: () => this.selectedPokemon.emit(null),
-    });
+    this.detailId.set(summary.id);
+    // Si se vuelve a seleccionar el mismo Pokémon la petición no cambia y el recurso
+    // no se re-dispara: se fuerza la recarga para emitir de nuevo el detalle.
+    this.detailResource.reload();
   }
 }

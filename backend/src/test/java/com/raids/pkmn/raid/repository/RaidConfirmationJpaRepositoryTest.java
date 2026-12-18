@@ -15,7 +15,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 
 import com.raids.pkmn.gym.repository.GymJpaRepository;
-import com.raids.pkmn.niveles.repository.NivelJpaRepository;
+import com.raids.pkmn.level.repository.LevelJpaRepository;
 import com.raids.pkmn.raid.entity.Raid;
 
 /**
@@ -29,7 +29,7 @@ import com.raids.pkmn.raid.entity.Raid;
  * sobre el contenedor, {@code @Transactional} revierte cada caso y el gimnasio y
  * el nivel se toman del catálogo sembrado (mismo patrón que {@code RaidControllerTest}).
  */
-@SpringBootTest(properties = "pokemon.api.base-url=http://127.0.0.1:1")
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
 @Testcontainers
 @Transactional
 class RaidConfirmationJpaRepositoryTest {
@@ -49,14 +49,14 @@ class RaidConfirmationJpaRepositoryTest {
     private GymJpaRepository gymRepository;
 
     @Autowired
-    private NivelJpaRepository nivelRepository;
+    private LevelJpaRepository levelRepository;
 
     @Test
     void insertIfAbsentInsertsFirstTimeAndDoesNothingOnConflict() {
         UUID gymId = gymRepository.findAll().get(0).getId();
-        UUID nivelId = nivelRepository.findAll().get(0).getId();
+        UUID levelId = levelRepository.findAll().get(0).getId();
         Raid raid = raidRepository.save(new Raid(UUID.randomUUID(), gymId, "owner", 150, "Mewtwo",
-                "psychic,fighting", false, true, nivelId, "yellow", false, 1, 2,
+                "psychic,fighting", false, true, levelId, "yellow", false, 1, 2,
                 OffsetDateTime.now().plusHours(1), OffsetDateTime.now()));
 
         int first = confirmationRepository.insertIfAbsent(raid.getId(), "ana", OffsetDateTime.now());

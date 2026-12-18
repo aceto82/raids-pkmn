@@ -32,7 +32,7 @@ public record RaidCreateRequest(
         @Size(max = 2) List<String> bossTypes,
         boolean bossShiny,
         boolean bossDark,
-        @NotNull UUID nivelId,
+        @NotNull UUID levelId,
         @NotNull @Size(max = 10) String gymColor,
         boolean weatherBoosted,
         @Min(1) @Max(6) int round,

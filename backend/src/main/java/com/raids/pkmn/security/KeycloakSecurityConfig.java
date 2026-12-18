@@ -1,6 +1,5 @@
 package com.raids.pkmn.security;
 
-import java.util.Arrays;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -99,13 +98,9 @@ public class KeycloakSecurityConfig {
     }
 
     @Bean
-    public CorsConfigurationSource corsConfigurationSource(
-            @Value("${app.security.allowed-origins}") String allowedOrigins) {
+    public CorsConfigurationSource corsConfigurationSource(SecurityProperties securityProperties) {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
-                .map(String::trim)
-                .filter(StringUtils::hasText)
-                .toList());
+        configuration.setAllowedOrigins(securityProperties.allowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
@@ -129,7 +124,7 @@ public class KeycloakSecurityConfig {
     public LogoutSuccessHandler keycloakLogoutSuccessHandler(
             @Value("${spring.security.oauth2.client.provider.keycloak.logout-uri:}") String logoutUri,
             @Value("${spring.security.oauth2.client.registration.keycloak.client-id}") String clientId,
-            @Value("${app.security.frontend-origin:http://localhost:4200}") String frontendOrigin) {
+            SecurityProperties securityProperties) {
         return (request, response, authentication) -> {
             if (!StringUtils.hasText(logoutUri)) {
                 response.sendRedirect("/");
@@ -137,7 +132,7 @@ public class KeycloakSecurityConfig {
             }
             UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(logoutUri)
                     .queryParam("client_id", clientId)
-                    .queryParam("post_logout_redirect_uri", frontendOrigin);
+                    .queryParam("post_logout_redirect_uri", securityProperties.resolvedFrontendOrigin());
             if (authentication != null && authentication.getPrincipal() instanceof OidcUser oidcUser) {
                 builder.queryParam("id_token_hint", oidcUser.getIdToken().getTokenValue());
             }

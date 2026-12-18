@@ -19,8 +19,9 @@ import com.raids.pkmn.pokemon.model.PokemonInfoRecord;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Test unitario de {@link PokemonDataLoader}: carga paginada del catálogo desde la PokeAPI
- * (con sprites derivados del id) y fallback al snapshot empaquetado cuando la API falla.
+ * Test unitario de {@link PokemonDataLoader}: el arranque carga el snapshot empaquetado
+ * sin llamadas de red y el refresco desde la PokeAPI reemplaza el catálogo al éxito o lo
+ * conserva al fallar (change speed-up-pokemon-catalog-loading).
  */
 class PokemonDataLoaderTest {
 
@@ -31,12 +32,28 @@ class PokemonDataLoaderTest {
 
     private PokemonDataLoader newLoader(RestClient.Builder builder) {
         return new PokemonDataLoader(new DefaultResourceLoader(), OBJECT_MAPPER,
-                "classpath:test-pokemons.json", "classpath:pokemon-types.json", 2,
+                new PokemonProperties(
+                        new PokemonProperties.Api(BASE_URL, 2, Duration.ofSeconds(2), Duration.ofSeconds(5), false),
+                        new PokemonProperties.Data("classpath:test-pokemons.json", "classpath:pokemon-types.json")),
                 builder.baseUrl(BASE_URL).build());
     }
 
     @Test
-    void loadsFullCatalogFromPokeApiWithPaginatedRequests() {
+    void loadsSnapshotAtStartupWithoutNetworkCalls() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        PokemonDataLoader loader = newLoader(builder);
+        loader.load();
+
+        assertThat(loader.getPokemons()).isNotEmpty();
+        assertThat(loader.getPokemons().get(0).name()).isEqualTo("bulbasaur");
+        assertThat(loader.getPokemons().get(0).types()).containsExactly("grass", "poison");
+        server.verify(); // el arranque no hace ninguna llamada HTTP
+    }
+
+    @Test
+    void refreshReplacesCatalogWithPokeApiData() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
@@ -58,6 +75,7 @@ class PokemonDataLoaderTest {
 
         PokemonDataLoader loader = newLoader(builder);
         loader.load();
+        loader.refreshFromPokeApi();
 
         List<PokemonInfoRecord> pokemons = loader.getPokemons();
         assertThat(pokemons).hasSize(3);
@@ -74,7 +92,7 @@ class PokemonDataLoaderTest {
     }
 
     @Test
-    void fallsBackToBundledSnapshotWhenPokeApiFails() {
+    void refreshFailureKeepsSnapshot() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
@@ -83,6 +101,7 @@ class PokemonDataLoaderTest {
 
         PokemonDataLoader loader = newLoader(builder);
         loader.load();
+        loader.refreshFromPokeApi();
 
         assertThat(loader.getPokemons()).isNotEmpty();
         assertThat(loader.getPokemons().get(0).name()).isEqualTo("bulbasaur");

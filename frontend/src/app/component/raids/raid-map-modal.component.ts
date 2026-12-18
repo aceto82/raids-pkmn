@@ -1,10 +1,19 @@
-import { Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
 import { Raid } from '../../models/raid';
+
+/**
+ * Contrato de datos del diálogo: única forma que puede tener el payload que
+ * `openMap` pasa a `RaidMapModalComponent`. El llamador lo construye con tipo
+ * explícito para que cualquier deriva de la forma se detecte en compilación.
+ */
+export interface RaidMapModalData {
+  raid: Raid;
+}
 
 /**
  * Modal con el mapa del gimnasio de una raid (change
@@ -15,6 +24,7 @@ import { Raid } from '../../models/raid';
 @Component({
   selector: 'app-raid-map-modal',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatDialogModule, MatButtonModule, MatIconModule],
   template: `
     <h2 mat-dialog-title class="modal-title">
@@ -84,7 +94,10 @@ import { Raid } from '../../models/raid';
 export class RaidMapModalComponent {
   private readonly dialogRef = inject(MatDialogRef<RaidMapModalComponent>);
   private readonly sanitizer = inject(DomSanitizer);
-  readonly raid = inject<Raid>(MAT_DIALOG_DATA);
+  private readonly modalData = inject<RaidMapModalData>(MAT_DIALOG_DATA);
+
+  /** Raid cuyo gimnasio se muestra en el modal. */
+  readonly raid = this.modalData.raid;
 
   /**
    * URL del mapa centrado en las coordenadas del gimnasio (bbox ~500 m define

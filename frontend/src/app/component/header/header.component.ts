@@ -1,15 +1,17 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
+import { RaidRealtimeService } from '../../service/raid-realtime.service';
 import { ThemeService } from '../../service/theme.service';
 import { environment } from '../../../environments/environment';
 
 /**
- * Cabecera de la aplicación: logotipo, toggle de tema claro/oscuro y cierre de
+ * Cabecera de la aplicación: logotipo, indicador de stream en tiempo real caído
+ * (change harden-sse-event-handling), toggle de tema claro/oscuro y cierre de
  * sesión. Aplica el fondo "fractal-glass" del rediseño
  * (change ui-redesign-dark-hybrid) en ambos temas: halos violeta + tiras
  * verticales con backdrop-blur y mix-blend-overlay, reproducidos en CSS puro
@@ -18,6 +20,7 @@ import { environment } from '../../../environments/environment';
 @Component({
   selector: 'app-header',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButtonModule, MatToolbarModule, MatIconModule, MatTooltipModule, RouterLink],
   template: `
     <mat-toolbar class="app-header">
@@ -45,6 +48,16 @@ import { environment } from '../../../environments/environment';
         <span class="brand-name">Raids PKMN</span>
       </div>
       <div class="header-actions">
+        @if (realtimeService.isOffline()) {
+          <span
+            class="connection-offline"
+            role="status"
+            matTooltip="Actualizaciones en tiempo real interrumpidas. Reintentando la conexión…"
+            aria-label="Actualizaciones en tiempo real interrumpidas; se está reintentando la conexión"
+          >
+            <mat-icon>wifi_off</mat-icon>
+          </span>
+        }
         <button mat-icon-button routerLink="/" matTooltip="Inicio" aria-label="Inicio">
           <mat-icon>home</mat-icon>
         </button>
@@ -116,6 +129,15 @@ import { environment } from '../../../environments/environment';
         z-index: 1;
       }
 
+      /* Indicador del stream de eventos caído (change harden-sse-event-handling). */
+      .connection-offline {
+        display: flex;
+        align-items: center;
+      }
+      .connection-offline mat-icon {
+        color: var(--mat-sys-on-surface-variant);
+      }
+
       /* Fractal-glass: ::before aporta los halos violeta; ::after las tiras
        verticales con blur y gradiente en mix-blend-overlay, como las 13 tiras
        del diseño. Los tintes viven en tokens por tema. */
@@ -165,6 +187,7 @@ import { environment } from '../../../environments/environment';
 })
 export class HeaderComponent {
   themeService = inject(ThemeService);
+  readonly realtimeService = inject(RaidRealtimeService);
 
   /**
    * Cierra la sesión llamando al endpoint de logout del backend. El backend
