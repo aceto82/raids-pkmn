@@ -2,6 +2,8 @@ package com.raids.pkmn.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -18,7 +20,7 @@ class ReturnUrlFilterTest {
 
     @Test
     void storesReturnUrlInSessionWhenOriginIsAllowed() throws Exception {
-        ReturnUrlFilter filter = new ReturnUrlFilter("http://localhost:4200");
+        ReturnUrlFilter filter = new ReturnUrlFilter(new SecurityProperties(List.of("http://localhost:4200"), null));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRequestURI(LOGIN_PATH);
@@ -34,7 +36,7 @@ class ReturnUrlFilterTest {
 
     @Test
     void doesNotStoreReturnUrlWhenOriginIsNotAllowed() throws Exception {
-        ReturnUrlFilter filter = new ReturnUrlFilter("http://localhost:4200");
+        ReturnUrlFilter filter = new ReturnUrlFilter(new SecurityProperties(List.of("http://localhost:4200"), null));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRequestURI(LOGIN_PATH);
@@ -49,7 +51,7 @@ class ReturnUrlFilterTest {
 
     @Test
     void doesNotStoreReturnUrlForNonLoginPath() throws Exception {
-        ReturnUrlFilter filter = new ReturnUrlFilter("http://localhost:4200");
+        ReturnUrlFilter filter = new ReturnUrlFilter(new SecurityProperties(List.of("http://localhost:4200"), null));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRequestURI("/api/v1/gyms");
@@ -64,7 +66,7 @@ class ReturnUrlFilterTest {
 
     @Test
     void doesNotStoreReturnUrlWhenParameterMissing() throws Exception {
-        ReturnUrlFilter filter = new ReturnUrlFilter("http://localhost:4200");
+        ReturnUrlFilter filter = new ReturnUrlFilter(new SecurityProperties(List.of("http://localhost:4200"), null));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRequestURI(LOGIN_PATH);
@@ -78,7 +80,8 @@ class ReturnUrlFilterTest {
 
     @Test
     void supportsMultipleAllowedOrigins() throws Exception {
-        ReturnUrlFilter filter = new ReturnUrlFilter("http://localhost:4200, http://localhost:3000");
+        ReturnUrlFilter filter =
+                new ReturnUrlFilter(new SecurityProperties(List.of("http://localhost:4200", "http://localhost:3000"), null));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRequestURI(LOGIN_PATH);

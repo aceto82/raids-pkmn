@@ -2,6 +2,7 @@ package com.raids.pkmn.raid.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -39,7 +40,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 
 import tools.jackson.databind.ObjectMapper;
 import com.raids.pkmn.gym.repository.GymJpaRepository;
-import com.raids.pkmn.niveles.repository.NivelJpaRepository;
+import com.raids.pkmn.level.repository.LevelJpaRepository;
 import com.raids.pkmn.raid.entity.Raid;
 import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
 import com.raids.pkmn.raid.repository.RaidJpaRepository;
@@ -56,7 +57,7 @@ import com.raids.pkmn.raid.service.RaidService;
  * {@code @Transactional} revierte cada caso y el gimnasio y el nivel se toman
  * del catálogo sembrado por Flyway.
  */
-@SpringBootTest(properties = "pokemon.api.base-url=http://127.0.0.1:1")
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
 @AutoConfigureMockMvc
 @Testcontainers
 @Transactional
@@ -89,7 +90,7 @@ class RaidControllerTest {
     private GymJpaRepository gymRepository;
 
     @Autowired
-    private NivelJpaRepository nivelRepository;
+    private LevelJpaRepository levelRepository;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -98,13 +99,13 @@ class RaidControllerTest {
         return gymRepository.findAll().get(0).getId();
     }
 
-    private UUID nivelId() {
-        return nivelRepository.findAll().get(0).getId();
+    private UUID levelId() {
+        return levelRepository.findAll().get(0).getId();
     }
 
     private RaidCreateRequest validRequest(OffsetDateTime raidTime) {
         return new RaidCreateRequest(gymId(), 150, "Mewtwo", List.of("psychic", "fighting"),
-                false, true, nivelId(), "yellow", false, 1, 2, raidTime);
+                false, true, levelId(), "yellow", false, 1, 2, raidTime);
     }
 
     private String json(Object body) throws Exception {
@@ -113,7 +114,7 @@ class RaidControllerTest {
 
     private Raid saveRaidDirectly(OffsetDateTime raidTime, String createdBy) {
         return raidRepository.save(new Raid(UUID.randomUUID(), gymId(), createdBy, 150, "Mewtwo",
-                "psychic,fighting", false, true, nivelId(), "yellow", false, 1, 2,
+                "psychic,fighting", false, true, levelId(), "yellow", false, 1, 2,
                 raidTime, OffsetDateTime.now()));
     }
 
@@ -126,19 +127,20 @@ class RaidControllerTest {
     }
 
     @Test
-    void listActiveReturnsCreatedRaidsWithGymNivelAndCounts() throws Exception {
+    void listActiveReturnsCreatedRaidsWithGymLevelAndCounts() throws Exception {
         RaidResponse created = raidService.create(validRequest(OffsetDateTime.now().plusHours(1)), "owner");
 
         byte[] body = mockMvc.perform(get("/api/v1/raids").with(AUTHENTICATED))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
 
-        // La suite corre sobre la base de desarrollo, que puede quedar con raids
-        // residuales de uso manual: se localiza la raid creada por su id en vez
-        // de asumir que la lista contiene una sola raid.
+        // La respuesta es una página paginada: se localiza la raid creada por su
+        // id dentro del contenido en vez de asumir que contiene una sola raid.
+        @SuppressWarnings("unchecked")
+        Map<String, Object> page = objectMapper.readValue(body, Map.class);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> raids =
-                (List<Map<String, Object>>) (List<?>) objectMapper.readValue(body, List.class);
+                (List<Map<String, Object>>) (List<?>) page.get("content");
         Map<String, Object> raid = raids.stream()
                 .filter(item -> created.id().toString().equals(String.valueOf(item.get("id"))))
                 .findFirst()
@@ -146,11 +148,29 @@ class RaidControllerTest {
 
         assertThat(raid.get("bossName")).isEqualTo("Mewtwo");
         assertThat(raid.get("gym")).isNotNull();
-        assertThat(raid.get("nivel")).isNotNull();
+        assertThat(raid.get("level")).isNotNull();
         assertThat(raid.get("confirmedCount")).isEqualTo(2);
         assertThat(raid.get("confirmedByMe")).isEqualTo(false);
         assertThat(raid.get("createdBy")).isEqualTo("owner");
         assertThat(raid.get("canDelete")).isEqualTo(false);
+    }
+
+    @Test
+    void listActiveCapsPageSizeAtSharedMaximum() throws Exception {
+        byte[] body = mockMvc.perform(get("/api/v1/raids").param("size", "1000").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> page = objectMapper.readValue(body, Map.class);
+
+        assertThat(page.get("pageSize")).isEqualTo(100);
+    }
+
+    @Test
+    void listActiveRejectsNegativePageParameter() throws Exception {
+        mockMvc.perform(get("/api/v1/raids").param("page", "-1").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest());
     }
 
     // --- Publicación validada (2.2) ---
@@ -187,11 +207,70 @@ class RaidControllerTest {
     }
 
     @Test
+    void createWithUnknownGymReturnsBadRequest() throws Exception {
+        RaidCreateRequest request = new RaidCreateRequest(UUID.randomUUID(), 150, "Mewtwo",
+                List.of("psychic"), false, false, levelId(), "yellow", false, 1, 2,
+                OffsetDateTime.now().plusHours(1));
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("gimnasio")));
+    }
+
+    @Test
+    void createWithUnknownLevelReturnsBadRequest() throws Exception {
+        RaidCreateRequest request = new RaidCreateRequest(gymId(), 150, "Mewtwo",
+                List.of("psychic"), false, false, UUID.randomUUID(), "yellow", false, 1, 2,
+                OffsetDateTime.now().plusHours(1));
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("nivel")));
+    }
+
+    @Test
     void createUnauthenticatedReturnsUnauthorized() throws Exception {
         mockMvc.perform(post("/api/v1/raids")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(validRequest(OffsetDateTime.now().plusHours(1)))))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void createRejectsWithConflictWhenUserReachesTheActiveRaidLimit() throws Exception {
+        // 19 raids activas sembradas directamente para el usuario autenticado.
+        OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
+        for (int minute = 0; minute < 19; minute++) {
+            saveRaidDirectly(raidTime.plusMinutes(minute), "test-user");
+        }
+
+        // La vigésima raid activa se crea con éxito.
+        byte[] createdBody = mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(validRequest(raidTime.plusMinutes(30)))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsByteArray();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> created = objectMapper.readValue(createdBody, Map.class);
+        String createdId = String.valueOf(created.get("id"));
+
+        // La vigésima primera se rechaza con 409 y un mensaje descriptivo.
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(validRequest(raidTime.plusMinutes(40)))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").isNotEmpty());
+
+        // Tras eliminar una raid propia se libera plaza y la nueva se crea.
+        mockMvc.perform(delete("/api/v1/raids/" + createdId).with(AUTHENTICATED))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(validRequest(raidTime.plusMinutes(50)))))
+                .andExpect(status().isCreated());
     }
 
     // --- Confirmación por usuario (2.3) ---

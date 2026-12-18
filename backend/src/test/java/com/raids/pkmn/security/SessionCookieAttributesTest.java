@@ -26,7 +26,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
  * que los atributos sólo son observables contra Tomcat embebido.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "pokemon.api.base-url=http://127.0.0.1:1")
+        properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
 @Testcontainers
 class SessionCookieAttributesTest {
 

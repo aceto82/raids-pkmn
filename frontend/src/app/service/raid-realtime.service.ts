@@ -1,4 +1,5 @@
-import { Injectable, OnDestroy, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
@@ -33,6 +34,7 @@ export class RaidRealtimeService implements OnDestroy {
 
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Eventos del dominio (raid_created, raid_attendance_changed, raid_deleted). */
   readonly events = new Subject<RaidRealtimeEvent>();
@@ -42,9 +44,14 @@ export class RaidRealtimeService implements OnDestroy {
   /** Estado de la conexión al stream (los errores de red los reintenta EventSource;
    * los errores HTTP, el backoff del servicio). */
   readonly isConnected = signal(false);
+  /** True cuando la conexión cayó después de haber estado activa al menos una vez
+   * (lo consume el header para mostrar el indicador; evita el parpadeo en la carga
+   * inicial, change harden-sse-event-handling, design D2). */
+  readonly isOffline = computed(() => this.hasConnected() && !this.isConnected());
 
   private source: EventSource | null = null;
-  private openedOnce = false;
+  /** Al menos una apertura exitosa del stream (la primera no es una reconexión). */
+  private readonly hasConnected = signal(false);
   private pendingNewRaids = 0;
   private batchTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -72,11 +79,11 @@ export class RaidRealtimeService implements OnDestroy {
       this.reconnectDelayMs = RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS;
       this.clearReconnectTimer();
       this.isConnected.set(true);
-      if (this.openedOnce) {
+      if (this.hasConnected()) {
         // Reconexión tras una caída: pueden faltar eventos ocurridos offline.
         this.resync.next();
       }
-      this.openedOnce = true;
+      this.hasConnected.set(true);
     };
     this.source.onerror = () => {
       this.isConnected.set(false);
@@ -132,7 +139,15 @@ export class RaidRealtimeService implements OnDestroy {
 
   private listen<T>(name: string, wrap: (data: T) => RaidRealtimeEvent): void {
     this.source?.addEventListener(name, (event: Event) => {
-      const payload = JSON.parse((event as MessageEvent).data as string) as T;
+      let payload: T;
+      try {
+        payload = JSON.parse((event as MessageEvent).data as string) as T;
+      } catch (error) {
+        // Evento malformado: se omite con un aviso; el stream y los demás
+        // eventos siguen su curso (change harden-sse-event-handling, design D1).
+        console.warn(`Evento SSE malformado '${name}': se omite`, error);
+        return;
+      }
       const realtimeEvent = wrap(payload);
       this.events.next(realtimeEvent);
       if (realtimeEvent.type === 'raid_created') {
@@ -166,6 +181,7 @@ export class RaidRealtimeService implements OnDestroy {
             { duration: 8000 },
           )
           .onAction()
+          .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe(() => this.router.navigate(['/raids']));
       }
     }, RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS);

@@ -69,7 +69,7 @@ class RaidCreateRequestValidationTest {
         body.put("bossTypes", List.of("dragon"));
         body.put("bossShiny", false);
         body.put("bossDark", false);
-        body.put("nivelId", UUID.randomUUID().toString());
+        body.put("levelId", UUID.randomUUID().toString());
         body.put("gymColor", "yellow");
         body.put("weatherBoosted", false);
         body.put("round", 1);

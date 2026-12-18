@@ -7,7 +7,7 @@ Exponer una API REST para consultar el catálogo de Pokémon y el detalle de cad
 ## Requirements
 
 ### Requirement: Listar Pokémon paginados y buscables
-El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de Pokémon, con filtrado opcional por nombre.
+El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de Pokémon, con filtrado opcional por nombre. El tamaño de página SHALL tener un tope máximo de 100 elementos: un `size` mayor se recorta al tope y la respuesta refleja el tamaño efectivo. Los parámetros de paginación inválidos (`page` o `size` negativos) SHALL rechazarse con HTTP 400 y un mensaje de error descriptivo.
 
 #### Scenario: Listar todos los Pokémon
 - **WHEN** un usuario autenticado realiza GET `/api/v1/pokemons?page=0&size=20`
@@ -29,6 +29,14 @@ El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de Pok�
 - **WHEN** un cliente sin sesión realiza GET `/api/v1/pokemons`
 - **THEN** la respuesta es HTTP 401 Unauthorized
 
+#### Scenario: Tamaño de página por encima del tope
+- **WHEN** un usuario autenticado realiza GET `/api/v1/pokemons?size=1000000`
+- **THEN** la respuesta es HTTP 200 con como máximo 100 elementos y los metadatos reflejan el tamaño de página efectivo (100)
+
+#### Scenario: Parámetros de paginación inválidos
+- **WHEN** un usuario autenticado realiza GET `/api/v1/pokemons?page=-1` o GET `/api/v1/pokemons?size=-5`
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la petición no se procesa
+
 ### Requirement: Obtener detalle de un Pokémon
 El sistema SHALL exponer un endpoint GET que devuelva el detalle de un Pokémon por su ID, incluyendo sus tipos y sus sprites normal y shiny derivados de las ilustraciones oficiales.
 
@@ -41,23 +49,34 @@ El sistema SHALL exponer un endpoint GET que devuelva el detalle de un Pokémon 
 - **THEN** la respuesta es HTTP 404 con un mensaje de error descriptivo
 
 ### Requirement: Catálogo de Pokémon desde PokeAPI
-El sistema SHALL cargar el catálogo de Pokémon desde la PokeAPI (`/api/v2/pokemon`) al arrancar la aplicación, incluyendo el Pokédex completo que la API devuelve (identificador numérico y nombre), y SHALL derivar las URLs de los sprites (normal y shiny) determinísticamente a partir del identificador.
+El sistema SHALL cargar el catálogo de Pokémon al arrancar la aplicación desde el snapshot empaquetado, sin depender de la red en el camino crítico del arranque, y SHALL refrescarlo de forma asíncrona desde la PokeAPI (`/api/v2/pokemon`) después del arranque, incluyendo el Pokédex completo que la API devuelve (identificador numérico y nombre). El sistema SHALL derivar las URLs de los sprites (normal y shiny) determinísticamente a partir del identificador.
 
 #### Scenario: Catálogo completo al arrancar
-- **WHEN** la aplicación arranca con la PokeAPI disponible
-- **THEN** el endpoint `/api/v1/pokemons` devuelve el catálogo completo de Pokémon obtenido de la PokeAPI, con una lista no vacía
+- **WHEN** la aplicación arranca
+- **THEN** el endpoint `/api/v1/pokemons` devuelve un catálogo no vacío obtenido del snapshot empaquetado, sin esperar a la PokeAPI
 
 #### Scenario: Sprites válidos derivados del id
 - **WHEN** un usuario autenticado consulta la lista o el detalle de un Pokémon del catálogo
 - **THEN** las URLs `front_default` y `front_shiny` apuntan a rutas existentes del repositorio de sprites de PokeAPI y corresponden al identificador del Pokémon
 
 #### Scenario: Fallback cuando PokeAPI no está disponible
-- **WHEN** la aplicación arranca y la PokeAPI no responde
-- **THEN** el sistema carga el snapshot de Pokémon empaquetado como fallback y el endpoint `/api/v1/pokemons` devuelve una lista no vacía sin fallar el arranque
+- **WHEN** la aplicación arranca y el refresco asíncrono desde la PokeAPI falla (API no disponible, lentitud o catálogo vacío)
+- **THEN** el sistema conserva el catálogo del snapshot empaquetado y el endpoint `/api/v1/pokemons` sigue devolviendo una lista no vacía sin fallar
+
+#### Scenario: Refresco asíncrono desde la PokeAPI
+- **WHEN** la aplicación ha arrancado y la PokeAPI está disponible
+- **THEN** el catálogo en memoria se actualiza de forma atómica con el Pokédex completo obtenido de la PokeAPI y el endpoint devuelve ese catálogo
 
 #### Scenario: Búsqueda y detalle sin cambios
 - **WHEN** un usuario autenticado realiza GET `/api/v1/pokemons?search=<texto>` o GET `/api/v1/pokemons/{id}`
 - **THEN** la respuesta mantiene el comportamiento actual: filtrado por nombre sin distinguir mayúsculas y detalle con sprites, con 404 para identificadores inexistentes
+
+### Requirement: Propagación del catálogo refrescado
+El sistema SHALL servir el catálogo de Pokémon refrescado desde la PokeAPI a todos sus consumidores (búsqueda y detalle de Pokémon, y resolución de los sprites de los jefes de las raids) sin requerir el reinicio de la aplicación.
+
+#### Scenario: Consumidores sirven el catálogo refrescado
+- **WHEN** el refresco asíncrono reemplaza de forma atómica el catálogo en memoria tras el arranque
+- **THEN** la búsqueda, el detalle de Pokémon y la resolución de sprites de raids sirven el catálogo refrescado sin que sea necesario reiniciar la aplicación
 
 ### Requirement: Tipos de Pokémon desde mapeo estático
 El sistema SHALL incorporar los tipos de cada Pokémon a partir de un mapeo estático `id→tipos` empaquetado como recurso de la aplicación y SHALL incluirlos en las respuestas de lista y detalle. El snapshot de fallback empaquetado SHALL incluir igualmente los tipos.

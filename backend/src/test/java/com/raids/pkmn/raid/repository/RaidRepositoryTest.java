@@ -11,12 +11,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.TestPropertySource;
 
 import com.raids.pkmn.gym.entity.Gym;
 import com.raids.pkmn.gym.repository.GymJpaRepository;
-import com.raids.pkmn.niveles.entity.Nivel;
-import com.raids.pkmn.niveles.repository.NivelJpaRepository;
+import com.raids.pkmn.level.entity.Level;
+import com.raids.pkmn.level.repository.LevelJpaRepository;
 import com.raids.pkmn.raid.entity.Raid;
 import com.raids.pkmn.raid.entity.RaidConfirmation;
 
@@ -44,22 +46,22 @@ class RaidRepositoryTest {
     private GymJpaRepository gymRepository;
 
     @Autowired
-    private NivelJpaRepository nivelRepository;
+    private LevelJpaRepository levelRepository;
 
     private UUID gymId;
-    private UUID nivelId;
+    private UUID levelId;
 
     @BeforeEach
     void setUp() {
         confirmationRepository.deleteAll();
         raidRepository.deleteAll();
         gymId = gymRepository.save(new Gym(UUID.randomUUID(), "Gym Test", "Calle 1", "Barrancabermeja", 7.06, -73.85)).getId();
-        nivelId = nivelRepository.save(new Nivel(UUID.randomUUID(), "Nivel 5", "icono", "A", 5)).getId();
+        levelId = levelRepository.save(new Level(UUID.randomUUID(), "Nivel 5", "icono", "A", 5)).getId();
     }
 
     private Raid raid(String raidTimeIso) {
         return new Raid(UUID.randomUUID(), gymId, "creator", 150, "Mewtwo", "psychic,fighting",
-                false, true, nivelId, "yellow", false, 1, 3,
+                false, true, levelId, "yellow", false, 1, 3,
                 OffsetDateTime.parse(raidTimeIso), OffsetDateTime.now());
     }
 
@@ -75,7 +77,7 @@ class RaidRepositoryTest {
         assertThat(found.getBossTypes()).isEqualTo("psychic,fighting");
         assertThat(found.isBossDark()).isTrue();
         assertThat(found.isBossShiny()).isFalse();
-        assertThat(found.getNivelId()).isEqualTo(nivelId);
+        assertThat(found.getLevelId()).isEqualTo(levelId);
         assertThat(found.getGymColor()).isEqualTo("yellow");
         assertThat(found.isWeatherBoosted()).isFalse();
         assertThat(found.getRound()).isEqualTo(1);
@@ -92,10 +94,35 @@ class RaidRepositoryTest {
         // Inactiva: hace más de 20 minutos.
         raidRepository.save(raid(now.minusMinutes(21).toString()));
 
-        List<Raid> active = raidRepository.findByRaidTimeAfter(now.minusMinutes(20));
+        Page<Raid> active = raidRepository.findByRaidTimeAfter(now.minusMinutes(20), PageRequest.of(0, 10));
 
-        assertThat(active).hasSize(2);
-        assertThat(active).allSatisfy(r -> assertThat(r.getRaidTime()).isAfter(now.minusMinutes(20)));
+        assertThat(active.getTotalElements()).isEqualTo(2);
+        assertThat(active.getContent())
+                .allSatisfy(r -> assertThat(r.getRaidTime()).isAfter(now.minusMinutes(20)));
+    }
+
+    @Test
+    void findByRaidTimeAfterIsOrderedByRaidTimeAscAndPaginates() {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        // Tres raids activas con horas establecidas distintas: +60, +30 y +10 minutos.
+        raidRepository.save(raid(now.plusMinutes(60).toString()));
+        raidRepository.save(raid(now.plusMinutes(30).toString()));
+        raidRepository.save(raid(now.plusMinutes(10).toString()));
+
+        Page<Raid> firstPage = raidRepository.findByRaidTimeAfter(now.minusMinutes(20), PageRequest.of(0, 2));
+
+        assertThat(firstPage.getTotalElements()).isEqualTo(3);
+        assertThat(firstPage.getTotalPages()).isEqualTo(2);
+        assertThat(firstPage.getContent()).hasSize(2);
+        // Orden ascendente por raid_time: la más próxima primero.
+        assertThat(firstPage.getContent().get(0).getRaidTime())
+                .isBefore(firstPage.getContent().get(1).getRaidTime());
+
+        Page<Raid> secondPage = raidRepository.findByRaidTimeAfter(now.minusMinutes(20), PageRequest.of(1, 2));
+
+        assertThat(secondPage.getContent()).hasSize(1);
+        assertThat(secondPage.getContent().get(0).getRaidTime())
+                .isAfter(firstPage.getContent().get(1).getRaidTime());
     }
 
     @Test

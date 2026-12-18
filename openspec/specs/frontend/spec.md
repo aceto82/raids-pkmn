@@ -53,6 +53,10 @@ Las opciones del selector "Color del gimnasio" SHALL mostrarse sin emojis (solo 
 
 Los campos "Ronda" y "Cantidad confirmados" SHALL tener valor por defecto 1, SHALL admitir solo números enteros dentro de sus rangos válidos y SHALL rechazar texto; un valor inválido SHALL impedir generar el texto y mostrar un mensaje de error junto al campo.
 
+El campo "Hora" SHALL admitir únicamente valores con formato `HH:MM`; un valor que no cumpla el formato SHALL marcar el campo como inválido, mostrar un mensaje de error junto al campo e impedir generar el texto y publicar la raid, sin convertir el valor inválido en una hora por defecto.
+
+Si la carga del catálogo de niveles falla, la app SHALL informar al usuario del error en lugar de mostrar el selector de nivel vacío sin aviso.
+
 #### Scenario: Campo de jefe con búsqueda
 - **WHEN** el usuario escribe un nombre en el campo de jefe
 - **THEN** la app muestra una lista de Pokémon buscables por nombre y permite seleccionar uno
@@ -92,6 +96,15 @@ Los campos "Ronda" y "Cantidad confirmados" SHALL tener valor por defecto 1, SHA
 #### Scenario: Ronda y confirmados no admiten texto
 - **WHEN** el usuario intenta introducir texto o letras en "Ronda" o "Cantidad confirmados" (escribiendo o pegando)
 - **THEN** el campo rechaza el valor no numérico, se marca como inválido y el botón "Generar formato" permanece deshabilitado
+
+#### Scenario: Hora con formato inválido
+- **WHEN** el campo "Hora" contiene un valor que no cumple el formato `HH:MM` (por ejemplo, un navegador sin soporte de `type="time"` o un valor pegado)
+- **THEN** el campo se marca como inválido, se muestra un mensaje de error y los botones "Generar formato" y "Publicar raid" permanecen deshabilitados
+
+#### Scenario: Fallo al cargar el catálogo de niveles
+- **WHEN** la petición del catálogo de niveles falla
+- **THEN** la app informa al usuario del error en lugar de dejar el selector de nivel vacío sin aviso
+
 ### Requirement: Generar texto formateado de la raid
 El sistema SHALL generar un texto formateado con la información de la raid a partir de los datos del formulario, listo para copiar y compartir.
 
@@ -341,7 +354,7 @@ El sistema SHALL mostrar la card del jefe seleccionado siguiendo el diseño de r
 - **THEN** la zona de la card muestra el estado vacío existente (icono y mensaje "Selecciona un jefe de incursión")
 
 ### Requirement: Publicar la raid desde el formulario
-El sistema SHALL agregar al formulario de la raid un botón "Publicar raid" que guarde la raid en el backend y navegue a la pantalla de raids. El botón SHALL permanecer deshabilitado mientras el formulario sea inválido, igual que "Generar formato". Si el backend rechaza la publicación (por ejemplo, horario inválido), la app SHALL mostrar el mensaje de error sin navegar. El flujo de generar texto y copiar al portapapeles se mantiene intacto.
+El sistema SHALL agregar al formulario de la raid un botón "Publicar raid" que guarde la raid en el backend y navegue a la pantalla de raids. El botón SHALL permanecer deshabilitado mientras el formulario sea inválido, igual que "Generar formato". Si el backend rechaza la publicación (por ejemplo, horario inválido), la app SHALL mostrar el mensaje de error sin navegar. Al terminar la petición —con éxito o con error— el botón SHALL volver a su estado normal, de modo que no quede bloqueado indefinidamente si la navegación posterior a una publicación exitosa fallara. El flujo de generar texto y copiar al portapapeles se mantiene intacto.
 
 #### Scenario: Publicar raid válida
 - **WHEN** el usuario completa el formulario válidamente y pulsa "Publicar raid"
@@ -355,12 +368,20 @@ El sistema SHALL agregar al formulario de la raid un botón "Publicar raid" que 
 - **WHEN** el formulario tiene campos inválidos o incompletos
 - **THEN** el botón "Publicar raid" permanece deshabilitado
 
+#### Scenario: Navegación fallida tras publicar
+- **WHEN** la publicación tiene éxito pero la navegación a la pantalla de raids falla
+- **THEN** el botón "Publicar raid" vuelve a su estado normal y el usuario puede reintentar la acción
+
 ### Requirement: Pantalla de raids convocadas
-El sistema SHALL exponer una nueva pantalla `/raids`, accesible desde la navegación principal, que liste las raids activas obtenidas del backend. Cada raid SHALL mostrarse en una tarjeta que combina el diseño de las tarjetas de Pokémon y de gimnasios, incluyendo: imagen y nombre del jefe (con indicadores shiny/oscuro), nivel, nombre y dirección del gimnasio, hora establecida y cantidad de confirmados. Cuando no haya raids activas, la pantalla SHALL mostrar un estado vacío con un mensaje claro.
+El sistema SHALL exponer una pantalla `/raids`, accesible desde la navegación principal, que liste las raids activas del backend con paginación en servidor (`page` y `size`) y un paginador. Cada raid SHALL mostrarse en una tarjeta con jefe (imagen, nombre, indicadores shiny/oscuro), nivel, gimnasio (nombre y dirección), hora y confirmados. Sin raids activas SHALL mostrarse un estado vacío. Los eventos del stream SSE SHALL seguir actualizando la lista visible sin recargar la pantalla.
 
 #### Scenario: Ver raids activas
 - **WHEN** un usuario autenticado abre la pantalla de raids
-- **THEN** la app muestra una tarjeta por cada raid activa con sus datos principales
+- **THEN** la app muestra una tarjeta por cada raid activa de la primera página con sus datos principales y un paginador si hay más de una página
+
+#### Scenario: Navegar entre páginas de raids
+- **WHEN** un usuario pulsa en la página siguiente del paginador de raids
+- **THEN** la app consulta el backend con la nueva página y muestra sus raids activas
 
 #### Scenario: Sin raids activas
 - **WHEN** la pantalla de raids se abre y no hay raids activas
@@ -478,3 +499,88 @@ al desplegar.
 #### Scenario: Llamadas a la API same-origin bajo el placeholder de producción
 - **WHEN** la aplicación construida en modo producción realiza llamadas a la API
 - **THEN** las URLs se resuelven como rutas relativas sobre el mismo origen, sin ningún origen absoluto de desarrollo
+
+### Requirement: Redirección de rutas desconocidas
+La aplicación SHALL redirigir cualquier URL que no corresponda a una ruta registrada a la página de inicio, en lugar de mostrar una página en blanco sin contenido ni mensaje.
+
+#### Scenario: URL inválida navega al inicio
+- **WHEN** el usuario navega a una URL que no coincide con ninguna ruta registrada (por ejemplo `/ruta-inexistente`)
+- **THEN** la aplicación lo redirige a la página de inicio y muestra el listado de gimnasios
+
+#### Scenario: Ruta raíz sin cambios
+- **WHEN** el usuario navega a la ruta raíz
+- **THEN** la aplicación muestra el listado de gimnasios, igual que antes de la redirección de rutas desconocidas
+
+### Requirement: Consistencia de la búsqueda de Pokémon
+La búsqueda de Pokémon por nombre SHALL mostrar exclusivamente los resultados de la última consulta enviada: una respuesta de una consulta anterior nunca SHALL sobrescribir los resultados de una consulta más reciente. El componente SHALL liberar sus suscripciones a servicios cuando se destruya, sin emitir resultados ni eventos posteriores a la destrucción.
+
+#### Scenario: Respuesta vieja no sobrescribe a la nueva
+- **GIVEN** el usuario escribe un término de búsqueda y se envía una consulta
+- **WHEN** el usuario escribe un segundo término y la respuesta de la primera consulta llega después que la del segundo
+- **THEN** los resultados mostrados corresponden a la segunda consulta y no a la primera
+
+#### Scenario: Sin suscripciones huérfanas tras la destrucción
+- **GIVEN** el componente de búsqueda está en uso con una consulta pendiente
+- **WHEN** el componente se destruye antes de que llegue la respuesta
+- **THEN** no se actualiza ningún estado ni se emite ningún evento por esa respuesta
+
+### Requirement: Limpieza al destruir del estado async del listado de gimnasios
+
+El sistema SHALL cancelar las búsquedas y peticiones pendientes del listado de gimnasios cuando el usuario abandona la pantalla antes de que se resuelvan, sin realizar peticiones huérfanas ni actualizar el estado después de la destrucción del componente.
+
+#### Scenario: Navegación durante una búsqueda debounced pendiente
+
+- **WHEN** el usuario escribe un término de búsqueda en el listado de gimnasios y navega a otra pantalla antes de que expire el debounce
+- **THEN** el sistema no dispara la petición de búsqueda pendiente ni actualiza ningún estado tras la destrucción del componente
+
+#### Scenario: Respuesta en vuelo al abandonar el listado
+
+- **WHEN** el usuario navega a otra pantalla mientras una petición del listado de gimnasios está en vuelo
+- **THEN** el sistema descarta la respuesta sin actualizar la lista ni los estados de carga o error después de la destrucción del componente
+
+### Requirement: Iconos autohospedados
+
+Los iconos de la interfaz SHALL servirse desde el propio bundle de la aplicación (fuente autohospedada), sin depender de CDN externos en runtime. La app NO SHALL cargar fuentes de iconos desde dominios de terceros, y los iconos SHALL renderizarse con la misma semántica visual que antes (glyphs de Material Symbols).
+
+#### Scenario: Iconos sin acceso a externos
+
+- **WHEN** la aplicación se carga en un entorno sin acceso a dominios externos de fuentes
+- **THEN** todos los iconos de la interfaz se renderizan correctamente desde la fuente autohospedada en el bundle
+
+#### Scenario: Sin peticiones a CDN de fuentes
+
+- **WHEN** se carga cualquier página de la aplicación
+- **THEN** no se realiza ninguna petición a CDN externos para fuentes de iconos
+
+### Requirement: Tolerancia a eventos malformados del stream de eventos
+
+El sistema SHALL procesar los eventos del stream SSE de forma tolerante: si un evento llega con un payload que no puede interpretarse (datos no válidos o forma inesperada), la app SHALL omitir ese evento y registrar un aviso, sin interrumpir la conexión ni el procesamiento de los eventos posteriores.
+
+#### Scenario: Evento con payload inválido
+
+- **WHEN** el stream entrega un evento cuyos datos no son un JSON válido
+- **THEN** la app registra un aviso, omite ese evento y mantiene la conexión
+
+#### Scenario: Eventos posteriores siguen funcionando
+
+- **WHEN** después de omitir un evento malformado llega un evento válido del stream
+- **THEN** la app lo procesa con normalidad (p. ej. actualiza la lista de raids o muestra la notificación)
+
+### Requirement: Indicador visual del estado de la conexión en tiempo real
+
+Cuando la conexión al stream de eventos no está activa después de haberse establecido al menos una vez, la app SHALL informar visualmente al usuario de que las actualizaciones en tiempo real están interrumpidas y de que se está intentando restablecer la conexión. El indicador SHALL desaparecer al restablecerse la conexión.
+
+#### Scenario: La conexión cae tras haber estado activa
+
+- **WHEN** la conexión al stream de eventos se cae después de haberse establecido
+- **THEN** la app muestra un indicador visual informando de que las actualizaciones en tiempo real están interrumpidas
+
+#### Scenario: Sin parpadeo en la carga inicial
+
+- **WHEN** la app carga por primera vez y la conexión al stream aún no se ha establecido
+- **THEN** la app no muestra el indicador (evita parpadeo antes del primer intento de conexión)
+
+#### Scenario: La conexión se restablece
+
+- **WHEN** la conexión al stream de eventos se restablece tras una caída
+- **THEN** el indicador visual desaparece

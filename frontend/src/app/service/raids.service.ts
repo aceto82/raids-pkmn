@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResourceRequest } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
@@ -14,9 +14,15 @@ export class RaidsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.backendUrl;
 
-  /** Raids activas (hora establecida + 20 minutos posterior a ahora). */
-  listRaids(): Observable<Raid[]> {
-    return this.http.get<Raid[]>(`${this.baseUrl}/api/v1/raids`);
+  /**
+   * Raids activas (hora establecida + 20 minutos posterior a ahora) paginadas
+   * en servidor (change unify-naming-and-harden-raids). Se expone como descriptor
+   * de petición para que `RaidsComponent` lo lea con `httpResource()` (change
+   * migrate-async-state-to-resource).
+   */
+  listRaidsRequest(page: number, size: number): HttpResourceRequest {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return { url: `${this.baseUrl}/api/v1/raids`, params };
   }
 
   /**

@@ -11,6 +11,29 @@ body {
 }
 
 /*
+ * Iconos autohospedados (change harden-gym-component-and-selfhost-icons).
+ * El registro de iconos de Angular Material añade la clase `material-symbols-outlined`
+ * a cada <mat-icon> (ligaduras), así que la familia y las ligaduras se definen aquí con
+ * la fuente servida desde el bundle (@fontsource/material-symbols-outlined) en lugar de
+ * cargarla del CDN de Google Fonts. `.mat-icon` cubre cualquier <mat-icon> sin clase de
+ * font set.
+ */
+.material-symbols-outlined,
+.mat-icon {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
  * Variables CSS compartidas del rediseño UI (change redesign-ui-frontend).
  * Los componentes las consumen desde sus styles inline para mantener
  * consistencia de radios, elevaciones y transiciones.

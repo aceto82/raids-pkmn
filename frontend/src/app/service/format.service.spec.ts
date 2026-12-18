@@ -1,6 +1,6 @@
 import { FormatService, formatTime12h, buildMapUrl, weatherBoostIcons } from './format.service';
 import { Gym } from '../models/gym';
-import { Nivel } from '../models/nivel';
+import { Level } from '../models/level';
 import { RaidFormData } from '../models/raid-form';
 
 describe('FormatService', () => {
@@ -14,11 +14,11 @@ describe('FormatService', () => {
     coordinates: { latitude: 40.4153, longitude: -3.6845 },
   };
 
-  const nivel: Nivel = {
+  const level: Level = {
     id: '3996a99c-2151-50b0-b8a6-108de0bd3c61',
-    descripcion: 'Máxima',
-    icono: '🥇',
-    estado: 'A',
+    description: 'Máxima',
+    icon: '🥇',
+    status: 'A',
   };
 
   const baseData: RaidFormData = {
@@ -26,7 +26,7 @@ describe('FormatService', () => {
     bossName: 'Charizard',
     bossTypes: [],
     bossShiny: false,
-    bossOscuro: false,
+    bossDark: false,
     levelId: '3996a99c-2151-50b0-b8a6-108de0bd3c61',
     gymColor: 'yellow',
     weatherBoosted: false,
@@ -49,7 +49,7 @@ describe('FormatService', () => {
         confirmed: 3,
       };
 
-      const text = service.buildFormat(data, gym, nivel);
+      const text = service.buildFormat(data, gym, level);
 
       expect(text).toBe(
         [
@@ -72,7 +72,7 @@ describe('FormatService', () => {
       const text = service.buildFormat(
         { ...baseData, weatherBoosted: true, bossTypes: ['fire'] },
         gym,
-        nivel,
+        level,
       );
 
       expect(text).not.toContain('Clima:');
@@ -80,7 +80,7 @@ describe('FormatService', () => {
     });
 
     it('omite las secciones opcionales cuando no están activas', () => {
-      const text = service.buildFormat(baseData, gym, nivel);
+      const text = service.buildFormat(baseData, gym, level);
 
       expect(text).toContain('Coordenadas: 40.4153, -3.6845');
       expect(text).toContain('Confirma tu asistencia');
@@ -91,22 +91,22 @@ describe('FormatService', () => {
     });
 
     it('incluye el sufijo " oscuro" cuando el jefe es oscuro', () => {
-      const text = service.buildFormat({ ...baseData, bossOscuro: true }, gym, nivel);
+      const text = service.buildFormat({ ...baseData, bossDark: true }, gym, level);
 
       expect(text).toContain('Jefe: Charizard oscuro');
     });
 
     it('incluye "✨" cuando el jefe es shiny', () => {
-      const text = service.buildFormat({ ...baseData, bossShiny: true }, gym, nivel);
+      const text = service.buildFormat({ ...baseData, bossShiny: true }, gym, level);
 
       expect(text).toContain('Jefe: Charizard ✨');
     });
 
     it('combinan oscuro y shiny', () => {
       const text = service.buildFormat(
-        { ...baseData, bossOscuro: true, bossShiny: true },
+        { ...baseData, bossDark: true, bossShiny: true },
         gym,
-        nivel,
+        level,
       );
 
       expect(text).toContain('Jefe: Charizard oscuro ✨');
@@ -116,7 +116,7 @@ describe('FormatService', () => {
       const text = service.buildFormat(
         { ...baseData, weatherBoosted: true, bossTypes: ['fire'] },
         gym,
-        nivel,
+        level,
       );
 
       expect(text).toContain('Jefe: Charizard ⬆️☀️');
@@ -126,7 +126,7 @@ describe('FormatService', () => {
       const text = service.buildFormat(
         { ...baseData, weatherBoosted: true, bossTypes: ['water', 'psychic'] },
         gym,
-        nivel,
+        level,
       );
 
       expect(text).toContain('Jefe: Charizard ⬆️🌧️🌬️');
@@ -136,7 +136,7 @@ describe('FormatService', () => {
       const text = service.buildFormat(
         { ...baseData, weatherBoosted: true, bossTypes: ['fire', 'grass'] },
         gym,
-        nivel,
+        level,
       );
 
       expect(text).toContain('Jefe: Charizard ⬆️☀️');
@@ -144,7 +144,7 @@ describe('FormatService', () => {
     });
 
     it('no añade símbolos de clima cuando el checkbox está inactivo', () => {
-      const text = service.buildFormat({ ...baseData, bossTypes: ['fire'] }, gym, nivel);
+      const text = service.buildFormat({ ...baseData, bossTypes: ['fire'] }, gym, level);
 
       expect(text).toContain('Jefe: Charizard');
       expect(text).not.toContain('⬆️');
@@ -154,26 +154,26 @@ describe('FormatService', () => {
       const text = service.buildFormat(
         {
           ...baseData,
-          bossOscuro: true,
+          bossDark: true,
           bossShiny: true,
           weatherBoosted: true,
           bossTypes: ['ice'],
         },
         gym,
-        nivel,
+        level,
       );
 
       expect(text).toContain('Jefe: Charizard oscuro ✨ ⬆️❄️');
     });
 
     it('usa el emoji correcto según el color del gimnasio', () => {
-      expect(service.buildFormat({ ...baseData, gymColor: 'blue' }, gym, nivel)).toContain(
+      expect(service.buildFormat({ ...baseData, gymColor: 'blue' }, gym, level)).toContain(
         'Gimnasio: Gimnasio Central 💙',
       );
-      expect(service.buildFormat({ ...baseData, gymColor: 'red' }, gym, nivel)).toContain(
+      expect(service.buildFormat({ ...baseData, gymColor: 'red' }, gym, level)).toContain(
         'Gimnasio: Gimnasio Central ❤',
       );
-      expect(service.buildFormat({ ...baseData, gymColor: 'white' }, gym, nivel)).toContain(
+      expect(service.buildFormat({ ...baseData, gymColor: 'white' }, gym, level)).toContain(
         'Gimnasio: Gimnasio Central 🤍',
       );
     });

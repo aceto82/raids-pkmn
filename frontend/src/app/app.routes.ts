@@ -1,12 +1,20 @@
 import { Routes } from '@angular/router';
 
-import { GymComponent } from './component/gym/gym.component';
-import { GymsComponent } from './component/gyms/gyms.component';
-import { RaidsComponent } from './component/raids/raids.component';
 import { gymSelectedGuard } from './gym-selected.guard';
 
 export const routes: Routes = [
-  { path: '', component: GymsComponent },
-  { path: 'formato', component: GymComponent, canActivate: [gymSelectedGuard] },
-  { path: 'raids', component: RaidsComponent },
+  {
+    path: '',
+    loadComponent: () => import('./component/gyms/gyms.component').then((m) => m.GymsComponent),
+  },
+  {
+    path: 'formato',
+    loadComponent: () => import('./component/gym/gym.component').then((m) => m.GymComponent),
+    canActivate: [gymSelectedGuard],
+  },
+  {
+    path: 'raids',
+    loadComponent: () => import('./component/raids/raids.component').then((m) => m.RaidsComponent),
+  },
+  { path: '**', redirectTo: '' },
 ];

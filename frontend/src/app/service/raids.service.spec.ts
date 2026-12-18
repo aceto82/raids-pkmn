@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpParams, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { environment } from '../../environments/environment';
@@ -28,7 +28,7 @@ describe('RaidsService', () => {
     bossShiny: false,
     bossDark: true,
     sprites: { front_default: 'https://sprite/front.png', front_shiny: 'https://sprite/shiny.png' },
-    nivel: { id: 'nivel-5', descripcion: 'Nivel 5', icono: 'star', estado: 'A' },
+    level: { id: 'nivel-5', description: 'Nivel 5', icon: 'star', status: 'A' },
     gymColor: 'yellow',
     weatherBoosted: false,
     round: 1,
@@ -46,7 +46,7 @@ describe('RaidsService', () => {
     bossTypes: ['psychic', 'fighting'],
     bossShiny: false,
     bossDark: true,
-    nivelId: 'nivel-5',
+    levelId: 'nivel-5',
     gymColor: 'yellow',
     weatherBoosted: false,
     round: 1,
@@ -66,14 +66,14 @@ describe('RaidsService', () => {
     httpMock.verify();
   });
 
-  it('listRaids consulta GET /api/v1/raids y devuelve la lista', () => {
-    let result: Raid[] | undefined;
-    service.listRaids().subscribe((raids) => (result = raids));
+  it('listRaidsRequest describe el GET /api/v1/raids paginado', () => {
+    const descriptor = service.listRaidsRequest(0, 8);
 
-    const req = httpMock.expectOne(`${environment.backendUrl}/api/v1/raids`);
-    expect(req.request.method).toBe('GET');
-    req.flush([raid]);
-    expect(result).toEqual([raid]);
+    expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/raids`);
+    expect(descriptor.method).toBeUndefined();
+    const params = descriptor.params as HttpParams;
+    expect(params.get('page')).toBe('0');
+    expect(params.get('size')).toBe('8');
   });
 
   it('createRaid envía el cuerpo a POST /api/v1/raids', () => {

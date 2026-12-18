@@ -1,18 +1,36 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
 
 import { GymComponent } from './gym.component';
 import { GymSelectionService } from '../../service/gym-selection.service';
-import { NivelesService } from '../../service/niveles.service';
+import { LevelService } from '../../service/level.service';
 import { PokemonsService } from '../../service/pokemons.service';
 import { RaidsService } from '../../service/raids.service';
 import { Router } from '@angular/router';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Gym } from '../../models/gym';
-import { Nivel } from '../../models/nivel';
+import { Level } from '../../models/level';
 import { RaidCreateRequest, toIsoWithOffset } from '../../models/raid';
+
+/**
+ * Crea el fixture, resuelve la petición del catálogo de niveles que dispara
+ * `httpResource` al crearse y deja el template al día: la entrega de la respuesta
+ * viaja en un microtask, no es síncrona.
+ */
+async function createFixtureWithLevels(levels: Level[]): Promise<ComponentFixture<GymComponent>> {
+  const fixture = TestBed.createComponent(GymComponent);
+  fixture.detectChanges();
+  TestBed.inject(HttpTestingController)
+    .expectOne((request) => request.url.endsWith('/api/v1/levels'))
+    .flush(levels);
+  await Promise.resolve();
+  fixture.detectChanges();
+  return fixture;
+}
 
 describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
   const gym: Gym = {
@@ -23,19 +41,32 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
     coordinates: { latitude: 7, longitude: -73 },
   };
 
-  const nivel: Nivel = { id: 'nivel-3', descripcion: 'Nivel 3', icono: 'star', estado: 'A' };
+  const level: Level = { id: 'nivel-3', description: 'Nivel 3', icon: 'star', status: 'A' };
+
+  let httpMock: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [GymComponent],
       providers: [
-        { provide: NivelesService, useValue: { getNiveles: () => of([nivel]) } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          // GymComponent y PokemonSearchComponent leen con `httpResource`: el mock solo
+          // aporta los descriptores de petición y la respuesta se resuelve con HttpTestingController.
+          provide: LevelService,
+          useValue: { getLevelsRequest: () => ({ url: '/api/v1/levels' }) },
+        },
         {
           provide: PokemonsService,
           useValue: {
-            searchPokemons: () =>
-              of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
-            getPokemon: () => of(null),
+            // PokemonSearchComponent lee el catálogo con `httpResource`: el mock solo
+            // necesita proveer los descriptores de petición del servicio real.
+            searchPokemonsRequest: (search: string) => ({
+              url: '/api/v1/pokemons',
+              params: { search, page: 0, size: 20 },
+            }),
+            getPokemonRequest: (id: number) => ({ url: `/api/v1/pokemons/${id}` }),
           },
         },
         { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
@@ -46,6 +77,7 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
       ],
     });
     TestBed.inject(GymSelectionService).select(gym);
+    httpMock = TestBed.inject(HttpTestingController);
   });
 
   it('muestra el clima como checkbox dentro de la card del jefe, junto a Shiny y Oscuro', () => {
@@ -114,9 +146,39 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
     expect(fixture.nativeElement.querySelector('.boss-name')?.textContent?.trim()).toBe('Pikachu');
   });
 
-  it('el aviso de copiado incluye la acción Cerrar', () => {
+  it('carga los niveles en el selector y cancela la petición al destruir el componente', async () => {
+    const pending = TestBed.createComponent(GymComponent);
+    pending.detectChanges();
+    const request = httpMock.expectOne((r) => r.url.endsWith('/api/v1/levels'));
+    expect(request.cancelled).toBeFalse();
+
+    // El usuario abandona la pantalla antes de que responda: no queda petición huérfana.
+    pending.destroy();
+    expect(request.cancelled).toBeTrue();
+
+    const fixture = await createFixtureWithLevels([level]);
+    // Las opciones del `mat-select` se renderizan de forma lazy al abrirse; la señal que
+    // las alimenta es la que prueba que el recurso entregó el catálogo.
+    expect(fixture.componentInstance.levels()).toEqual([level]);
+  });
+
+  it('informa al usuario cuando la carga del catálogo de niveles falla', async () => {
     const fixture = TestBed.createComponent(GymComponent);
     fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url.endsWith('/api/v1/levels'))
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    const alert = fixture.nativeElement.querySelector('.levels-error');
+    expect(alert).toBeTruthy();
+    expect(alert.textContent).toContain('No se pudieron cargar los niveles');
+    expect(fixture.componentInstance.levels()).toEqual([]);
+  });
+
+  it('el aviso de copiado incluye la acción Cerrar', async () => {
+    const fixture = await createFixtureWithLevels([level]);
     const component = fixture.componentInstance;
     component.onPokemonSelected({
       id: 25,
@@ -124,7 +186,7 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
       types: ['electric'],
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
     } as never);
-    component.levelIdControl.setValue(nivel.id);
+    component.levelIdControl.setValue(level.id);
     component.gymColorControl.setValue('yellow');
     component.timeControl.setValue('21:30');
 
@@ -146,7 +208,7 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
     coordinates: { latitude: 7, longitude: -73 },
   };
 
-  const nivel: Nivel = { id: 'nivel-3', descripcion: 'Nivel 3', icono: 'star', estado: 'A' };
+  const level: Level = { id: 'nivel-3', description: 'Nivel 3', icon: 'star', status: 'A' };
 
   let selection: InstanceType<typeof GymSelectionService>;
 
@@ -157,7 +219,7 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
       name: 'Pikachu',
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
     } as never);
-    component.levelIdControl.setValue(nivel.id);
+    component.levelIdControl.setValue(level.id);
     component.gymColorControl.setValue('yellow');
     component.timeControl.setValue('21:30');
   }
@@ -170,13 +232,24 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
     TestBed.configureTestingModule({
       imports: [GymComponent],
       providers: [
-        { provide: NivelesService, useValue: { getNiveles: () => of([nivel]) } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          // GymComponent y PokemonSearchComponent leen con `httpResource`: el mock solo
+          // aporta los descriptores de petición y la respuesta se resuelve con HttpTestingController.
+          provide: LevelService,
+          useValue: { getLevelsRequest: () => ({ url: '/api/v1/levels' }) },
+        },
         {
           provide: PokemonsService,
           useValue: {
-            searchPokemons: () =>
-              of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
-            getPokemon: () => of(null),
+            // PokemonSearchComponent lee el catálogo con `httpResource`: el mock solo
+            // necesita proveer los descriptores de petición del servicio real.
+            searchPokemonsRequest: (search: string) => ({
+              url: '/api/v1/pokemons',
+              params: { search, page: 0, size: 20 },
+            }),
+            getPokemonRequest: (id: number) => ({ url: `/api/v1/pokemons/${id}` }),
           },
         },
         { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
@@ -345,7 +418,7 @@ describe('GymComponent - publicar raid', () => {
     coordinates: { latitude: 7, longitude: -73 },
   };
 
-  const nivel: Nivel = { id: 'nivel-3', descripcion: 'Nivel 3', icono: 'star', estado: 'A' };
+  const level: Level = { id: 'nivel-3', description: 'Nivel 3', icon: 'star', status: 'A' };
 
   let createRaid: jasmine.Spy;
   let navigate: jasmine.Spy;
@@ -358,13 +431,24 @@ describe('GymComponent - publicar raid', () => {
     TestBed.configureTestingModule({
       imports: [GymComponent],
       providers: [
-        { provide: NivelesService, useValue: { getNiveles: () => of([nivel]) } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          // GymComponent y PokemonSearchComponent leen con `httpResource`: el mock solo
+          // aporta los descriptores de petición y la respuesta se resuelve con HttpTestingController.
+          provide: LevelService,
+          useValue: { getLevelsRequest: () => ({ url: '/api/v1/levels' }) },
+        },
         {
           provide: PokemonsService,
           useValue: {
-            searchPokemons: () =>
-              of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
-            getPokemon: () => of(null),
+            // PokemonSearchComponent lee el catálogo con `httpResource`: el mock solo
+            // necesita proveer los descriptores de petición del servicio real.
+            searchPokemonsRequest: (search: string) => ({
+              url: '/api/v1/pokemons',
+              params: { search, page: 0, size: 20 },
+            }),
+            getPokemonRequest: (id: number) => ({ url: `/api/v1/pokemons/${id}` }),
           },
         },
         { provide: RaidsService, useValue: { createRaid } },
@@ -384,7 +468,7 @@ describe('GymComponent - publicar raid', () => {
       types: ['psychic'],
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
     } as never);
-    component.levelIdControl.setValue(nivel.id);
+    component.levelIdControl.setValue(level.id);
     component.gymColorControl.setValue('yellow');
     component.timeControl.setValue('15:30');
   }
@@ -398,9 +482,35 @@ describe('GymComponent - publicar raid', () => {
     expect(button.disabled).toBeTrue();
   });
 
-  it('publica la raid con la hora en ISO-8601 con offset y navega a /raids', () => {
-    const fixture = TestBed.createComponent(GymComponent);
+  it('sin jefe seleccionado los botones permanecen deshabilitados aunque el resto del formulario sea válido', async () => {
+    const fixture = await createFixtureWithLevels([level]);
+    const component = fixture.componentInstance;
+    // Todo el formulario es válido salvo el jefe: el gate lo aporta la señal
+    // `pokemon`, no la validación del FormGroup.
+    component.levelIdControl.setValue(level.id);
+    component.gymColorControl.setValue('yellow');
+    component.timeControl.setValue('15:30');
     fixture.detectChanges();
+
+    expect(component.form.valid).toBeTrue();
+    const submit = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    const publishButton = fixture.nativeElement.querySelector(
+      '.publish-button',
+    ) as HTMLButtonElement;
+    expect(submit.disabled).toBeTrue();
+    expect(publishButton.disabled).toBeTrue();
+
+    // Aunque se invoquen directamente, ambas rutas cortan sin efecto por la
+    // ausencia de jefe.
+    component.generate();
+    component.publish();
+    expect(createRaid).not.toHaveBeenCalled();
+  });
+
+  it('publica la raid con la hora en ISO-8601 con offset y navega a /raids', async () => {
+    const fixture = await createFixtureWithLevels([level]);
     const component = fixture.componentInstance;
     fillValidForm(component);
     fixture.detectChanges();
@@ -413,7 +523,8 @@ describe('GymComponent - publicar raid', () => {
     expect(createRaid).toHaveBeenCalledTimes(1);
     const request = createRaid.calls.mostRecent().args[0] as RaidCreateRequest;
     expect(request.gymId).toBe(gym.id);
-    expect(request.nivelId).toBe(nivel.id);
+    expect(request.levelId).toBe(level.id);
+    expect(request.bossId).toBe(150);
     expect(request.bossName).toBe('Mewtwo');
     expect(request.bossTypes).toEqual(['psychic']);
     expect(request.initialConfirmed).toBe(1);
@@ -424,7 +535,58 @@ describe('GymComponent - publicar raid', () => {
     expect(navigate).toHaveBeenCalledWith(['/raids']);
   });
 
-  it('muestra el error del backend y permanece en el formulario si la publicación es rechazada', () => {
+  it('una hora con formato inválido invalida el campo y deshabilita generar y publicar', async () => {
+    const fixture = await createFixtureWithLevels([level]);
+    const component = fixture.componentInstance;
+    fillValidForm(component);
+    // Simula un navegador sin soporte de `type="time"` o un valor pegado.
+    component.timeControl.setValue('9:5');
+    fixture.detectChanges();
+
+    expect(component.timeControl.hasError('pattern')).toBeTrue();
+    expect(component.form.valid).toBeFalse();
+    const submit = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    const publishButton = fixture.nativeElement.querySelector(
+      '.publish-button',
+    ) as HTMLButtonElement;
+    expect(submit.disabled).toBeTrue();
+    expect(publishButton.disabled).toBeTrue();
+
+    // Aunque se invoquen directamente, no se publica ni se genera texto.
+    component.publish();
+    expect(createRaid).not.toHaveBeenCalled();
+  });
+
+  it('restaura el botón si la navegación falla después de una publicación exitosa', async () => {
+    // `Router.navigate` resuelve `false` cuando la navegación no llega a realizarse
+    // (cancelada o fallida): la publicación tuvo éxito pero el usuario se queda en
+    // el formulario y el botón no puede quedarse bloqueado.
+    navigate.and.resolveTo(false);
+    const fixture = await createFixtureWithLevels([level]);
+    const component = fixture.componentInstance;
+    fillValidForm(component);
+    fixture.detectChanges();
+
+    component.publish();
+    fixture.detectChanges();
+
+    expect(createRaid).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/raids']);
+    expect(component.publishing()).toBeFalse();
+    const publishButton = fixture.nativeElement.querySelector(
+      '.publish-button',
+    ) as HTMLButtonElement;
+    expect(publishButton.disabled).toBeFalse();
+
+    // Reintento disponible: el botón vuelve a aceptar una nueva publicación.
+    createRaid.and.returnValue(of({ id: 'raid-2' } as never));
+    component.publish();
+    expect(createRaid).toHaveBeenCalledTimes(2);
+  });
+
+  it('muestra el error del backend y permanece en el formulario si la publicación es rechazada', async () => {
     createRaid.and.returnValue(
       throwError(() => ({
         status: 400,
@@ -433,8 +595,7 @@ describe('GymComponent - publicar raid', () => {
         },
       })),
     );
-    const fixture = TestBed.createComponent(GymComponent);
-    fixture.detectChanges();
+    const fixture = await createFixtureWithLevels([level]);
     const component = fixture.componentInstance;
     fillValidForm(component);
 
