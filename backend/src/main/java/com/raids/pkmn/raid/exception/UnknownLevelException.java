@@ -5,9 +5,9 @@ package com.raids.pkmn.raid.exception;
  * nivel (change harden-pagination-and-exception-handling). Se mantiene en 400
  * (no 404) porque es una validación del cuerpo de la petición de creación.
  */
-public class UnknownNivelException extends RuntimeException {
+public class UnknownLevelException extends RuntimeException {
 
-    public UnknownNivelException() {
+    public UnknownLevelException() {
         super("El nivel no existe");
     }
 }

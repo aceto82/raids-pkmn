@@ -1,4 +1,4 @@
-package com.raids.pkmn.niveles.web;
+package com.raids.pkmn.level.web;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -16,15 +16,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 
-import com.raids.pkmn.niveles.web.NivelesController;
-
 /**
- * Tests de integración de {@link NivelesController}: listado y autenticación.
+ * Tests de integración de {@link LevelController}: listado y autenticación.
  */
 @SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
 @AutoConfigureMockMvc
 @Testcontainers
-class NivelesControllerTest {
+class LevelControllerTest {
 
     /** PostgreSQL efímero (misma imagen que el stack de desarrollo); {@code @ServiceConnection} cablea el datasource. */
     @Container
@@ -38,24 +36,23 @@ class NivelesControllerTest {
             SecurityMockMvcRequestPostProcessors.user("test-user");
 
     @Test
-    void listNivelesReturnsActiveCatalog() throws Exception {
+    void listLevelsReturnsActiveCatalog() throws Exception {
         // Catálogo sembrado por Flyway desde Gimnasios.xlsx: 8 niveles, 7 activos
         // ("Nivel 2" está inactiva) en el orden del archivo.
-        mockMvc.perform(get("/api/v1/niveles").with(AUTHENTICATED))
+        mockMvc.perform(get("/api/v1/levels").with(AUTHENTICATED))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(7))
                 .andExpect(jsonPath("$[0].id").exists())
-                .andExpect(jsonPath("$[0].nivel").doesNotExist())
-                .andExpect(jsonPath("$[0].descripcion").value("Nivel 1"))
-                .andExpect(jsonPath("$[0].icono").exists())
-                .andExpect(jsonPath("$[0].estado").value("A"))
-                .andExpect(jsonPath("$[4].descripcion").value("MEGA"))
-                .andExpect(jsonPath("$[6].descripcion").value("Nivel 6"));
+                .andExpect(jsonPath("$[0].description").value("Nivel 1"))
+                .andExpect(jsonPath("$[0].icon").exists())
+                .andExpect(jsonPath("$[0].status").value("A"))
+                .andExpect(jsonPath("$[4].description").value("MEGA"))
+                .andExpect(jsonPath("$[6].description").value("Nivel 6"));
     }
 
     @Test
     void unauthenticatedRequestReturnsUnauthorized() throws Exception {
-        mockMvc.perform(get("/api/v1/niveles"))
+        mockMvc.perform(get("/api/v1/levels"))
                 .andExpect(status().isUnauthorized());
     }
 }

@@ -14,25 +14,29 @@ import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.raids.pkmn.gym.entity.Gym;
 import com.raids.pkmn.gym.repository.GymJpaRepository;
 import com.raids.pkmn.gym.response.GymResponse;
-import com.raids.pkmn.niveles.entity.Nivel;
-import com.raids.pkmn.niveles.repository.NivelJpaRepository;
-import com.raids.pkmn.niveles.response.NivelResponse;
+import com.raids.pkmn.level.entity.Level;
+import com.raids.pkmn.level.repository.LevelJpaRepository;
+import com.raids.pkmn.level.response.LevelResponse;
 import com.raids.pkmn.pokemon.model.PokemonInfoRecord;
 import com.raids.pkmn.pokemon.repository.PokemonRepository;
 import com.raids.pkmn.raid.entity.Raid;
 import com.raids.pkmn.raid.entity.RaidConfirmation;
 import com.raids.pkmn.raid.exception.InvalidRaidScheduleException;
+import com.raids.pkmn.raid.exception.RaidLimitExceededException;
 import com.raids.pkmn.raid.exception.RaidNotFoundException;
 import com.raids.pkmn.raid.exception.UnknownGymException;
-import com.raids.pkmn.raid.exception.UnknownNivelException;
+import com.raids.pkmn.raid.exception.UnknownLevelException;
 import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
 import com.raids.pkmn.raid.repository.RaidJpaRepository;
+import com.raids.pkmn.raid.response.RaidPageResponse;
 import com.raids.pkmn.raid.response.RaidResponse;
 import com.raids.pkmn.raid.response.RaidSprites;
 import com.raids.pkmn.raid.web.RaidCreateRequest;
@@ -55,24 +59,26 @@ public class RaidService {
     public static final Duration MAX_SCHEDULE_AHEAD = Duration.ofHours(3);
     /** Retención: las raids se eliminan 24 horas después de su hora establecida. */
     public static final Duration RETENTION = Duration.ofHours(24);
+    /** Máximo de raids activas simultáneas por usuario (anti-spam, change unify-naming-and-harden-raids). */
+    public static final int MAX_ACTIVE_RAIDS_PER_USER = 20;
 
     private final RaidJpaRepository raidRepository;
     private final RaidConfirmationJpaRepository confirmationRepository;
     private final GymJpaRepository gymRepository;
-    private final NivelJpaRepository nivelRepository;
+    private final LevelJpaRepository levelRepository;
     private final PokemonRepository pokemonRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public RaidService(RaidJpaRepository raidRepository,
                        RaidConfirmationJpaRepository confirmationRepository,
                        GymJpaRepository gymRepository,
-                       NivelJpaRepository nivelRepository,
+                       LevelJpaRepository levelRepository,
                        PokemonRepository pokemonRepository,
                        ApplicationEventPublisher eventPublisher) {
         this.raidRepository = raidRepository;
         this.confirmationRepository = confirmationRepository;
         this.gymRepository = gymRepository;
-        this.nivelRepository = nivelRepository;
+        this.levelRepository = levelRepository;
         this.pokemonRepository = pokemonRepository;
         this.eventPublisher = eventPublisher;
     }
@@ -90,8 +96,12 @@ public class RaidService {
         if (!gymRepository.existsById(request.gymId())) {
             throw new UnknownGymException();
         }
-        if (!nivelRepository.existsById(request.nivelId())) {
-            throw new UnknownNivelException();
+        if (!levelRepository.existsById(request.levelId())) {
+            throw new UnknownLevelException();
+        }
+        if (raidRepository.countByCreatedByAndRaidTimeAfter(
+                username, now.minus(ACTIVE_WINDOW)) >= MAX_ACTIVE_RAIDS_PER_USER) {
+            throw new RaidLimitExceededException(MAX_ACTIVE_RAIDS_PER_USER);
         }
         Raid raid = new Raid(
                 UUID.randomUUID(),
@@ -102,7 +112,7 @@ public class RaidService {
                 String.join(",", request.bossTypes() == null ? List.of() : request.bossTypes()),
                 request.bossShiny(),
                 request.bossDark(),
-                request.nivelId(),
+                request.levelId(),
                 request.gymColor(),
                 request.weatherBoosted(),
                 request.round(),
@@ -116,18 +126,22 @@ public class RaidService {
     }
 
     /**
-     * Raids activas (hora establecida + 20 minutos posterior a {@code now}), con
-     * los datos de gimnasio, nivel y sprite del jefe resueltos en lote y el
-     * conteo de confirmados marcado para el usuario actual.
+     * Raids activas (hora establecida + 20 minutos posterior a {@code now})
+     * paginadas en servidor, con los datos de gimnasio, nivel y sprite del jefe
+     * resueltos en lote solo sobre el contenido de la página y el conteo de
+     * confirmados marcado para el usuario actual (change
+     * unify-naming-and-harden-raids).
      */
     @Transactional(readOnly = true)
-    public List<RaidResponse> listActive(String username) {
+    public RaidPageResponse listActive(String username, int page, int size) {
         OffsetDateTime now = OffsetDateTime.now();
-        List<Raid> raids = raidRepository.findByRaidTimeAfter(now.minus(ACTIVE_WINDOW));
+        Page<Raid> raids = raidRepository.findByRaidTimeAfter(
+                now.minus(ACTIVE_WINDOW), PageRequest.of(page, size));
         if (raids.isEmpty()) {
-            return List.of();
+            return RaidPageResponse.from(Page.empty(raids.getPageable()));
         }
-        List<UUID> raidIds = raids.stream().map(Raid::getId).toList();
+        List<Raid> content = raids.getContent();
+        List<UUID> raidIds = content.stream().map(Raid::getId).toList();
         Map<UUID, Long> confirmedCounts = confirmationRepository.findByRaidIdIn(raidIds).stream()
                 .collect(Collectors.groupingBy(RaidConfirmation::getRaidId, Collectors.counting()));
         Set<UUID> confirmedByMe = confirmationRepository.findByRaidIdInAndUsername(raidIds, username).stream()
@@ -136,25 +150,23 @@ public class RaidService {
         Map<UUID, Gym> gyms = gymRepository.findAllById(
                         raids.stream().map(Raid::getGymId).distinct().toList()).stream()
                 .collect(Collectors.toMap(Gym::getId, Function.identity()));
-        Map<UUID, Nivel> niveles = nivelRepository.findAllById(
-                        raids.stream().map(Raid::getNivelId).distinct().toList()).stream()
-                .collect(Collectors.toMap(Nivel::getId, Function.identity()));
-        Map<Integer, PokemonInfoRecord> pokemons = pokemonCatalog(raids);
+        Map<UUID, Level> levels = levelRepository.findAllById(
+                        raids.stream().map(Raid::getLevelId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Level::getId, Function.identity()));
+        Map<Integer, PokemonInfoRecord> pokemons = pokemonCatalog(content);
 
-        return raids.stream()
-                .map(raid -> {
-                    PokemonInfoRecord pokemon = pokemons.get(raid.getBossId());
-                    int confirmedCount = (int) (raid.getInitialConfirmed()
-                            + confirmedCounts.getOrDefault(raid.getId(), 0L));
-                    return toResponse(raid,
-                            gymResponse(gyms.get(raid.getGymId())),
-                            nivelResponse(niveles.get(raid.getNivelId())),
-                            pokemonSprites(pokemon),
-                            splitTypes(raid.getBossTypes()),
-                            confirmedCount,
-                            confirmedByMe.contains(raid.getId()), username);
-                })
-                .toList();
+        return RaidPageResponse.from(raids.map(raid -> {
+            PokemonInfoRecord pokemon = pokemons.get(raid.getBossId());
+            int confirmedCount = (int) (raid.getInitialConfirmed()
+                    + confirmedCounts.getOrDefault(raid.getId(), 0L));
+            return toResponse(raid,
+                    gymResponse(gyms.get(raid.getGymId())),
+                    levelResponse(levels.get(raid.getLevelId())),
+                    pokemonSprites(pokemon),
+                    splitTypes(raid.getBossTypes()),
+                    confirmedCount,
+                    confirmedByMe.contains(raid.getId()), username);
+        }));
     }
 
     /**
@@ -273,24 +285,24 @@ public class RaidService {
      */
     private RaidResponse toResponse(Raid raid, String username) {
         Gym gym = gymRepository.findById(raid.getGymId()).orElse(null);
-        Nivel nivel = nivelRepository.findById(raid.getNivelId()).orElse(null);
+        Level level = levelRepository.findById(raid.getLevelId()).orElse(null);
         PokemonInfoRecord pokemon = pokemonRepository.findById((long) raid.getBossId()).orElse(null);
         int confirmedCount = (int) (raid.getInitialConfirmed() + confirmationRepository.countByRaidId(raid.getId()));
         boolean confirmedByMe = confirmationRepository.existsByRaidIdAndUsername(raid.getId(), username);
         return toResponse(raid,
                 gymResponse(gym),
-                nivelResponse(nivel),
+                levelResponse(level),
                 pokemonSprites(pokemon),
                 splitTypes(raid.getBossTypes()),
                 confirmedCount,
                 confirmedByMe, username);
     }
 
-    private RaidResponse toResponse(Raid raid, GymResponse gym, NivelResponse nivel, RaidSprites sprites,
+    private RaidResponse toResponse(Raid raid, GymResponse gym, LevelResponse level, RaidSprites sprites,
                                     List<String> bossTypes, int confirmedCount,
                                     boolean confirmedByMe, String username) {
         boolean canDelete = username != null && username.equals(raid.getCreatedBy());
-        return RaidResponse.of(raid, gym, nivel, sprites, bossTypes, confirmedCount,
+        return RaidResponse.of(raid, gym, level, sprites, bossTypes, confirmedCount,
                 confirmedByMe, canDelete);
     }
 
@@ -314,8 +326,8 @@ public class RaidService {
         return gym == null ? null : GymResponse.from(gym);
     }
 
-    private NivelResponse nivelResponse(Nivel nivel) {
-        return nivel == null ? null : NivelResponse.from(nivel);
+    private LevelResponse levelResponse(Level level) {
+        return level == null ? null : LevelResponse.from(level);
     }
 
     private List<String> splitTypes(String bossTypes) {
