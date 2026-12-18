@@ -17,7 +17,7 @@ import { Raid, RaidPage, RaidRealtimeEvent } from '../../models/raid';
 import { RaidsService } from '../../service/raids.service';
 import { RaidRealtimeService } from '../../service/raid-realtime.service';
 import { RaidListStore } from '../../store/raid-list.store';
-import { RaidMapModalComponent } from './raid-map-modal.component';
+import { RaidMapModalComponent, RaidMapModalData } from './raid-map-modal.component';
 import { RaidCardComponent } from './raid-card/raid-card.component';
 import { ListStateComponent } from '../shared/list-state/list-state.component';
 import { PagerComponent } from '../shared/pager/pager.component';
@@ -216,8 +216,11 @@ export class RaidsComponent implements OnInit, OnDestroy {
 
   /** Abre el modal con el mapa del gimnasio de la raid. */
   openMap(raid: Raid): void {
+    // Payload tipado con el contrato del modal: si la forma cambia, el error
+    // de compilación aparece aquí y no en runtime dentro del diálogo.
+    const data: RaidMapModalData = { raid };
     this.dialog.open(RaidMapModalComponent, {
-      data: raid,
+      data,
       width: '560px',
       maxWidth: '95vw',
     });

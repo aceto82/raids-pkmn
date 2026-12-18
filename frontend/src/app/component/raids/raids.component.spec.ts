@@ -366,7 +366,7 @@ describe('RaidsComponent', () => {
 
     expect(dialogOpen).toHaveBeenCalledOnceWith(
       RaidMapModalComponent,
-      jasmine.objectContaining({ data: raid }),
+      jasmine.objectContaining({ data: { raid } }),
     );
   });
 });

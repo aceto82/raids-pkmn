@@ -42,7 +42,7 @@ describe('RaidMapModalComponent', () => {
     TestBed.configureTestingModule({
       imports: [RaidMapModalComponent],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MAT_DIALOG_DATA, useValue: { raid: data } },
         { provide: MatDialogRef, useValue: { close: closeSpy } },
         provideNoopAnimations(),
       ],
