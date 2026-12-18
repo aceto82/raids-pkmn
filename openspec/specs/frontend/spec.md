@@ -356,11 +356,15 @@ El sistema SHALL agregar al formulario de la raid un botón "Publicar raid" que 
 - **THEN** el botón "Publicar raid" permanece deshabilitado
 
 ### Requirement: Pantalla de raids convocadas
-El sistema SHALL exponer una nueva pantalla `/raids`, accesible desde la navegación principal, que liste las raids activas obtenidas del backend. Cada raid SHALL mostrarse en una tarjeta que combina el diseño de las tarjetas de Pokémon y de gimnasios, incluyendo: imagen y nombre del jefe (con indicadores shiny/oscuro), nivel, nombre y dirección del gimnasio, hora establecida y cantidad de confirmados. Cuando no haya raids activas, la pantalla SHALL mostrar un estado vacío con un mensaje claro.
+El sistema SHALL exponer una pantalla `/raids`, accesible desde la navegación principal, que liste las raids activas del backend con paginación en servidor (`page` y `size`) y un paginador. Cada raid SHALL mostrarse en una tarjeta con jefe (imagen, nombre, indicadores shiny/oscuro), nivel, gimnasio (nombre y dirección), hora y confirmados. Sin raids activas SHALL mostrarse un estado vacío. Los eventos del stream SSE SHALL seguir actualizando la lista visible sin recargar la pantalla.
 
 #### Scenario: Ver raids activas
 - **WHEN** un usuario autenticado abre la pantalla de raids
-- **THEN** la app muestra una tarjeta por cada raid activa con sus datos principales
+- **THEN** la app muestra una tarjeta por cada raid activa de la primera página con sus datos principales y un paginador si hay más de una página
+
+#### Scenario: Navegar entre páginas de raids
+- **WHEN** un usuario pulsa en la página siguiente del paginador de raids
+- **THEN** la app consulta el backend con la nueva página y muestra sus raids activas
 
 #### Scenario: Sin raids activas
 - **WHEN** la pantalla de raids se abre y no hay raids activas
