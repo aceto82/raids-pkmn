@@ -54,16 +54,23 @@
     </div>
 
     <div class="form-grid">
-      <mat-form-field appearance="outline">
-        <mat-label>Nivel</mat-label>
-        <mat-select [formControl]="levelIdControl" required>
-          @for (level of levels(); track level.id) {
-            <mat-option [value]="level.id">
-              {{ level.description }}
-            </mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <div class="form-cell">
+        <mat-form-field appearance="outline">
+          <mat-label>Nivel</mat-label>
+          <mat-select [formControl]="levelIdControl" required>
+            @for (level of levels(); track level.id) {
+              <mat-option [value]="level.id">
+                {{ level.description }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        @if (levelsLoadError()) {
+          <p class="levels-error" role="alert">
+            No se pudieron cargar los niveles. Comprueba tu conexión y recarga la página.
+          </p>
+        }
+      </div>
 
       <mat-form-field appearance="outline">
         <mat-label>Color del gimnasio</mat-label>
@@ -103,6 +110,9 @@
       <mat-form-field appearance="outline">
         <mat-label>Hora</mat-label>
         <input matInput type="time" [formControl]="timeControl" required />
+        @if (timeControl.hasError('pattern')) {
+          <mat-error>La hora debe tener el formato HH:MM</mat-error>
+        }
       </mat-form-field>
 
       <mat-form-field appearance="outline">
