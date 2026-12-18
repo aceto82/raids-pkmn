@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, Input, inject, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   MatAutocompleteModule,
@@ -9,7 +17,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatIconModule } from '@angular/material/icon';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { EMPTY, catchError, debounceTime, distinctUntilChanged, switchMap, tap } from 'rxjs';
 
 import { Pokemon, PokemonSummary } from '../../models/pokemon';
 import { PokemonsService } from '../../service/pokemons.service';
@@ -124,52 +132,44 @@ export class PokemonSearchComponent {
   /** Emite el Pokémon seleccionado (con sprites) al seleccionar una opción. */
   selectedPokemon = output<Pokemon | null>();
 
-  /**
-   * Si es true, deshabilita la búsqueda. El estado se aplica al control de forma
-   * programática (disable/enable) para evitar el atributo `disabled` en el DOM
-   * sobre un input con directiva de formulario reactivo.
-   */
-  @Input()
-  set disabled(value: boolean) {
-    if (value) {
-      this.searchControl.disable();
-    } else {
-      this.searchControl.enable();
-    }
-  }
-
-  get disabled(): boolean {
-    return this.searchControl.disabled;
-  }
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     this.searchControl.valueChanges
-      .pipe(debounceTime(300), distinctUntilChanged())
-      .subscribe((query) => {
-        // Al seleccionar una opción el control recibe el objeto completo; el término de
-        // búsqueda siempre se mantiene como string para no romper el template ni la API.
-        const term = typeof query === 'string' ? query : '';
-        this.search.set(term);
-        if (!term.trim()) {
-          this.pokemonOptions.set([]);
-          this.loading.set(false);
-          this.error.set(false);
-          return;
-        }
-        this.loading.set(true);
-        this.error.set(false);
-        this.pokemonsService.searchPokemons(term).subscribe({
-          next: (page) => {
-            this.pokemonOptions.set(page.content);
-            this.loading.set(false);
-          },
-          error: () => {
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged(),
+        // switchMap cancela la consulta anterior: solo la última cuenta y una respuesta
+        // vieja nunca sobrescribe a la nueva.
+        switchMap((query) => {
+          // Al seleccionar una opción el control recibe el objeto completo; el término de
+          // búsqueda siempre se mantiene como string para no romper el template ni la API.
+          const term = typeof query === 'string' ? query : '';
+          this.search.set(term);
+          if (!term.trim()) {
             this.pokemonOptions.set([]);
             this.loading.set(false);
-            this.error.set(true);
-          },
-        });
-      });
+            this.error.set(false);
+            return EMPTY;
+          }
+          this.loading.set(true);
+          this.error.set(false);
+          return this.pokemonsService.searchPokemons(term).pipe(
+            tap((page) => {
+              this.pokemonOptions.set(page.content);
+              this.loading.set(false);
+            }),
+            catchError(() => {
+              this.pokemonOptions.set([]);
+              this.loading.set(false);
+              this.error.set(true);
+              return EMPTY;
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
   }
 
   /** Muestra el nombre del Pokémon en el input cuando hay una opción seleccionada. */
@@ -180,9 +180,12 @@ export class PokemonSearchComponent {
     if (!summary) {
       return;
     }
-    this.pokemonsService.getPokemon(summary.id).subscribe({
-      next: (pokemon) => this.selectedPokemon.emit(pokemon),
-      error: () => this.selectedPokemon.emit(null),
-    });
+    this.pokemonsService
+      .getPokemon(summary.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (pokemon) => this.selectedPokemon.emit(pokemon),
+        error: () => this.selectedPokemon.emit(null),
+      });
   }
 }
