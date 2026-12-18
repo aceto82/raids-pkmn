@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer } from '@angular/platform-browser';
+import { httpResource } from '@angular/common/http';
 import { startWith } from 'rxjs';
 import {
   AbstractControl,
@@ -139,7 +140,15 @@ export class GymComponent {
   });
 
   gym = signal<Gym | null>(null);
-  levels = signal<Level[]>([]);
+  /**
+   * Catálogo de niveles: lo lee `httpResource()`, que cancela la petición al destruir
+   * el componente (antes era un `subscribe` manual que sobrevivía a la destrucción).
+   * Ante un error el recurso no tiene valor y la lista queda vacía, como antes.
+   */
+  private readonly levelsResource = httpResource<Level[]>(() =>
+    this.levelService.getLevelsRequest(),
+  );
+  readonly levels = computed(() => this.levelsResource.value() ?? []);
   pokemon = signal<Pokemon | null>(null);
   generatedText = signal('');
 
@@ -211,18 +220,6 @@ export class GymComponent {
   constructor() {
     const gym = this.gymSelection.selectedGym();
     this.gym.set(gym);
-    this.loadLevels();
-  }
-
-  private loadLevels(): void {
-    this.levelService.getLevels().subscribe({
-      next: (levels) => {
-        this.levels.set(levels);
-      },
-      error: () => {
-        this.levels.set([]);
-      },
-    });
   }
 
   onPokemonSelected(pokemon: Pokemon | null): void {

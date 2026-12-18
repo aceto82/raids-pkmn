@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpParams, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { environment } from '../../environments/environment';
 import { Gym } from '../models/gym';
-import { Raid, RaidCreateRequest, RaidPage } from '../models/raid';
+import { Raid, RaidCreateRequest } from '../models/raid';
 import { RaidsService } from './raids.service';
 
 describe('RaidsService', () => {
@@ -66,16 +66,14 @@ describe('RaidsService', () => {
     httpMock.verify();
   });
 
-  it('listRaids consulta GET /api/v1/raids paginado y devuelve la página', () => {
-    let result: RaidPage | undefined;
-    service.listRaids(0, 8).subscribe((page) => (result = page));
+  it('listRaidsRequest describe el GET /api/v1/raids paginado', () => {
+    const descriptor = service.listRaidsRequest(0, 8);
 
-    const req = httpMock.expectOne((r) => r.url === `${environment.backendUrl}/api/v1/raids`);
-    expect(req.request.method).toBe('GET');
-    expect(req.request.params.get('page')).toBe('0');
-    expect(req.request.params.get('size')).toBe('8');
-    req.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
-    expect(result?.content).toEqual([raid]);
+    expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/raids`);
+    expect(descriptor.method).toBeUndefined();
+    const params = descriptor.params as HttpParams;
+    expect(params.get('page')).toBe('0');
+    expect(params.get('size')).toBe('8');
   });
 
   it('createRaid envía el cuerpo a POST /api/v1/raids', () => {

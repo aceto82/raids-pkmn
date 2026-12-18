@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResourceRequest } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
-import { Raid, RaidCreateRequest, RaidPage } from '../models/raid';
+import { Raid, RaidCreateRequest } from '../models/raid';
 
 /**
  * Servicio HTTP para la API de raids del backend
@@ -16,11 +16,13 @@ export class RaidsService {
 
   /**
    * Raids activas (hora establecida + 20 minutos posterior a ahora) paginadas
-   * en servidor (change unify-naming-and-harden-raids).
+   * en servidor (change unify-naming-and-harden-raids). Se expone como descriptor
+   * de petición para que `RaidsComponent` lo lea con `httpResource()` (change
+   * migrate-async-state-to-resource).
    */
-  listRaids(page: number, size: number): Observable<RaidPage> {
+  listRaidsRequest(page: number, size: number): HttpResourceRequest {
     const params = new HttpParams().set('page', page).set('size', size);
-    return this.http.get<RaidPage>(`${this.baseUrl}/api/v1/raids`, { params });
+    return { url: `${this.baseUrl}/api/v1/raids`, params };
   }
 
   /**

@@ -1,4 +1,6 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
 
@@ -14,6 +16,22 @@ import { Gym } from '../../models/gym';
 import { Level } from '../../models/level';
 import { RaidCreateRequest, toIsoWithOffset } from '../../models/raid';
 
+/**
+ * Crea el fixture, resuelve la petición del catálogo de niveles que dispara
+ * `httpResource` al crearse y deja el template al día: la entrega de la respuesta
+ * viaja en un microtask, no es síncrona.
+ */
+async function createFixtureWithLevels(levels: Level[]): Promise<ComponentFixture<GymComponent>> {
+  const fixture = TestBed.createComponent(GymComponent);
+  fixture.detectChanges();
+  TestBed.inject(HttpTestingController)
+    .expectOne((request) => request.url.endsWith('/api/v1/levels'))
+    .flush(levels);
+  await Promise.resolve();
+  fixture.detectChanges();
+  return fixture;
+}
+
 describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
   const gym: Gym = {
     id: 'gym-1',
@@ -25,17 +43,30 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
 
   const level: Level = { id: 'nivel-3', description: 'Nivel 3', icon: 'star', status: 'A' };
 
+  let httpMock: HttpTestingController;
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [GymComponent],
       providers: [
-        { provide: LevelService, useValue: { getLevels: () => of([level]) } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          // GymComponent y PokemonSearchComponent leen con `httpResource`: el mock solo
+          // aporta los descriptores de petición y la respuesta se resuelve con HttpTestingController.
+          provide: LevelService,
+          useValue: { getLevelsRequest: () => ({ url: '/api/v1/levels' }) },
+        },
         {
           provide: PokemonsService,
           useValue: {
-            searchPokemons: () =>
-              of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
-            getPokemon: () => of(null),
+            // PokemonSearchComponent lee el catálogo con `httpResource`: el mock solo
+            // necesita proveer los descriptores de petición del servicio real.
+            searchPokemonsRequest: (search: string) => ({
+              url: '/api/v1/pokemons',
+              params: { search, page: 0, size: 20 },
+            }),
+            getPokemonRequest: (id: number) => ({ url: `/api/v1/pokemons/${id}` }),
           },
         },
         { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
@@ -46,6 +77,7 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
       ],
     });
     TestBed.inject(GymSelectionService).select(gym);
+    httpMock = TestBed.inject(HttpTestingController);
   });
 
   it('muestra el clima como checkbox dentro de la card del jefe, junto a Shiny y Oscuro', () => {
@@ -114,9 +146,24 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
     expect(fixture.nativeElement.querySelector('.boss-name')?.textContent?.trim()).toBe('Pikachu');
   });
 
-  it('el aviso de copiado incluye la acción Cerrar', () => {
-    const fixture = TestBed.createComponent(GymComponent);
-    fixture.detectChanges();
+  it('carga los niveles en el selector y cancela la petición al destruir el componente', async () => {
+    const pending = TestBed.createComponent(GymComponent);
+    pending.detectChanges();
+    const request = httpMock.expectOne((r) => r.url.endsWith('/api/v1/levels'));
+    expect(request.cancelled).toBeFalse();
+
+    // El usuario abandona la pantalla antes de que responda: no queda petición huérfana.
+    pending.destroy();
+    expect(request.cancelled).toBeTrue();
+
+    const fixture = await createFixtureWithLevels([level]);
+    // Las opciones del `mat-select` se renderizan de forma lazy al abrirse; la señal que
+    // las alimenta es la que prueba que el recurso entregó el catálogo.
+    expect(fixture.componentInstance.levels()).toEqual([level]);
+  });
+
+  it('el aviso de copiado incluye la acción Cerrar', async () => {
+    const fixture = await createFixtureWithLevels([level]);
     const component = fixture.componentInstance;
     component.onPokemonSelected({
       id: 25,
@@ -170,13 +217,24 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
     TestBed.configureTestingModule({
       imports: [GymComponent],
       providers: [
-        { provide: LevelService, useValue: { getLevels: () => of([level]) } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          // GymComponent y PokemonSearchComponent leen con `httpResource`: el mock solo
+          // aporta los descriptores de petición y la respuesta se resuelve con HttpTestingController.
+          provide: LevelService,
+          useValue: { getLevelsRequest: () => ({ url: '/api/v1/levels' }) },
+        },
         {
           provide: PokemonsService,
           useValue: {
-            searchPokemons: () =>
-              of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
-            getPokemon: () => of(null),
+            // PokemonSearchComponent lee el catálogo con `httpResource`: el mock solo
+            // necesita proveer los descriptores de petición del servicio real.
+            searchPokemonsRequest: (search: string) => ({
+              url: '/api/v1/pokemons',
+              params: { search, page: 0, size: 20 },
+            }),
+            getPokemonRequest: (id: number) => ({ url: `/api/v1/pokemons/${id}` }),
           },
         },
         { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
@@ -358,13 +416,24 @@ describe('GymComponent - publicar raid', () => {
     TestBed.configureTestingModule({
       imports: [GymComponent],
       providers: [
-        { provide: LevelService, useValue: { getLevels: () => of([level]) } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          // GymComponent y PokemonSearchComponent leen con `httpResource`: el mock solo
+          // aporta los descriptores de petición y la respuesta se resuelve con HttpTestingController.
+          provide: LevelService,
+          useValue: { getLevelsRequest: () => ({ url: '/api/v1/levels' }) },
+        },
         {
           provide: PokemonsService,
           useValue: {
-            searchPokemons: () =>
-              of({ content: [], totalPages: 0, totalElements: 0, number: 0, size: 20 }),
-            getPokemon: () => of(null),
+            // PokemonSearchComponent lee el catálogo con `httpResource`: el mock solo
+            // necesita proveer los descriptores de petición del servicio real.
+            searchPokemonsRequest: (search: string) => ({
+              url: '/api/v1/pokemons',
+              params: { search, page: 0, size: 20 },
+            }),
+            getPokemonRequest: (id: number) => ({ url: `/api/v1/pokemons/${id}` }),
           },
         },
         { provide: RaidsService, useValue: { createRaid } },
@@ -398,9 +467,8 @@ describe('GymComponent - publicar raid', () => {
     expect(button.disabled).toBeTrue();
   });
 
-  it('publica la raid con la hora en ISO-8601 con offset y navega a /raids', () => {
-    const fixture = TestBed.createComponent(GymComponent);
-    fixture.detectChanges();
+  it('publica la raid con la hora en ISO-8601 con offset y navega a /raids', async () => {
+    const fixture = await createFixtureWithLevels([level]);
     const component = fixture.componentInstance;
     fillValidForm(component);
     fixture.detectChanges();
@@ -424,7 +492,7 @@ describe('GymComponent - publicar raid', () => {
     expect(navigate).toHaveBeenCalledWith(['/raids']);
   });
 
-  it('muestra el error del backend y permanece en el formulario si la publicación es rechazada', () => {
+  it('muestra el error del backend y permanece en el formulario si la publicación es rechazada', async () => {
     createRaid.and.returnValue(
       throwError(() => ({
         status: 400,
@@ -433,8 +501,7 @@ describe('GymComponent - publicar raid', () => {
         },
       })),
     );
-    const fixture = TestBed.createComponent(GymComponent);
-    fixture.detectChanges();
+    const fixture = await createFixtureWithLevels([level]);
     const component = fixture.componentInstance;
     fillValidForm(component);
 

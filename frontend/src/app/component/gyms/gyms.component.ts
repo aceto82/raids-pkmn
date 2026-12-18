@@ -1,25 +1,40 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   ViewChild,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpResourceRequest, httpResource } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 
-import { Gym } from '../../models/gym';
+import { Gym, GymPageResponse } from '../../models/gym';
 import { GymsService } from '../../service/gyms.service';
 import { GymSelectionService } from '../../service/gym-selection.service';
 import { GymsListStore } from '../../store/gyms-list.store';
 import { GymCardComponent } from './gym-card/gym-card.component';
 import { ListStateComponent } from '../shared/list-state/list-state.component';
 import { PagerComponent } from '../shared/pager/pager.component';
+
+/**
+ * Consulta del listado que dispara el fetch: el término de búsqueda (ya con debounce)
+ * y la página a pedir. Separada del store para que el debounce no atrase el reset de
+ * paginación que hace `setSearch`.
+ */
+interface GymsQuery {
+  search: string;
+  page: number;
+}
 
 /**
  * Página inicial: lista los gimnasios, permite buscarlos por nombre o dirección y
@@ -40,9 +55,11 @@ import { PagerComponent } from '../shared/pager/pager.component';
   styleUrl: './gyms.component.scss',
 })
 export class GymsComponent {
-  gymsService = inject(GymsService);
-  gymSelection = inject(GymSelectionService);
-  router = inject(Router);
+  // No se usan en el template: pasan a `private readonly` (higiene de encapsulación,
+  // punto 8 de la revisión consolidada).
+  private readonly gymsService = inject(GymsService);
+  private readonly gymSelection = inject(GymSelectionService);
+  private readonly router = inject(Router);
 
   @ViewChild('searchInput', { static: true }) searchInput?: ElementRef<HTMLInputElement>;
 
@@ -69,6 +86,7 @@ export class GymsComponent {
   private static readonly SEARCH_DEBOUNCE_MS = 300;
 
   private readonly store = inject(GymsListStore);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Estado del listado conservado en el store entre navegaciones (change restore-gyms-list-state). */
   readonly search = this.store.search;
@@ -76,9 +94,42 @@ export class GymsComponent {
   readonly gyms = this.store.gyms;
   readonly totalPages = this.store.totalPages;
 
+  /**
+   * Consulta que dispara el fetch. `null` mientras se restaura la vista conservada:
+   * la request condicional devuelve `undefined` y no hay fetch en el restore
+   * (decisión D3, requisito "restaurar sin re-disparar el fetch").
+   */
+  private readonly query = signal<GymsQuery | null>(
+    this.store.hasCache() ? null : { search: this.store.search(), page: this.store.page() },
+  );
+
+  /** Términos de búsqueda tecleados, antes de aplicar el debounce. */
+  private readonly searchTerms = new Subject<string>();
+
+  /**
+   * Petición del listado. Se construye en un `computed` para que su referencia solo
+   * cambie cuando cambian búsqueda o página: `httpResource` compara la petición por
+   * identidad, así que la respuesta fresca que reescribe el store no re-dispara fetching.
+   */
+  private readonly listRequest = computed<HttpResourceRequest | undefined>(() => {
+    const query = this.query();
+    if (query === null) {
+      return undefined;
+    }
+    return this.gymsService.listGymsRequest(
+      query.page,
+      GymsComponent.PAGE_SIZE,
+      query.search.trim() || undefined,
+    );
+  });
+
+  /** Listado paginado; se cancela solo al destruir el componente. */
+  private readonly listResource = httpResource<GymPageResponse>(() => this.listRequest());
+
   /** Estados transitorios de carga: solo tienen sentido durante un fetch real. */
-  loading = signal(true);
-  error = signal(false);
+  readonly loading = computed(() => this.listResource.isLoading());
+
+  readonly error = computed(() => this.listResource.status() === 'error');
 
   /** Mensaje del estado vacío, sensible al término de búsqueda activo. */
   readonly emptyMessage = computed(() =>
@@ -87,15 +138,29 @@ export class GymsComponent {
       : 'No hay gimnasios disponibles.',
   );
 
-  private searchTimer?: ReturnType<typeof setTimeout>;
-
   constructor() {
-    // Si hay una vista anterior conservada, se restaura sin re-disparar el fetch.
-    if (this.store.hasCache()) {
-      this.loading.set(false);
-    } else {
-      this.loadGyms();
-    }
+    // Debounce del término de búsqueda sin `setTimeout` manual: la suscripción muere
+    // con el componente, así que una búsqueda pendiente no dispara peticiones huérfanas
+    // ni actualiza el estado después de abandonar la pantalla (requisito nuevo de la
+    // spec `frontend`, punto 8 de la revisión).
+    this.searchTerms
+      .pipe(
+        debounceTime(GymsComponent.SEARCH_DEBOUNCE_MS),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((term) => this.query.set({ search: term, page: 0 }));
+
+    // La respuesta fresca del servidor reemplaza el estado conservado. La página se lee
+    // de la propia respuesta (`pageNumber`) para no depender de la señal local.
+    effect(() => {
+      if (!this.listResource.hasValue()) {
+        return;
+      }
+      const response = this.listResource.value() as GymPageResponse;
+      this.store.setResults(response.content, response.pageNumber, response.totalPages);
+    });
+
     // Restaura la posición de scroll de forma suave cuando el DOM ya está renderizado.
     afterNextRender(() => {
       const scrollY = this.store.scrollY();
@@ -110,10 +175,11 @@ export class GymsComponent {
    * aplica debounce para no disparar una petición por tecla.
    */
   onSearchInput(event: Event): void {
-    // setSearch resetea la página a 0 (requisito "Búsqueda reinicia la paginación").
-    this.store.setSearch((event.target as HTMLInputElement).value);
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.loadGyms(), GymsComponent.SEARCH_DEBOUNCE_MS);
+    const term = (event.target as HTMLInputElement).value;
+    // setSearch resetea la página a 0 de inmediato (requisito "Búsqueda reinicia la
+    // paginación"); solo la petición se aplica con debounce.
+    this.store.setSearch(term);
+    this.searchTerms.next(term);
   }
 
   /**
@@ -122,26 +188,8 @@ export class GymsComponent {
    */
   gotoPage(page: number): void {
     this.store.setPage(page);
-    this.loadGyms();
-  }
-
-  private loadGyms(): void {
-    this.loading.set(true);
-    this.error.set(false);
-    this.gymsService
-      .listGyms(this.page(), GymsComponent.PAGE_SIZE, this.search().trim() || undefined)
-      .subscribe({
-        next: (response) => {
-          // Reemplaza el estado conservado con la respuesta fresca del servidor.
-          this.store.setResults(response.content, this.page(), response.totalPages);
-          this.loading.set(false);
-        },
-        error: () => {
-          // El estado conservado no se toca: se mantiene la última vista válida.
-          this.error.set(true);
-          this.loading.set(false);
-        },
-      });
+    // La paginación no se debatea: se consulta al instante con la búsqueda activa.
+    this.query.set({ search: this.store.search(), page });
   }
 
   /**
