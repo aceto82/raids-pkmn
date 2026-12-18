@@ -117,14 +117,24 @@ class RaidEventStreamRegistryTest {
 
         RaidEvent attendance = RaidEvent.attendanceChanged(raidId, 7);
         assertThat(attendance.type()).isEqualTo("raid_attendance_changed");
-        assertThat(attendance.data()).isEqualTo(new RaidEvent.AttendancePayload(raidId, 7));
+        // data() devuelve this: el payload serializado son los componentes del record.
+        assertThat(attendance.data()).isSameAs(attendance);
+        assertThat(attendance).isInstanceOfSatisfying(RaidEvent.AttendanceChanged.class,
+                changed -> {
+                    assertThat(changed.raidId()).isEqualTo(raidId);
+                    assertThat(changed.confirmedCount()).isEqualTo(7);
+                });
 
         RaidEvent deleted = RaidEvent.deleted(raidId);
         assertThat(deleted.type()).isEqualTo("raid_deleted");
-        assertThat(deleted.data()).isEqualTo(new RaidEvent.DeletedPayload(raidId));
+        assertThat(deleted.data()).isSameAs(deleted);
+        assertThat(deleted).isInstanceOfSatisfying(RaidEvent.Deleted.class,
+                removed -> assertThat(removed.raidId()).isEqualTo(raidId));
 
         RaidResponse raid = mock(RaidResponse.class);
-        assertThat(RaidEvent.created(raid).type()).isEqualTo("raid_created");
-        assertThat(RaidEvent.created(raid).data()).isSameAs(raid);
+        RaidEvent created = RaidEvent.created(raid);
+        assertThat(created.type()).isEqualTo("raid_created");
+        assertThat(created.data()).isSameAs(raid);
+        assertThat(created).isInstanceOf(RaidEvent.Created.class);
     }
 }

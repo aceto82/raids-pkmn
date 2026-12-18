@@ -277,8 +277,11 @@ class RaidServiceTest {
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
         verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().type()).isEqualTo("raid_attendance_changed");
-        assertThat(captor.getValue().data())
-                .isEqualTo(new RaidEvent.AttendancePayload(raid.getId(), 5));
+        assertThat(captor.getValue()).isInstanceOfSatisfying(RaidEvent.AttendanceChanged.class,
+                event -> {
+                    assertThat(event.raidId()).isEqualTo(raid.getId());
+                    assertThat(event.confirmedCount()).isEqualTo(5);
+                });
     }
 
     @Test
@@ -345,8 +348,11 @@ class RaidServiceTest {
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
         verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().type()).isEqualTo("raid_attendance_changed");
-        assertThat(captor.getValue().data())
-                .isEqualTo(new RaidEvent.AttendancePayload(raid.getId(), 4));
+        assertThat(captor.getValue()).isInstanceOfSatisfying(RaidEvent.AttendanceChanged.class,
+                event -> {
+                    assertThat(event.raidId()).isEqualTo(raid.getId());
+                    assertThat(event.confirmedCount()).isEqualTo(4);
+                });
     }
 
     @Test
@@ -376,7 +382,8 @@ class RaidServiceTest {
         ArgumentCaptor<RaidEvent> captor = ArgumentCaptor.forClass(RaidEvent.class);
         verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().type()).isEqualTo("raid_deleted");
-        assertThat(captor.getValue().data()).isEqualTo(new RaidEvent.DeletedPayload(raid.getId()));
+        assertThat(captor.getValue()).isInstanceOfSatisfying(RaidEvent.Deleted.class,
+                event -> assertThat(event.raidId()).isEqualTo(raid.getId()));
     }
 
     @Test
