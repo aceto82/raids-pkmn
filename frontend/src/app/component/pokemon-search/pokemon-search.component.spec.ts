@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { of } from 'rxjs';
 
@@ -47,10 +46,7 @@ describe('PokemonSearchComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [PokemonSearchComponent],
-      providers: [
-        provideZonelessChangeDetection(),
-        { provide: PokemonsService, useValue: { searchPokemons, getPokemon } },
-      ],
+      providers: [{ provide: PokemonsService, useValue: { searchPokemons, getPokemon } }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(PokemonSearchComponent);

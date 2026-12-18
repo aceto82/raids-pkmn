@@ -1,4 +1,3 @@
-import { fakeAsync, tick } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
@@ -30,6 +29,9 @@ describe('GymsComponent', () => {
   };
 
   beforeEach(() => {
+    // Reloj de Jasmine (patrón de raid-realtime.service.spec.ts): controla los timers
+    // sin depender de zone.js, compatible con la detección de cambios zoneless.
+    jasmine.clock().install();
     listGymsSpy = jasmine.createSpy('listGyms').and.returnValue(of(pageResponse));
     TestBed.configureTestingModule({
       imports: [GymsComponent],
@@ -42,29 +44,31 @@ describe('GymsComponent', () => {
     store = TestBed.inject(GymsListStore);
   });
 
-  it('primera visita: carga la primera página desde el servidor', fakeAsync(() => {
+  afterEach(() => {
+    jasmine.clock().uninstall();
+  });
+
+  it('primera visita: carga la primera página desde el servidor', () => {
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
-    tick(400);
     expect(listGymsSpy).toHaveBeenCalledOnceWith(0, 8, undefined);
     expect(fixture.componentInstance.gyms()).toEqual([gym]);
     expect(fixture.componentInstance.totalPages()).toBe(3);
-  }));
+  });
 
-  it('restauración: con cache no llama al servidor y pinta la lista guardada', fakeAsync(() => {
+  it('restauración: con cache no llama al servidor y pinta la lista guardada', () => {
     store.setSearch('parque');
     store.setResults([gym], 2, 5);
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
-    tick(400);
     expect(listGymsSpy).not.toHaveBeenCalled();
     expect(fixture.componentInstance.gyms()).toEqual([gym]);
     expect(fixture.componentInstance.page()).toBe(2);
     expect(fixture.componentInstance.search()).toBe('parque');
     expect(fixture.componentInstance.loading()).toBeFalse();
-  }));
+  });
 
-  it('búsqueda: resetea la página a 0, consulta con debounce y actualiza el store', fakeAsync(() => {
+  it('búsqueda: resetea la página a 0, consulta con debounce y actualiza el store', () => {
     store.setResults([gym], 2, 5);
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
@@ -73,47 +77,45 @@ describe('GymsComponent', () => {
     input.dispatchEvent(new Event('input'));
     expect(store.page()).toBe(0);
     expect(listGymsSpy).not.toHaveBeenCalled();
-    tick(400);
+    jasmine.clock().tick(400);
     expect(listGymsSpy).toHaveBeenCalledOnceWith(0, 8, 'norte');
     expect(store.hasCache()).toBeTrue();
-  }));
+  });
 
-  it('cambio de página: actualiza el estado conservado con la respuesta fresca', fakeAsync(() => {
+  it('cambio de página: actualiza el estado conservado con la respuesta fresca', () => {
     store.setResults([gym], 0, 5);
     const otherGym: Gym = { ...gym, id: 'gym-2', name: 'Gimnasio Sur' };
     listGymsSpy.and.returnValue(of({ ...pageResponse, content: [otherGym], pageNumber: 1 }));
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
-    tick(400);
     fixture.componentInstance.gotoPage(1);
-    tick();
     expect(store.page()).toBe(1);
     expect(store.gyms()).toEqual([otherGym]);
-  }));
+  });
 
-  it('error de fetch: no toca el estado conservado y muestra error', fakeAsync(() => {
+  it('error de fetch: no toca el estado conservado y muestra error', () => {
     store.setResults([gym], 1, 5);
     listGymsSpy.and.returnValue(throwError(() => new Error('fail')));
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
     fixture.componentInstance.gotoPage(2);
-    tick();
     expect(fixture.componentInstance.error()).toBeTrue();
     expect(store.gyms()).toEqual([gym]);
     expect(store.page()).toBe(2);
-  }));
+  });
 
-  it('restauración con scroll: desplaza suavemente a la posición guardada', fakeAsync(() => {
+  it('restauración con scroll: desplaza suavemente a la posición guardada', async () => {
     const scrollToSpy = spyOn(window, 'scrollTo');
     store.setResults([gym], 0, 5);
     store.setScroll(480);
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
-    tick();
+    // afterNextRender se resuelve tras el render; whenStable drena las tareas pendientes.
+    await fixture.whenStable();
     expect(scrollToSpy.calls.count()).toBe(1);
     expect(scrollToSpy.calls.mostRecent().args[0] as ScrollToOptions).toEqual({
       top: 480,
       behavior: 'smooth',
     });
-  }));
+  });
 });
