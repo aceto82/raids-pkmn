@@ -40,8 +40,8 @@
           </div>
         </div>
         <div class="boss-panel" [style.background]="panelColor()">
-          @if (firstType(); as t) {
-            <img class="boss-watermark" [src]="typeIcon(t)" alt="" />
+          @if (firstType()) {
+            <img class="boss-watermark" [src]="bossWatermark()" alt="" />
           }
           @for (selected of [p]; track selected.id) {
             <img class="boss-sprite" [src]="bossSprite()" [alt]="pokemonName()" />

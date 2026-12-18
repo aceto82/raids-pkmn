@@ -339,12 +339,13 @@ export class RaidCardComponent {
   /**
    * Sprite del jefe: ilustración oficial shiny si está marcado, normal en caso
    * contrario; null si no hay sprite (el template muestra el icono de fallback).
-   * El tipo se infiere (SafeResourceUrl | null) porque la URL confiable de
-   * Angular no es asignable a `string`.
+   * `computed` para que el sanitizer solo se ejecute cuando cambia la raid,
+   * igual que `bossTint`/`panelColor`. El tipo se infiere (SafeResourceUrl | null)
+   * porque la URL confiable de Angular no es asignable a `string`.
    */
-  spriteUrl() {
+  readonly spriteUrl = computed(() => {
     const raid = this.raid();
     const url = raid.bossShiny ? raid.sprites?.front_shiny : raid.sprites?.front_default;
     return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
-  }
+  });
 }

@@ -182,9 +182,14 @@ export class GymComponent {
     return type ? this.colorOf(type) : 'var(--rp-surface-strong)';
   });
 
-  typeIcon(type: string): string {
-    return typeIconUrl(type);
-  }
+  /**
+   * Marca de agua del panel del jefe: icono del primer tipo. `computed` para
+   * no invocar un método del template en cada ciclo de change detection.
+   */
+  bossWatermark = computed(() => {
+    const type = this.firstType();
+    return type ? typeIconUrl(type) : '';
+  });
 
   private colorOf(type: string): string {
     return (POKEMON_TYPE_COLORS as Record<string, string>)[type] ?? '#919AA2';
