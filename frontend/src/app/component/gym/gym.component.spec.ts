@@ -467,6 +467,33 @@ describe('GymComponent - publicar raid', () => {
     expect(button.disabled).toBeTrue();
   });
 
+  it('sin jefe seleccionado los botones permanecen deshabilitados aunque el resto del formulario sea válido', async () => {
+    const fixture = await createFixtureWithLevels([level]);
+    const component = fixture.componentInstance;
+    // Todo el formulario es válido salvo el jefe: el gate lo aporta la señal
+    // `pokemon`, no la validación del FormGroup.
+    component.levelIdControl.setValue(level.id);
+    component.gymColorControl.setValue('yellow');
+    component.timeControl.setValue('15:30');
+    fixture.detectChanges();
+
+    expect(component.form.valid).toBeTrue();
+    const submit = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    const publishButton = fixture.nativeElement.querySelector(
+      '.publish-button',
+    ) as HTMLButtonElement;
+    expect(submit.disabled).toBeTrue();
+    expect(publishButton.disabled).toBeTrue();
+
+    // Aunque se invoquen directamente, ambas rutas cortan sin efecto por la
+    // ausencia de jefe.
+    component.generate();
+    component.publish();
+    expect(createRaid).not.toHaveBeenCalled();
+  });
+
   it('publica la raid con la hora en ISO-8601 con offset y navega a /raids', async () => {
     const fixture = await createFixtureWithLevels([level]);
     const component = fixture.componentInstance;
@@ -482,6 +509,7 @@ describe('GymComponent - publicar raid', () => {
     const request = createRaid.calls.mostRecent().args[0] as RaidCreateRequest;
     expect(request.gymId).toBe(gym.id);
     expect(request.levelId).toBe(level.id);
+    expect(request.bossId).toBe(150);
     expect(request.bossName).toBe('Mewtwo');
     expect(request.bossTypes).toEqual(['psychic']);
     expect(request.initialConfirmed).toBe(1);

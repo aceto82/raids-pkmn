@@ -1,6 +1,7 @@
 import { Gym } from './gym';
 import { Level } from './level';
 import { PokemonSprites } from './pokemon';
+import { GymColor } from './raid-form';
 
 /**
  * Raid tal como la devuelve el backend (GET /api/v1/raids,
@@ -17,7 +18,7 @@ export interface Raid {
   /** Sprites oficiales del jefe, normal y shiny (null si no está en el catálogo). */
   sprites: PokemonSprites | null;
   level: Level | null;
-  gymColor: string;
+  gymColor: GymColor;
   weatherBoosted: boolean;
   round: number;
   /** Instante absoluto de la raid en ISO-8601 con offset. */
@@ -44,7 +45,7 @@ export interface RaidCreateRequest {
   bossShiny: boolean;
   bossDark: boolean;
   levelId: string;
-  gymColor: string;
+  gymColor: GymColor;
   weatherBoosted: boolean;
   round: number;
   initialConfirmed: number;
