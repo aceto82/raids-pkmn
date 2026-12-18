@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
-import { of } from 'rxjs';
+import { ReplaySubject, of } from 'rxjs';
 
 import { PokemonSearchComponent } from './pokemon-search.component';
 import { PokemonsService } from '../../service/pokemons.service';
@@ -25,6 +25,21 @@ const PIKACHU: Pokemon = {
 
 const PAGE: PokemonPageResponse = {
   content: [PIKACHU_SUMMARY],
+  totalPages: 1,
+  totalElements: 1,
+  pageNumber: 0,
+  pageSize: 20,
+};
+
+const MEWTWO_SUMMARY: PokemonSummary = {
+  id: 150,
+  name: 'Mewtwo',
+  types: ['psychic'],
+  spriteUrl: 'https://example.com/mewtwo.png',
+};
+
+const PAGE_MEWTWO: PokemonPageResponse = {
+  content: [MEWTWO_SUMMARY],
   totalPages: 1,
   totalElements: 1,
   pageNumber: 0,
@@ -91,5 +106,56 @@ describe('PokemonSearchComponent', () => {
     component.onOptionSelected(event);
     expect(getPokemon).toHaveBeenCalledWith(25);
     expect(emitted).toEqual([PIKACHU]);
+  });
+
+  it('la respuesta de una consulta anterior no sobrescribe a la más reciente', async () => {
+    const pikaPage = new ReplaySubject<PokemonPageResponse>(1);
+    const mewtwoPage = new ReplaySubject<PokemonPageResponse>(1);
+    searchPokemons.and.returnValues(pikaPage.asObservable(), mewtwoPage.asObservable());
+
+    component.searchControl.setValue('pika');
+    await afterDebounce();
+    component.searchControl.setValue('mewtwo');
+    await afterDebounce();
+
+    // La respuesta de la consulta vieja llega después que la de la nueva: switchMap
+    // ya la canceló, así que no debe sobrescribir los resultados de 'mewtwo'.
+    pikaPage.next(PAGE);
+    mewtwoPage.next(PAGE_MEWTWO);
+
+    expect(searchPokemons).toHaveBeenCalledWith('pika');
+    expect(searchPokemons).toHaveBeenCalledWith('mewtwo');
+    expect(component.pokemonOptions()).toEqual([MEWTWO_SUMMARY]);
+    expect(component.loading()).toBe(false);
+  });
+
+  it('no actualiza el estado de la búsqueda tras destruir el componente', async () => {
+    const pending = new ReplaySubject<PokemonPageResponse>(1);
+    searchPokemons.and.returnValue(pending.asObservable());
+
+    component.searchControl.setValue('pika');
+    await afterDebounce();
+    expect(component.loading()).toBe(true);
+
+    fixture.destroy();
+    pending.next(PAGE);
+
+    // La suscripción fue cancelada al destruir: ni resultados ni estado de carga cambian.
+    expect(component.pokemonOptions()).toEqual([]);
+    expect(component.loading()).toBe(true);
+  });
+
+  it('no emite el detalle del Pokémon seleccionado tras destruir el componente', async () => {
+    const pendingDetail = new ReplaySubject<Pokemon>(1);
+    getPokemon.and.returnValue(pendingDetail.asObservable());
+    const emitted: (Pokemon | null)[] = [];
+    component.selectedPokemon.subscribe((pokemon) => emitted.push(pokemon));
+
+    const event = { option: { value: PIKACHU_SUMMARY } } as unknown as MatAutocompleteSelectedEvent;
+    component.onOptionSelected(event);
+    fixture.destroy();
+    pendingDetail.next(PIKACHU);
+
+    expect(emitted).toEqual([]);
   });
 });
