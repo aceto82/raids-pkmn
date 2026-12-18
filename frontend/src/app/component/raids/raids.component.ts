@@ -1,4 +1,11 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { Subscription } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -36,6 +43,7 @@ const PAGE_SIZE = 8;
 @Component({
   selector: 'app-raids',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [PagerComponent, RaidCardComponent, ListStateComponent],
   templateUrl: './raids.component.html',
   styleUrl: './raids.component.scss',
