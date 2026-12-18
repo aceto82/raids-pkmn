@@ -1,8 +1,6 @@
 import { fakeAsync, tick } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
@@ -34,11 +32,10 @@ describe('GymsComponent', () => {
   beforeEach(() => {
     listGymsSpy = jasmine.createSpy('listGyms').and.returnValue(of(pageResponse));
     TestBed.configureTestingModule({
-      imports: [GymsComponent, MatSnackBarModule],
+      imports: [GymsComponent],
       providers: [
         { provide: GymsService, useValue: { listGyms: listGymsSpy } },
         { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
-        { provide: Clipboard, useValue: { copy: jasmine.createSpy('copy').and.returnValue(true) } },
         provideNoopAnimations(),
       ],
     });
