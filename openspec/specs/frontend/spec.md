@@ -53,6 +53,10 @@ Las opciones del selector "Color del gimnasio" SHALL mostrarse sin emojis (solo 
 
 Los campos "Ronda" y "Cantidad confirmados" SHALL tener valor por defecto 1, SHALL admitir solo números enteros dentro de sus rangos válidos y SHALL rechazar texto; un valor inválido SHALL impedir generar el texto y mostrar un mensaje de error junto al campo.
 
+El campo "Hora" SHALL admitir únicamente valores con formato `HH:MM`; un valor que no cumpla el formato SHALL marcar el campo como inválido, mostrar un mensaje de error junto al campo e impedir generar el texto y publicar la raid, sin convertir el valor inválido en una hora por defecto.
+
+Si la carga del catálogo de niveles falla, la app SHALL informar al usuario del error en lugar de mostrar el selector de nivel vacío sin aviso.
+
 #### Scenario: Campo de jefe con búsqueda
 - **WHEN** el usuario escribe un nombre en el campo de jefe
 - **THEN** la app muestra una lista de Pokémon buscables por nombre y permite seleccionar uno
@@ -92,6 +96,15 @@ Los campos "Ronda" y "Cantidad confirmados" SHALL tener valor por defecto 1, SHA
 #### Scenario: Ronda y confirmados no admiten texto
 - **WHEN** el usuario intenta introducir texto o letras en "Ronda" o "Cantidad confirmados" (escribiendo o pegando)
 - **THEN** el campo rechaza el valor no numérico, se marca como inválido y el botón "Generar formato" permanece deshabilitado
+
+#### Scenario: Hora con formato inválido
+- **WHEN** el campo "Hora" contiene un valor que no cumple el formato `HH:MM` (por ejemplo, un navegador sin soporte de `type="time"` o un valor pegado)
+- **THEN** el campo se marca como inválido, se muestra un mensaje de error y los botones "Generar formato" y "Publicar raid" permanecen deshabilitados
+
+#### Scenario: Fallo al cargar el catálogo de niveles
+- **WHEN** la petición del catálogo de niveles falla
+- **THEN** la app informa al usuario del error en lugar de dejar el selector de nivel vacío sin aviso
+
 ### Requirement: Generar texto formateado de la raid
 El sistema SHALL generar un texto formateado con la información de la raid a partir de los datos del formulario, listo para copiar y compartir.
 
@@ -341,7 +354,7 @@ El sistema SHALL mostrar la card del jefe seleccionado siguiendo el diseño de r
 - **THEN** la zona de la card muestra el estado vacío existente (icono y mensaje "Selecciona un jefe de incursión")
 
 ### Requirement: Publicar la raid desde el formulario
-El sistema SHALL agregar al formulario de la raid un botón "Publicar raid" que guarde la raid en el backend y navegue a la pantalla de raids. El botón SHALL permanecer deshabilitado mientras el formulario sea inválido, igual que "Generar formato". Si el backend rechaza la publicación (por ejemplo, horario inválido), la app SHALL mostrar el mensaje de error sin navegar. El flujo de generar texto y copiar al portapapeles se mantiene intacto.
+El sistema SHALL agregar al formulario de la raid un botón "Publicar raid" que guarde la raid en el backend y navegue a la pantalla de raids. El botón SHALL permanecer deshabilitado mientras el formulario sea inválido, igual que "Generar formato". Si el backend rechaza la publicación (por ejemplo, horario inválido), la app SHALL mostrar el mensaje de error sin navegar. Al terminar la petición —con éxito o con error— el botón SHALL volver a su estado normal, de modo que no quede bloqueado indefinidamente si la navegación posterior a una publicación exitosa fallara. El flujo de generar texto y copiar al portapapeles se mantiene intacto.
 
 #### Scenario: Publicar raid válida
 - **WHEN** el usuario completa el formulario válidamente y pulsa "Publicar raid"
@@ -354,6 +367,10 @@ El sistema SHALL agregar al formulario de la raid un botón "Publicar raid" que 
 #### Scenario: Formulario inválido
 - **WHEN** el formulario tiene campos inválidos o incompletos
 - **THEN** el botón "Publicar raid" permanece deshabilitado
+
+#### Scenario: Navegación fallida tras publicar
+- **WHEN** la publicación tiene éxito pero la navegación a la pantalla de raids falla
+- **THEN** el botón "Publicar raid" vuelve a su estado normal y el usuario puede reintentar la acción
 
 ### Requirement: Pantalla de raids convocadas
 El sistema SHALL exponer una pantalla `/raids`, accesible desde la navegación principal, que liste las raids activas del backend con paginación en servidor (`page` y `size`) y un paginador. Cada raid SHALL mostrarse en una tarjeta con jefe (imagen, nombre, indicadores shiny/oscuro), nivel, gimnasio (nombre y dirección), hora y confirmados. Sin raids activas SHALL mostrarse un estado vacío. Los eventos del stream SSE SHALL seguir actualizando la lista visible sin recargar la pantalla.
@@ -520,3 +537,17 @@ El sistema SHALL cancelar las búsquedas y peticiones pendientes del listado de 
 
 - **WHEN** el usuario navega a otra pantalla mientras una petición del listado de gimnasios está en vuelo
 - **THEN** el sistema descarta la respuesta sin actualizar la lista ni los estados de carga o error después de la destrucción del componente
+
+### Requirement: Iconos autohospedados
+
+Los iconos de la interfaz SHALL servirse desde el propio bundle de la aplicación (fuente autohospedada), sin depender de CDN externos en runtime. La app NO SHALL cargar fuentes de iconos desde dominios de terceros, y los iconos SHALL renderizarse con la misma semántica visual que antes (glyphs de Material Symbols).
+
+#### Scenario: Iconos sin acceso a externos
+
+- **WHEN** la aplicación se carga en un entorno sin acceso a dominios externos de fuentes
+- **THEN** todos los iconos de la interfaz se renderizan correctamente desde la fuente autohospedada en el bundle
+
+#### Scenario: Sin peticiones a CDN de fuentes
+
+- **WHEN** se carga cualquier página de la aplicación
+- **THEN** no se realiza ninguna petición a CDN externos para fuentes de iconos
