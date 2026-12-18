@@ -46,6 +46,14 @@ class FakeEventSource {
     }
   }
 
+  /** Emite un evento con datos crudos (para simular payloads malformados). */
+  emitRaw(type: string, rawData: string): void {
+    const event = { data: rawData } as unknown as Event;
+    for (const fn of this.listeners.get(type) ?? []) {
+      fn(event);
+    }
+  }
+
   open(): void {
     this.readyState = FakeEventSource.OPEN;
     this.onopen?.();
@@ -161,6 +169,25 @@ describe('RaidRealtimeService', () => {
     expect(resyncSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('isOffline es false antes de la primera conexión y durante la conexión activa', () => {
+    startService();
+    expect(service.isOffline()).toBeFalse();
+
+    source.open();
+    expect(service.isOffline()).toBeFalse();
+  });
+
+  it('isOffline es true tras una caída y false al restablecerse', () => {
+    startService();
+    source.open();
+
+    source.fail();
+    expect(service.isOffline()).toBeTrue();
+
+    source.open();
+    expect(service.isOffline()).toBeFalse();
+  });
+
   it('reintenta la conexión cuando la source muere en CLOSED', () => {
     startService();
     source.open();
@@ -231,6 +258,23 @@ describe('RaidRealtimeService', () => {
 
     source.emit('raid_created', raid);
 
+    expect(received).toEqual([{ type: 'raid_created', data: raid }]);
+  });
+
+  it('omite un evento con payload inválido sin romper el stream', () => {
+    startService();
+    const received: unknown[] = [];
+    const warnSpy = spyOn(console, 'warn');
+    service.events.subscribe((event) => received.push(event));
+
+    source.emitRaw('raid_created', '{no-es-json');
+
+    expect(received.length).toBe(0);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.calls.mostRecent().args[0]).toContain('raid_created');
+
+    // Un evento válido posterior se procesa con normalidad.
+    source.emit('raid_created', raid);
     expect(received).toEqual([{ type: 'raid_created', data: raid }]);
   });
 
