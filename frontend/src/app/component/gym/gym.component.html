@@ -139,7 +139,7 @@
         color="primary"
         type="submit"
         (click)="generate()"
-        [disabled]="!form.valid"
+        [disabled]="!form.valid || !pokemon()"
       >
         Generar formato
       </button>
@@ -148,7 +148,7 @@
         class="publish-button"
         type="button"
         (click)="publish()"
-        [disabled]="!form.valid || publishing()"
+        [disabled]="!form.valid || !pokemon() || publishing()"
       >
         {{ publishing() ? 'Publicando…' : 'Publicar raid' }}
       </button>

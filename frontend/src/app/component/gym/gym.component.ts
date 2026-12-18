@@ -94,8 +94,6 @@ export class GymComponent {
   /** Evita doble envío mientras la publicación está en vuelo. */
   readonly publishing = signal(false);
 
-  bossIdControl = new FormControl(0);
-  bossNameControl = new FormControl('', [Validators.required]);
   bossShinyControl = new FormControl(false);
   /**
    * Vista reactiva del toggle shiny: un FormControl no es una señal, por lo que un
@@ -107,7 +105,7 @@ export class GymComponent {
   );
   bossDarkControl = new FormControl(false);
   levelIdControl = new FormControl<string | null>(null, [Validators.required]);
-  gymColorControl = new FormControl('', [Validators.required]);
+  gymColorControl = new FormControl<GymColor | null>(null, [Validators.required]);
   /** Checkbox "Clima potenciado": marca al jefe como potenciado por el clima. */
   weatherControl = new FormControl(false);
   roundControl = new FormControl(1, [
@@ -126,8 +124,6 @@ export class GymComponent {
   ]);
 
   form = this.fb.group({
-    bossId: this.bossIdControl,
-    bossName: this.bossNameControl,
     bossShiny: this.bossShinyControl,
     bossDark: this.bossDarkControl,
     levelId: this.levelIdControl,
@@ -222,15 +218,13 @@ export class GymComponent {
     this.gym.set(gym);
   }
 
+  /**
+   * La señal `pokemon` es la única fuente de verdad del jefe: `bossId` y
+   * `bossName` se derivan de ella al generar y publicar; no hay controles
+   * paralelos que sincronizar a mano.
+   */
   onPokemonSelected(pokemon: Pokemon | null): void {
     this.pokemon.set(pokemon);
-    if (pokemon) {
-      this.bossIdControl.setValue(pokemon.id);
-      this.bossNameControl.setValue(capitalizeName(pokemon.name));
-    } else {
-      this.bossIdControl.setValue(0);
-      this.bossNameControl.setValue('');
-    }
   }
 
   /**
@@ -238,7 +232,9 @@ export class GymComponent {
    */
   generate(): void {
     const gym = this.gym();
-    if (!gym || !this.form.valid) {
+    const boss = this.pokemon();
+    const gymColor = this.gymColorControl.value;
+    if (!gym || !boss || !gymColor || !this.form.valid) {
       return;
     }
     const level = this.levels().find((n) => n.id === this.levelIdControl.value);
@@ -247,13 +243,13 @@ export class GymComponent {
     }
 
     const data: RaidFormData = {
-      bossId: this.bossIdControl.value ?? 0,
-      bossName: this.bossNameControl.value ?? '',
-      bossTypes: this.pokemon()?.types ?? [],
+      bossId: boss.id,
+      bossName: capitalizeName(boss.name),
+      bossTypes: boss.types,
       bossShiny: this.bossShinyControl.value ?? false,
       bossDark: this.bossDarkControl.value ?? false,
       levelId: this.levelIdControl.value ?? '',
-      gymColor: this.gymColorControl.value as GymColor,
+      gymColor,
       weatherBoosted: this.weatherControl.value ?? false,
       round: Number(this.roundControl.value || 0),
       mapUrl: this.mapUrlControl.value ?? false,
@@ -276,7 +272,9 @@ export class GymComponent {
    */
   publish(): void {
     const gym = this.gym();
-    if (!gym || !this.form.valid || this.publishing()) {
+    const boss = this.pokemon();
+    const gymColor = this.gymColorControl.value;
+    if (!gym || !boss || !gymColor || !this.form.valid || this.publishing()) {
       return;
     }
     const level = this.levels().find((n) => n.id === this.levelIdControl.value);
@@ -295,13 +293,13 @@ export class GymComponent {
     );
     const request: RaidCreateRequest = {
       gymId: gym.id,
-      bossId: this.bossIdControl.value ?? 0,
-      bossName: this.bossNameControl.value ?? '',
-      bossTypes: this.pokemon()?.types ?? [],
+      bossId: boss.id,
+      bossName: capitalizeName(boss.name),
+      bossTypes: boss.types,
       bossShiny: this.bossShinyControl.value ?? false,
       bossDark: this.bossDarkControl.value ?? false,
       levelId: level.id,
-      gymColor: this.gymColorControl.value ?? '',
+      gymColor,
       weatherBoosted: this.weatherControl.value ?? false,
       round: Number(this.roundControl.value ?? 1),
       initialConfirmed: Number(this.confirmedControl.value ?? 1),
