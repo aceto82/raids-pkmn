@@ -162,6 +162,21 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
     expect(fixture.componentInstance.levels()).toEqual([level]);
   });
 
+  it('informa al usuario cuando la carga del catálogo de niveles falla', async () => {
+    const fixture = TestBed.createComponent(GymComponent);
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url.endsWith('/api/v1/levels'))
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    const alert = fixture.nativeElement.querySelector('.levels-error');
+    expect(alert).toBeTruthy();
+    expect(alert.textContent).toContain('No se pudieron cargar los niveles');
+    expect(fixture.componentInstance.levels()).toEqual([]);
+  });
+
   it('el aviso de copiado incluye la acción Cerrar', async () => {
     const fixture = await createFixtureWithLevels([level]);
     const component = fixture.componentInstance;
@@ -518,6 +533,57 @@ describe('GymComponent - publicar raid', () => {
       toIsoWithOffset(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 15, 30, 0)),
     );
     expect(navigate).toHaveBeenCalledWith(['/raids']);
+  });
+
+  it('una hora con formato inválido invalida el campo y deshabilita generar y publicar', async () => {
+    const fixture = await createFixtureWithLevels([level]);
+    const component = fixture.componentInstance;
+    fillValidForm(component);
+    // Simula un navegador sin soporte de `type="time"` o un valor pegado.
+    component.timeControl.setValue('9:5');
+    fixture.detectChanges();
+
+    expect(component.timeControl.hasError('pattern')).toBeTrue();
+    expect(component.form.valid).toBeFalse();
+    const submit = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    const publishButton = fixture.nativeElement.querySelector(
+      '.publish-button',
+    ) as HTMLButtonElement;
+    expect(submit.disabled).toBeTrue();
+    expect(publishButton.disabled).toBeTrue();
+
+    // Aunque se invoquen directamente, no se publica ni se genera texto.
+    component.publish();
+    expect(createRaid).not.toHaveBeenCalled();
+  });
+
+  it('restaura el botón si la navegación falla después de una publicación exitosa', async () => {
+    // `Router.navigate` resuelve `false` cuando la navegación no llega a realizarse
+    // (cancelada o fallida): la publicación tuvo éxito pero el usuario se queda en
+    // el formulario y el botón no puede quedarse bloqueado.
+    navigate.and.resolveTo(false);
+    const fixture = await createFixtureWithLevels([level]);
+    const component = fixture.componentInstance;
+    fillValidForm(component);
+    fixture.detectChanges();
+
+    component.publish();
+    fixture.detectChanges();
+
+    expect(createRaid).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/raids']);
+    expect(component.publishing()).toBeFalse();
+    const publishButton = fixture.nativeElement.querySelector(
+      '.publish-button',
+    ) as HTMLButtonElement;
+    expect(publishButton.disabled).toBeFalse();
+
+    // Reintento disponible: el botón vuelve a aceptar una nueva publicación.
+    createRaid.and.returnValue(of({ id: 'raid-2' } as never));
+    component.publish();
+    expect(createRaid).toHaveBeenCalledTimes(2);
   });
 
   it('muestra el error del backend y permanece en el formulario si la publicación es rechazada', async () => {

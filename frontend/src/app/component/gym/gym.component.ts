@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer } from '@angular/platform-browser';
 import { httpResource } from '@angular/common/http';
-import { startWith } from 'rxjs';
+import { finalize, startWith } from 'rxjs';
 import {
   AbstractControl,
   FormBuilder,
@@ -43,6 +43,26 @@ import { TypePillComponent } from '../shared/type-pill/type-pill.component';
  */
 function capitalizeName(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/**
+ * Respaldo del `type="time"` nativo: navegadores sin soporte o un valor pegado pueden
+ * dejar el control con algo que no es `HH:MM`, y ese valor no debe colarse en el envío.
+ */
+const TIME_FORMAT = /^\d{2}:\d{2}$/;
+
+/**
+ * Convierte `HH:MM` en horas y minutos, o `null` si el valor no es una hora válida.
+ * Nunca sustituye un valor inválido por una hora por defecto.
+ */
+function parseTime(value: string): { hours: number; minutes: number } | null {
+  const match = TIME_FORMAT.exec(value);
+  if (!match) {
+    return null;
+  }
+  const hours = Number(match[0].slice(0, 2));
+  const minutes = Number(match[0].slice(3, 5));
+  return hours <= 23 && minutes <= 59 ? { hours, minutes } : null;
 }
 
 /**
@@ -115,7 +135,7 @@ export class GymComponent {
     onlyNumeric,
   ]);
   mapUrlControl = new FormControl(false);
-  timeControl = new FormControl('', [Validators.required]);
+  timeControl = new FormControl('', [Validators.required, Validators.pattern(TIME_FORMAT)]);
   confirmedControl = new FormControl(1, [
     Validators.required,
     Validators.min(1),
@@ -139,12 +159,22 @@ export class GymComponent {
   /**
    * Catálogo de niveles: lo lee `httpResource()`, que cancela la petición al destruir
    * el componente (antes era un `subscribe` manual que sobrevivía a la destrucción).
-   * Ante un error el recurso no tiene valor y la lista queda vacía, como antes.
+   * Ante un error la lista queda vacía y `levelsLoadError` expone el fallo para que
+   * el template lo informe al usuario en vez de dejar el selector vacío sin aviso.
    */
   private readonly levelsResource = httpResource<Level[]>(() =>
     this.levelService.getLevelsRequest(),
   );
-  readonly levels = computed(() => this.levelsResource.value() ?? []);
+  /**
+   * Lista de niveles para el selector. Se consulta `error()` antes que `value()` a
+   * propósito: leer `value()` con el recurso en estado de error lanza, y eso reventaría
+   * el `@for` del template justo cuando hay que mostrar el aviso del fallo.
+   */
+  readonly levels = computed(() =>
+    this.levelsResource.error() ? [] : (this.levelsResource.value() ?? []),
+  );
+  /** Fallo en la carga del catálogo de niveles (`undefined` mientras carga o si ok). */
+  readonly levelsLoadError = computed(() => this.levelsResource.error());
   pokemon = signal<Pokemon | null>(null);
   generatedText = signal('');
 
@@ -281,14 +311,19 @@ export class GymComponent {
     if (!level) {
       return;
     }
-    const [hours, minutes] = (this.timeControl.value ?? '').split(':').map((part) => Number(part));
+    // Defensivo: el formulario inválido ya impide llegar aquí, pero una hora que no
+    // sea `HH:MM` no debe convertirse calladamente en 00:00.
+    const time = parseTime(this.timeControl.value ?? '');
+    if (!time) {
+      return;
+    }
     const now = new Date();
     const raidDateTime = new Date(
       now.getFullYear(),
       now.getMonth(),
       now.getDate(),
-      hours || 0,
-      minutes || 0,
+      time.hours,
+      time.minutes,
       0,
     );
     const request: RaidCreateRequest = {
@@ -306,15 +341,20 @@ export class GymComponent {
       raidTime: toIsoWithOffset(raidDateTime),
     };
     this.publishing.set(true);
-    this.raidsService.createRaid(request).subscribe({
-      next: () => this.router.navigate(['/raids']),
-      error: (e: unknown) => {
-        this.publishing.set(false);
-        const message =
-          (e as { error?: { message?: string } })?.error?.message ?? 'No se pudo publicar la raid';
-        this.snackBar.open(message, 'Cerrar', { duration: 6000 });
-      },
-    });
+    // `finalize` garantiza el reset también cuando la navegación posterior al éxito
+    // lanza: sin él el botón quedaría bloqueado indefinidamente.
+    this.raidsService
+      .createRaid(request)
+      .pipe(finalize(() => this.publishing.set(false)))
+      .subscribe({
+        next: () => this.router.navigate(['/raids']),
+        error: (e: unknown) => {
+          const message =
+            (e as { error?: { message?: string } })?.error?.message ??
+            'No se pudo publicar la raid';
+          this.snackBar.open(message, 'Cerrar', { duration: 6000 });
+        },
+      });
   }
 
   goBack(): void {
