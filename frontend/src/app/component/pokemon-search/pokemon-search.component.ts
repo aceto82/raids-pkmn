@@ -1,4 +1,4 @@
-import { Component, Input, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, inject, output, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   MatAutocompleteModule,
@@ -23,6 +23,7 @@ import { PokemonsService } from '../../service/pokemons.service';
 @Component({
   selector: 'app-pokemon-search',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
     MatFormFieldModule,
