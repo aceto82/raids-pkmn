@@ -3,14 +3,17 @@ import {
   Component,
   OnDestroy,
   OnInit,
+  computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
+import { httpResource } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
-import { Raid, RaidRealtimeEvent } from '../../models/raid';
+import { Raid, RaidPage, RaidRealtimeEvent } from '../../models/raid';
 import { RaidsService } from '../../service/raids.service';
 import { RaidRealtimeService } from '../../service/raid-realtime.service';
 import { RaidMapModalComponent } from './raid-map-modal.component';
@@ -54,24 +57,50 @@ export class RaidsComponent implements OnInit, OnDestroy {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
+  /**
+   * Fuente de verdad del render (decisión D4): el valor del recurso es de solo lectura
+   * y la lista se muta con los eventos SSE, así que la señal local se alimenta del
+   * recurso resuelto y de los eventos del stream.
+   */
   readonly raids = signal<Raid[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal(false);
   /** Página visible del listado paginado en servidor (0-based). */
   readonly page = signal(0);
   readonly totalPages = signal(0);
+
+  /**
+   * Petición del listado paginado: se rehace solo cuando cambia la página y se puede
+   * relanzar con `reload()` (resync del stream SSE y refresco ligero por temporizador).
+   */
+  private readonly listResource = httpResource<RaidPage>(() =>
+    this.raidsService.listRaidsRequest(this.page(), PAGE_SIZE),
+  );
+
+  readonly loading = computed(() => this.listResource.isLoading() && this.raids().length === 0);
+
+  readonly error = computed(() => this.listResource.status() === 'error');
 
   private readonly subscriptions = new Subscription();
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   /** Raids con una petición de confirmación en vuelo (evita dobles toggles). */
   private readonly pendingToggles = new Set<string>();
 
+  constructor() {
+    // El recurso solo aporta el fetch: la señal local manda en el template.
+    effect(() => {
+      if (!this.listResource.hasValue()) {
+        return;
+      }
+      const paginated = this.listResource.value() as RaidPage;
+      this.raids.set(paginated.content);
+      this.totalPages.set(paginated.totalPages);
+    });
+  }
+
   ngOnInit(): void {
-    this.load();
     this.subscriptions.add(this.realtime.events.subscribe((event) => this.onRealtimeEvent(event)));
-    this.subscriptions.add(this.realtime.resync.subscribe(() => this.load()));
+    this.subscriptions.add(this.realtime.resync.subscribe(() => this.reload()));
     // Refresco ligero: la expiración de las raids no genera eventos SSE.
-    this.refreshTimer = setInterval(() => this.load(), REFRESH_INTERVAL_MS);
+    this.refreshTimer = setInterval(() => this.reload(), REFRESH_INTERVAL_MS);
   }
 
   ngOnDestroy(): void {
@@ -83,19 +112,8 @@ export class RaidsComponent implements OnInit, OnDestroy {
   }
 
   /** (Re)consulta la página visible de raids activas. */
-  load(): void {
-    this.error.set(false);
-    this.raidsService.listRaids(this.page(), PAGE_SIZE).subscribe({
-      next: (paginated) => {
-        this.raids.set(paginated.content);
-        this.totalPages.set(paginated.totalPages);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.error.set(true);
-        this.loading.set(false);
-      },
-    });
+  reload(): void {
+    this.listResource.reload();
   }
 
   /** Navega a otra página (restringida al rango válido) y recarga. */
@@ -105,7 +123,6 @@ export class RaidsComponent implements OnInit, OnDestroy {
       return;
     }
     this.page.set(next);
-    this.load();
   }
 
   /** Aplica los eventos del stream SSE sobre la lista sin recargar. */
@@ -114,7 +131,7 @@ export class RaidsComponent implements OnInit, OnDestroy {
       case 'raid_created': {
         // Con paginación en servidor la raid nueva puede caer en cualquier
         // página: se recarga la página visible en vez de insertarla a mano.
-        this.load();
+        this.reload();
         break;
       }
       case 'raid_attendance_changed': {

@@ -1,15 +1,15 @@
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { GymsComponent } from './gyms.component';
-import { GymsService } from '../../service/gyms.service';
 import { GymsListStore } from '../../store/gyms-list.store';
 import { Gym, GymPageResponse } from '../../models/gym';
 
 describe('GymsComponent', () => {
-  let listGymsSpy: jasmine.Spy;
+  let httpMock: HttpTestingController;
   let store: InstanceType<typeof GymsListStore>;
 
   const gym: Gym = {
@@ -28,80 +28,165 @@ describe('GymsComponent', () => {
     pageSize: 8,
   };
 
+  /** Peticiones del listado capturadas (se retiran de las pendientes al extraerlas). */
+  const listRequests = () => httpMock.match((request) => request.url.includes('/api/v1/gyms'));
+
+  /**
+   * Refresca el ciclo de cambios y drena los microtasks: el recurso materializa su
+   * petición y entrega la respuesta ya resuelta de forma asíncrona.
+   */
+  const settle = async (fixture: { detectChanges: () => void }) => {
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+  };
+
+  /**
+   * Espera a que expire el debounce de búsqueda (300 ms). Se usa el reloj real y no
+   * el de Jasmine porque `debounceTime` de rxjs no lo respeta en este setup.
+   */
+  const afterDebounce = () => new Promise((resolve) => setTimeout(resolve, 350));
+
   beforeEach(() => {
-    // Reloj de Jasmine (patrón de raid-realtime.service.spec.ts): controla los timers
-    // sin depender de zone.js, compatible con la detección de cambios zoneless.
-    jasmine.clock().install();
-    listGymsSpy = jasmine.createSpy('listGyms').and.returnValue(of(pageResponse));
     TestBed.configureTestingModule({
       imports: [GymsComponent],
       providers: [
-        { provide: GymsService, useValue: { listGyms: listGymsSpy } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
         provideNoopAnimations(),
       ],
     });
     store = TestBed.inject(GymsListStore);
+    httpMock = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => {
-    jasmine.clock().uninstall();
+    // Las peticiones canceladas al destruir el componente no se pueden resolver.
+    httpMock.verify({ ignoreCancelled: true });
   });
 
-  it('primera visita: carga la primera página desde el servidor', () => {
+  it('primera visita: carga la primera página desde el servidor', async () => {
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
-    expect(listGymsSpy).toHaveBeenCalledOnceWith(0, 8, undefined);
+
+    const [request] = listRequests();
+    expect(request.request.params.get('page')).toBe('0');
+    expect(request.request.params.get('size')).toBe('8');
+    expect(request.request.params.has('search')).toBeFalse();
+
+    request.flush(pageResponse);
+    await settle(fixture);
+
     expect(fixture.componentInstance.gyms()).toEqual([gym]);
     expect(fixture.componentInstance.totalPages()).toBe(3);
   });
 
-  it('restauración: con cache no llama al servidor y pinta la lista guardada', () => {
+  it('restauración: con cache no llama al servidor y pinta la lista guardada', async () => {
     store.setSearch('parque');
     store.setResults([gym], 2, 5);
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
-    expect(listGymsSpy).not.toHaveBeenCalled();
+
+    // Request condicional: al restaurar la vista conservada no se dispara ningún fetch.
+    expect(listRequests().length).toBe(0);
     expect(fixture.componentInstance.gyms()).toEqual([gym]);
     expect(fixture.componentInstance.page()).toBe(2);
     expect(fixture.componentInstance.search()).toBe('parque');
     expect(fixture.componentInstance.loading()).toBeFalse();
   });
 
-  it('búsqueda: resetea la página a 0, consulta con debounce y actualiza el store', () => {
+  it('búsqueda: resetea la página a 0, consulta con debounce y actualiza el store', async () => {
     store.setResults([gym], 2, 5);
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
     const input = fixture.nativeElement.querySelector('#gym-search') as HTMLInputElement;
     input.value = 'norte';
     input.dispatchEvent(new Event('input'));
+
+    // La paginación se resetea al teclear; la petición espera al debounce.
     expect(store.page()).toBe(0);
-    expect(listGymsSpy).not.toHaveBeenCalled();
-    jasmine.clock().tick(400);
-    expect(listGymsSpy).toHaveBeenCalledOnceWith(0, 8, 'norte');
+    expect(listRequests().length).toBe(0);
+
+    await afterDebounce();
+    await settle(fixture);
+    const [request] = listRequests();
+    expect(request.request.params.get('page')).toBe('0');
+    expect(request.request.params.get('search')).toBe('norte');
+
+    request.flush(pageResponse);
+    await settle(fixture);
+
     expect(store.hasCache()).toBeTrue();
+    expect(fixture.componentInstance.gyms()).toEqual([gym]);
   });
 
-  it('cambio de página: actualiza el estado conservado con la respuesta fresca', () => {
+  it('cambio de página: actualiza el estado conservado con la respuesta fresca', async () => {
     store.setResults([gym], 0, 5);
     const otherGym: Gym = { ...gym, id: 'gym-2', name: 'Gimnasio Sur' };
-    listGymsSpy.and.returnValue(of({ ...pageResponse, content: [otherGym], pageNumber: 1 }));
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
     fixture.componentInstance.gotoPage(1);
+    await settle(fixture);
+
+    const [request] = listRequests();
+    expect(request.request.params.get('page')).toBe('1');
+    request.flush({ ...pageResponse, content: [otherGym], pageNumber: 1 });
+    await settle(fixture);
+
     expect(store.page()).toBe(1);
     expect(store.gyms()).toEqual([otherGym]);
   });
 
-  it('error de fetch: no toca el estado conservado y muestra error', () => {
+  it('error de fetch: no toca el estado conservado y muestra error', async () => {
     store.setResults([gym], 1, 5);
-    listGymsSpy.and.returnValue(throwError(() => new Error('fail')));
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
     fixture.componentInstance.gotoPage(2);
+    await settle(fixture);
+
+    const [request] = listRequests();
+    expect(request.request.params.get('page')).toBe('2');
+    request.flush(null, { status: 500, statusText: 'Server Error' });
+    await settle(fixture);
+
     expect(fixture.componentInstance.error()).toBeTrue();
+    // El estado conservado no se toca: se mantiene la última vista válida.
     expect(store.gyms()).toEqual([gym]);
     expect(store.page()).toBe(2);
+  });
+
+  it('navegación durante una búsqueda debounced pendiente: no dispara la petición', async () => {
+    // Con vista conservada el montaje no consulta el servidor: cualquier petición
+    // adicional solo puede venir de la búsqueda debounced pendiente.
+    store.setResults([gym], 0, 5);
+    const fixture = TestBed.createComponent(GymsComponent);
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('#gym-search') as HTMLInputElement;
+    input.value = 'norte';
+    input.dispatchEvent(new Event('input'));
+
+    // El usuario abandona la pantalla antes de que expire el debounce: la suscripción
+    // muere con el componente y la búsqueda pendiente nunca se consulta.
+    fixture.destroy();
+    await afterDebounce();
+
+    expect(listRequests().length).toBe(0);
+  });
+
+  it('respuesta en vuelo al abandonar el listado: se descarta y no actualiza el estado', async () => {
+    const fixture = TestBed.createComponent(GymsComponent);
+    fixture.detectChanges();
+    const [request] = listRequests();
+    expect(request.cancelled).toBeFalse();
+
+    fixture.destroy();
+
+    // Al destruirse el componente se aborta la petición en vuelo: no hay respuesta que
+    // pueda actualizar la lista ni los estados de carga o error.
+    expect(request.cancelled).toBeTrue();
+    expect(store.gyms()).toEqual([]);
+    expect(store.hasCache()).toBeFalse();
   });
 
   it('restauración con scroll: desplaza suavemente a la posición guardada', async () => {
