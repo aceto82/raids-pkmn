@@ -190,10 +190,19 @@ export class HeaderComponent {
   readonly realtimeService = inject(RaidRealtimeService);
 
   /**
-   * Cierra la sesión llamando al endpoint de logout del backend. El backend
-   * invalida la sesión local y redirige al logout de Keycloak (single sign-out).
+   * Cierra la sesión enviando un formulario POST oculto al endpoint de logout del
+   * backend, que acepta únicamente POST (change higiene-menores-backend). La
+   * navegación de primer nivel conserva la cadena de redirects del single
+   * sign-out: el backend invalida la sesión y redirige al logout de Keycloak
+   * (con id_token_hint), que devuelve al frontend vía post_logout_redirect_uri.
    */
   logout(): void {
-    window.location.href = `${environment.backendUrl}/logout`;
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = `${environment.backendUrl}/logout`;
+    form.style.display = 'none';
+    document.body.appendChild(form);
+    form.submit();
+    form.remove();
   }
 }
