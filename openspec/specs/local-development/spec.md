@@ -1,34 +1,34 @@
 ## Purpose
 
-Provides a `dev.sh` script at the repository root to run the backend, the frontend, or both in local development. The script is a development tool: it starts the Spring Boot backend and the Angular dev server, and does not build or deploy production artifacts.
+Proporciona un script `dev.sh` en la raíz del repositorio para ejecutar el backend, el frontend o ambos en desarrollo local. El script es una herramienta de desarrollo: arranca el backend de Spring Boot y el dev server de Angular, y no compila ni despliega artefactos de producción.
 
 ## Requirements
 
-### Requirement: dev.sh can run the backend
-The system SHALL provide a `dev.sh` script at the repository root that can start the backend independently.
+### Requirement: dev.sh puede ejecutar el backend
+El sistema SHALL proporcionar un script `dev.sh` en la raíz del repositorio que pueda arrancar el backend de forma independiente.
 
-#### Scenario: Run backend only
-- **WHEN** a user runs `dev.sh backend`
-- **THEN** the script starts the backend and does not start the frontend
+#### Scenario: Ejecutar solo el backend
+- **WHEN** un usuario ejecuta `dev.sh backend`
+- **THEN** el script arranca el backend y no arranca el frontend
 
-### Requirement: dev.sh can run the frontend
-The system SHALL provide a `dev.sh` script at the repository root that can start the frontend independently.
+### Requirement: dev.sh puede ejecutar el frontend
+El sistema SHALL proporcionar un script `dev.sh` en la raíz del repositorio que pueda arrancar el frontend de forma independiente.
 
-#### Scenario: Run frontend only
-- **WHEN** a user runs `dev.sh frontend`
-- **THEN** the script installs the frontend dependencies and starts the dev server without starting the backend
+#### Scenario: Ejecutar solo el frontend
+- **WHEN** un usuario ejecuta `dev.sh frontend`
+- **THEN** el script instala las dependencias del frontend y arranca el dev server sin arrancar el backend
 
-### Requirement: dev.sh can run both parts at once
-The system SHALL provide a way for `dev.sh` to run the backend and the frontend together in a single invocation.
+### Requirement: dev.sh puede ejecutar ambas partes a la vez
+El sistema SHALL proporcionar una forma de que `dev.sh` ejecute el backend y el frontend juntos en una única invocación.
 
-#### Scenario: Run both
-- **WHEN** a user runs `dev.sh all`
-- **THEN** the script starts the backend in the background (logging to `.dev/backend.log`) and the frontend dev server in the foreground
-- **AND** stopping the script (Ctrl+C) also stops the backend
+#### Scenario: Ejecutar ambos
+- **WHEN** un usuario ejecuta `dev.sh all`
+- **THEN** el script arranca el backend en segundo plano (con logging a `.dev/backend.log`) y el dev server del frontend en primer plano
+- **AND** detener el script (Ctrl+C) también detiene el backend
 
-### Requirement: dev.sh documents and validates usage
-The system SHALL make `dev.sh` report its expected usage and fail gracefully on invalid or missing arguments.
+### Requirement: dev.sh documenta y valida el uso
+El sistema SHALL hacer que `dev.sh` reporte su uso esperado y falle de forma graceful ante argumentos inválidos o ausentes.
 
-#### Scenario: Invalid or missing argument
-- **WHEN** a user runs `dev.sh` with no arguments or an unsupported target
-- **THEN** the script prints its usage and exits with a non-zero exit code
+#### Scenario: Argumento inválido o ausente
+- **WHEN** un usuario ejecuta `dev.sh` sin argumentos o con un target no soportado
+- **THEN** el script imprime su uso y sale con un código de salida distinto de cero

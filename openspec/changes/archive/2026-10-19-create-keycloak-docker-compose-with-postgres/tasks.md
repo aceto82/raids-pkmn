@@ -1,12 +1,12 @@
 # Tasks
 
-## 1. Create Docker Compose File
+## 1. Crear el archivo Docker Compose
 
-- [x] 1.1 Create `docker-compose.yml` with Keycloak and PostgreSQL services as defined in the spec. Verify that the file includes ...
-- [x] 1.2 Ensure the file is located in the project root so it can be used by CI and local developers.
+- [x] 1.1 Crear `docker-compose.yml` con los servicios Keycloak y PostgreSQL según lo definido en la spec. Verificar que el archivo incluye ...
+- [x] 1.2 Asegurar que el archivo esté ubicado en la raíz del proyecto para que pueda ser usado por CI y desarrolladores locales.
 
-## 2. Validate Deployment
+## 2. Validar el despliegue
 
-- [x] 2.1 Run `docker compose up -d` in the directory containing the compose file. Verify that both services start and are healthy.
-- [x] 2.2 Verify that Keycloak is reachable on port 8181 and that the PostgreSQL database is accessible by Keycloak.
-- [x] 2.3 Run `docker compose down` to stop services and remove containers, ensuring the named volume persists for Postgres data.
+- [x] 2.1 Ejecutar `docker compose up -d` en el directorio que contiene el archivo compose. Verificar que ambos servicios arrancan y están healthy.
+- [x] 2.2 Verificar que Keycloak es accesible en el puerto 8181 y que la base de datos PostgreSQL es accesible para Keycloak.
+- [x] 2.3 Ejecutar `docker compose down` para detener los servicios y eliminar los contenedores, asegurando que el volumen con nombre persiste para los datos de Postgres.

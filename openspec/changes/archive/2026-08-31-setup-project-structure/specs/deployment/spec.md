@@ -1,33 +1,33 @@
 ## Purpose
 
-Provides a `deploy.sh` script at the repository root to deploy the backend, the frontend, or both at once through a simple CLI contract.
+Proporciona un script `deploy.sh` en la raíz del repositorio para desplegar el backend, el frontend o ambos a la vez mediante un simple contrato de CLI.
 
 ## ADDED Requirements
 
-### Requirement: deploy.sh can deploy the backend
-The system SHALL provide a `deploy.sh` script at the repository root that can deploy the backend independently.
+### Requirement: deploy.sh puede desplegar el backend
+El sistema SHALL proporcionar un script `deploy.sh` en la raíz del repositorio que pueda desplegar el backend de forma independiente.
 
-#### Scenario: Deploy backend only
-- **WHEN** a user runs `deploy.sh backend`
-- **THEN** the script deploys the backend and does not deploy the frontend
+#### Scenario: Desplegar solo el backend
+- **WHEN** un usuario ejecuta `deploy.sh backend`
+- **THEN** el script despliega el backend y no despliega el frontend
 
-### Requirement: deploy.sh can deploy the frontend
-The system SHALL provide a `deploy.sh` script at the repository root that can deploy the frontend independently.
+### Requirement: deploy.sh puede desplegar el frontend
+El sistema SHALL proporcionar un script `deploy.sh` en la raíz del repositorio que pueda desplegar el frontend de forma independiente.
 
-#### Scenario: Deploy frontend only
-- **WHEN** a user runs `deploy.sh frontend`
-- **THEN** the script deploys the frontend and does not deploy the backend
+#### Scenario: Desplegar solo el frontend
+- **WHEN** un usuario ejecuta `deploy.sh frontend`
+- **THEN** el script despliega el frontend y no despliega el backend
 
-### Requirement: deploy.sh can deploy both parts at once
-The system SHALL provide a way for `deploy.sh` to deploy the backend and the frontend together in a single invocation.
+### Requirement: deploy.sh puede desplegar ambas partes a la vez
+El sistema SHALL proporcionar una forma de que `deploy.sh` despliegue el backend y el frontend juntos en una única invocación.
 
-#### Scenario: Deploy both
-- **WHEN** a user runs `deploy.sh all` (or an equivalent combined flag)
-- **THEN** the script deploys both the backend and the frontend
+#### Scenario: Desplegar ambos
+- **WHEN** un usuario ejecuta `deploy.sh all` (o una flag combinada equivalente)
+- **THEN** el script despliega tanto el backend como el frontend
 
-### Requirement: deploy.sh documents and validates usage
-The system SHALL make `deploy.sh` report its expected usage and fail gracefully on invalid or missing arguments.
+### Requirement: deploy.sh documenta y valida el uso
+El sistema SHALL hacer que `deploy.sh` reporte su uso esperado y falle de forma graceful ante argumentos inválidos o ausentes.
 
-#### Scenario: Invalid or missing argument
-- **WHEN** a user runs `deploy.sh` with no arguments or an unsupported target
-- **THEN** the script prints its usage and exits with a non-zero exit code
+#### Scenario: Argumento inválido o ausente
+- **WHEN** un usuario ejecuta `deploy.sh` sin argumentos o con un target no soportado
+- **THEN** el script imprime su uso y sale con un código de salida distinto de cero

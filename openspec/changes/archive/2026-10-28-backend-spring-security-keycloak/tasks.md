@@ -1,27 +1,27 @@
 # Tasks
 
-## 1. Dependencies and configuration
+## 1. Dependencias y configuración
 
-- [x] 1.1 Update `backend/pom.xml`: add `org.springframework.security:spring-security-oauth2-client` and remove `org.keycloak:keycloak-spring-boot-starter`. Verify: `mvn -q -DskipTests compile` succeeds in `backend/`.
-- [x] 1.2 Update `backend/src/main/resources/application.yml`: add `spring.security.oauth2.client.registration.keycloak` (client-id/client-secret from `KEYCLOAK_CLIENT_ID`/`KEYCLOAK_CLIENT_SECRET`, `authorization-grant-type: authorization_code`, `client-authentication-method: client_secret_basic`, `redirect-uri: "{baseUrl}/oauth2/callback"`, `scope: openid`) and `spring.security.oauth2.client.provider.keycloak` (Keycloak OIDC endpoints built from `KEYCLOAK_AUTH_URL` and `KEYCLOAK_REALM`, including `logout-uri` and `user-name-attribute: preferred_username`); remove the `spring.security.oauth2.resourceserver` and `keycloak.*` blocks; add `app.security.allowed-origins` with default `http://localhost:4200`. Verify: `mvn -q -DskipTests compile` succeeds and the new security integration tests in group 2 start the context with these properties.
+- [x] 1.1 Actualizar `backend/pom.xml`: añadir `org.springframework.security:spring-security-oauth2-client` y eliminar `org.keycloak:keycloak-spring-boot-starter`. Verificar: `mvn -q -DskipTests compile` tiene éxito en `backend/`.
+- [x] 1.2 Actualizar `backend/src/main/resources/application.yml`: añadir `spring.security.oauth2.client.registration.keycloak` (client-id/client-secret desde `KEYCLOAK_CLIENT_ID`/`KEYCLOAK_CLIENT_SECRET`, `authorization-grant-type: authorization_code`, `client-authentication-method: client_secret_basic`, `redirect-uri: "{baseUrl}/oauth2/callback"`, `scope: openid`) y `spring.security.oauth2.client.provider.keycloak` (endpoints OIDC de Keycloak construidos desde `KEYCLOAK_AUTH_URL` y `KEYCLOAK_REALM`, incluyendo `logout-uri` y `user-name-attribute: preferred_username`); eliminar los bloques `spring.security.oauth2.resourceserver` y `keycloak.*`; añadir `app.security.allowed-origins` con default `http://localhost:4200`. Verificar: `mvn -q -DskipTests compile` tiene éxito y los nuevos tests de integración de seguridad del grupo 2 arrancan el contexto con estas propiedades.
 
-## 2. Security filter chain
+## 2. Cadena de filtros de seguridad
 
-- [x] 2.1 Rewrite `backend/src/main/java/com/raids/pkmn/KeycloakSecurityConfig`: enable `oauth2Login()` (default paths `/oauth2/authorization/keycloak` and `/oauth2/callback`), enforce `anyRequest().authenticated()`, ignore CSRF for `/api/**`, and expose a `CorsConfigurationSource` bean built from `app.security.allowed-origins` with `allowCredentials(true)`. Verify: new integration test `KeycloakSecurityConfigTest` passes — the application context loads and an unauthenticated `GET /api/v1/gyms` returns HTTP 401.
-- [x] 2.2 Add a login-redirect test: `GET /oauth2/authorization/keycloak` responds with 302 and its `Location` contains the realm's `/protocol/openid-connect/auth` path and the configured `client_id`. Verify: the test passes using test-scoped Keycloak properties (no running Keycloak required).
-- [x] 2.3 Add a CORS test: a request from an allowed frontend origin with the `Origin` header receives `Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials: true`. Verify: the test passes.
+- [x] 2.1 Reescribir `backend/src/main/java/com/raids/pkmn/KeycloakSecurityConfig`: habilitar `oauth2Login()` (paths por defecto `/oauth2/authorization/keycloak` y `/oauth2/callback`), exigir `anyRequest().authenticated()`, ignorar CSRF para `/api/**` y exponer un bean `CorsConfigurationSource` construido desde `app.security.allowed-origins` con `allowCredentials(true)`. Verificar: el nuevo test de integración `KeycloakSecurityConfigTest` pasa — el contexto de la aplicación carga y un `GET /api/v1/gyms` no autenticado devuelve HTTP 401.
+- [x] 2.2 Añadir un test de login-redirect: `GET /oauth2/authorization/keycloak` responde con 302 y su `Location` contiene el path `/protocol/openid-connect/auth` del realm y el `client_id` configurado. Verificar: el test pasa usando propiedades de Keycloak con scope de test (no se requiere Keycloak corriendo).
+- [x] 2.3 Añadir un test de CORS: una petición desde un origen de frontend permitido con la cabecera `Origin` recibe `Access-Control-Allow-Origin` y `Access-Control-Allow-Credentials: true`. Verificar: el test pasa.
 
-## 3. Login flow and session (end-to-end)
+## 3. Flujo de login y sesión (end-to-end)
 
-- [x] 3.1 Add an end-to-end test using Spring Security's OAuth2 client test support (`@AutoConfigureOAuth2Client` and `@AutoConfigureMockOAuth2AuthorizationServer`): simulate the authorize redirect → callback with authorization code → token exchange, and assert that a user session is established and a subsequent API call carrying the session returns HTTP 200. Verify: the test compiles and passes.
-- [x] 3.2 Add a logout test: after the login flow, `GET /logout` invalidates the session and a subsequent API call returns HTTP 401. Verify: the test passes.
+- [x] 3.1 Añadir un test end-to-end usando el soporte de test de OAuth2 client de Spring Security (`@AutoConfigureOAuth2Client` y `@AutoConfigureMockOAuth2AuthorizationServer`): simular el redirect de authorize → callback con código de autorización → intercambio de token, y asertar que se establece una sesión de usuario y que una llamada subsiguiente a la API que lleva la sesión devuelve HTTP 200. Verificar: el test compila y pasa.
+- [x] 3.2 Añadir un test de logout: tras el flujo de login, `GET /logout` invalida la sesión y una llamada subsiguiente a la API devuelve HTTP 401. Verificar: el test pasa.
 
-## 4. Keycloak setup and documentation
+## 4. Configuración de Keycloak y documentación
 
-- [x] 4.1 In the Keycloak admin console (realm `raid-pkm-realm`), ensure the confidential client `raids-pkmn-backend` lists `http://localhost:8080/oauth2/callback` among its valid redirect URIs. Verify: run the backend with `deploy.sh backend`, open `http://localhost:8080/oauth2/authorization/keycloak` in a browser, complete login against the running Keycloak, and confirm `GET /api/v1/gyms` with the session cookie returns 200 and `GET /logout` ends the session.
-- [x] 4.2 Document the authentication flow in `README.md` (login endpoint, callback, session cookie, logout, required environment variables, and `app.security.allowed-origins`). Verify: the README section exists and its endpoints and environment variables match the implemented configuration.
+- [x] 4.1 En la consola de administración de Keycloak (realm `raid-pkm-realm`), asegurar que el client confidencial `raids-pkmn-backend` lista `http://localhost:8080/oauth2/callback` entre sus redirect URIs válidas. Verificar: ejecutar el backend con `deploy.sh backend`, abrir `http://localhost:8080/oauth2/authorization/keycloak` en un navegador, completar el login contra el Keycloak en ejecución y confirmar que `GET /api/v1/gyms` con la cookie de sesión devuelve 200 y que `GET /logout` termina la sesión.
+- [x] 4.2 Documentar el flujo de autenticación en `README.md` (endpoint de login, callback, cookie de sesión, logout, variables de entorno requeridas y `app.security.allowed-origins`). Verificar: la sección del README existe y sus endpoints y variables de entorno coinciden con la configuración implementada.
 
-## Workflow follow-up
+## Seguimiento del workflow
 
-- Archive the change after review and all tasks are complete.
-- Verify the archived result.
+- Archivar el change tras la revisión y cuando todas las tareas estén completas.
+- Verificar el resultado archivado.

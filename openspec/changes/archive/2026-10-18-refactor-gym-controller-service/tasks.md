@@ -1,20 +1,20 @@
 # Tasks
 
-## 1. Service layer
+## 1. Capa de servicio
 
-- [x] 1.1 Create `com.raids.pkmn.gym.service.GymService` as a concrete `@Service` class with a single constructor injecting `GymRepository`, exposing `Page<GymInfoRecord> search(String city, Integer level, int page, int size)` that builds `PageRequest.of(page, size)` and dispatches the 4 filter combinations to the repository — verify it compiles with `mvn -q clean compile`
-- [x] 1.2 Add `GymInfoRecord getGym(Long id)` to `GymService` returning `repository.findById(id).orElseThrow(() -> new GymNotFoundException(id))` — the service throws the domain exception; HTTP mapping stays in `GymExceptionHandler`
+- [x] 1.1 Crear `com.raids.pkmn.gym.service.GymService` como una clase `@Service` concreta con un único constructor que inyecta `GymRepository`, exponiendo `Page<GymInfoRecord> search(String city, Integer level, int page, int size)` que construye `PageRequest.of(page, size)` y despacha las 4 combinaciones de filtros al repositorio — verificar que compila con `mvn -q clean compile`
+- [x] 1.2 Añadir `GymInfoRecord getGym(Long id)` a `GymService` devolviendo `repository.findById(id).orElseThrow(() -> new GymNotFoundException(id))` — el servicio lanza la excepción de dominio; el mapeo HTTP se queda en `GymExceptionHandler`
 
-## 2. Controller refactor
+## 2. Refactor del controlador
 
-- [x] 2.1 Convert `GymController` from record to a `final class` with `private final GymService gymService` and a single Spring-injected constructor, keeping `@RestController`/`@RequestMapping("/api/v1/gyms")` and `DEFAULT_PAGE_SIZE` — verify compilation
-- [x] 2.2 Slim the endpoints to delegate: `listGyms` parses params and calls `gymService.search(...)`, then `GymPageResponse.from(...)`; `getGym` calls `gymService.getGym(id)` then `GymResponse.from(...)` — verify no `GymRepository` import remains in the controller (`grep GymRepository backend/src/main/java/com/raids/pkmn/gym/web/GymController.java` finds nothing)
+- [x] 2.1 Convertir `GymController` de record a una `final class` con `private final GymService gymService` y un único constructor inyectado por Spring, manteniendo `@RestController`/`@RequestMapping("/api/v1/gyms")` y `DEFAULT_PAGE_SIZE` — verificar la compilación
+- [x] 2.2 Reducir los endpoints a delegación: `listGyms` parsea los params y llama a `gymService.search(...)`, luego `GymPageResponse.from(...)`; `getGym` llama a `gymService.getGym(id)` luego `GymResponse.from(...)` — verificar que no queda ningún import de `GymRepository` en el controlador (`grep GymRepository backend/src/main/java/com/raids/pkmn/gym/web/GymController.java` no encuentra nada)
 
 ## 3. Tests
 
-- [x] 3.1 Create `GymServiceTest` (unit, Mockito-mocked `GymRepository`) covering: no filters → `findAll`, city only → `findAllByCity`, level only → `findAllByRaidLevel`, both → `findAllByCityAndLevel`, `getGym` found → returns record, `getGym` absent → throws `GymNotFoundException` — verify with `mvn test -Dtest=GymServiceTest`
-- [x] 3.2 Run `mvn clean test` — all existing tests (17 + new service tests) must pass with zero failures and zero changes to `GymControllerIntegrationTest`, `GymRepositoryImplTest`, `GymDataLoaderTest`
+- [x] 3.1 Crear `GymServiceTest` (unit, `GymRepository` mockeado con Mockito) cubriendo: sin filtros → `findAll`, solo ciudad → `findAllByCity`, solo nivel → `findAllByRaidLevel`, ambos → `findAllByCityAndLevel`, `getGym` encontrado → devuelve el record, `getGym` ausente → lanza `GymNotFoundException` — verificar con `mvn test -Dtest=GymServiceTest`
+- [x] 3.2 Ejecutar `mvn clean test` — todos los tests existentes (17 + los nuevos tests de servicio) deben pasar con cero fallos y cero cambios en `GymControllerIntegrationTest`, `GymRepositoryImplTest`, `GymDataLoaderTest`
 
-## 4. Runtime verification
+## 4. Verificación en runtime
 
-- [x] 4.1 Boot the app and verify byte-identical API behavior: `GET /api/v1/gyms` → 200 with 6 items, `?city=Madrid&level=5` → 1 item, `?city=Tokyo&level=3` → 1 item, `/1` → 200 detail, `/999` → 404 JSON — then stop the app
+- [x] 4.1 Arrancar la app y verificar un comportamiento de API idéntico byte a byte: `GET /api/v1/gyms` → 200 con 6 items, `?city=Madrid&level=5` → 1 item, `?city=Tokyo&level=3` → 1 item, `/1` → 200 detalle, `/999` → 404 JSON — luego detener la app
