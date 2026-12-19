@@ -14,6 +14,12 @@ server:
 spring:
   application:
     name: raids-pkmn-backend
+  # Virtual threads (change harden-backend-robustness): las peticiones HTTP se
+  # atienden en threads virtuales; las llamadas JDBC bloqueantes no consumen
+  # threads de plataforma mientras esperan.
+  threads:
+    virtual:
+      enabled: true
   config:
     # Carga el .env del repositorio al ejecutar desde backend/ o desde la raíz.
     # Los valores exportados en el entorno tienen prioridad sobre el archivo.
