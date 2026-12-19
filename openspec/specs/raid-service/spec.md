@@ -26,7 +26,7 @@ El sistema SHALL exponer un endpoint autenticado para crear una raid con los dat
 - **THEN** la respuesta es HTTP 401 Unauthorized
 
 ### Requirement: Rechazar cuerpos de creación de raid inválidos con 400
-El sistema SHALL rechazar con HTTP 400 y un mensaje de error descriptivo toda petición de creación de raid cuyo cuerpo incumpla las restricciones de sus campos: campos obligatorios ausentes (`gymId`, `levelId`, `raidTime`, `bossName` no vacío, `gymColor`), longitudes máximas (`bossName` 255 caracteres, `gymColor` 10 caracteres), rangos (`bossId` positivo, `round` entre 1 y 6, `initialConfirmed` entre 1 y 20) y como máximo 2 tipos de jefe. En todos los casos la raid no se persiste.
+El sistema SHALL rechazar con HTTP 400 y un mensaje de error descriptivo toda petición de creación de raid cuyo cuerpo incumpla las restricciones de sus campos: campos obligatorios ausentes (`gymId`, `levelId`, `raidTime`, `bossName` no vacío, `gymColor`), longitudes máximas (`bossName` 255 caracteres, `gymColor` 10 caracteres), valores no permitidos (`gymColor` distinto de `blue`, `red`, `yellow` o `white`), rangos (`bossId` positivo, `round` entre 1 y 6, `initialConfirmed` entre 1 y 20) y como máximo 2 tipos de jefe. En todos los casos la raid no se persiste.
 
 #### Scenario: Crear raid sin un campo obligatorio
 - **WHEN** un usuario autenticado intenta crear una raid con un cuerpo que omite un campo obligatorio (p. ej. `bossName` o `gymColor` nulos)
@@ -50,6 +50,10 @@ El sistema SHALL rechazar con HTTP 400 y un mensaje de error descriptivo toda pe
 
 #### Scenario: Color del gimnasio ausente o demasiado largo
 - **WHEN** un usuario autenticado intenta crear una raid con `gymColor` nulo o de más de 10 caracteres
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la raid no se persiste
+
+#### Scenario: Color del gimnasio no permitido
+- **WHEN** un usuario autenticado intenta crear una raid con un `gymColor` que no es `blue`, `red`, `yellow` ni `white` (p. ej. `"morado"`)
 - **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la raid no se persiste
 
 #### Scenario: Demasiados tipos de jefe
