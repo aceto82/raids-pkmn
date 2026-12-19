@@ -69,6 +69,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class KeycloakSecurityConfig {
 
     private static final String API_PATTERN = "/api/**";
+    private static final String ACTUATOR_HEALTH_PATTERN = "/actuator/health/**";
     private static final String LOGOUT_PATH = "/logout";
     private static final String LOGIN_PATH = "/oauth2/authorization/keycloak";
     private static final String CALLBACK_PATH = "/oauth2/callback";
@@ -85,7 +86,14 @@ public class KeycloakSecurityConfig {
                         // /logout fuera de CSRF: SameSite=Lax impide que un formulario
                         // cross-site lleve la cookie de sesión (ver javadoc de la clase).
                         PathPatternRequestMatcher.pathPattern(LOGOUT_PATH)))
-                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+                .authorizeHttpRequests(auth -> auth
+                        // Health check sondeable sin sesión (change harden-backend-robustness):
+                        // único endpoint operativo público. El patrón /** también cubre
+                        // /actuator/health a secas; el resto de Actuator ni está expuesto
+                        // (management.endpoints.web.exposure.include=health).
+                        .requestMatchers(PathPatternRequestMatcher.pathPattern(ACTUATOR_HEALTH_PATTERN))
+                        .permitAll()
+                        .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
                         .redirectionEndpoint(redirection -> redirection.baseUri(CALLBACK_PATH))
                         .successHandler(oauth2SuccessHandler)

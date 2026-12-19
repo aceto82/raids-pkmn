@@ -91,6 +91,28 @@ class KeycloakSecurityConfigTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    /**
+     * Health check sondeable sin sesión (change harden-backend-robustness, spec
+     * backend-observability): responde el estado agregado sin detalles de componentes.
+     */
+    @Test
+    void healthEndpointIsAccessibleWithoutSession() throws Exception {
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist());
+    }
+
+    /**
+     * El resto de la superficie de Actuator no es pública: sin sesión no se sirven
+     * datos operativos (la respuesta no es 200; hoy, redirección al login).
+     */
+    @Test
+    void otherActuatorEndpointsAreNotPublic() throws Exception {
+        MvcResult result = mockMvc.perform(get("/actuator/metrics")).andReturn();
+        assertThat(result.getResponse().getStatus()).isNotEqualTo(200);
+    }
+
     @Test
     void loginRedirectPointsToKeycloakAuthorizationEndpoint() throws Exception {
         MvcResult result = mockMvc.perform(get("/oauth2/authorization/keycloak"))
