@@ -6,7 +6,7 @@
 
 ## 2. Verificación en GitHub
 
-- [ ] 2.1 Pushear la rama del change y abrir un PR contra `main`; verificar que el workflow se ejecuta y deja los cuatro gates en verde en el runner (en particular `ChromeHeadless` con el browser descargado cableado vía `CHROME_BIN`) y que la duración queda en la estimación de ~3–5 min; si el browser fallara por sandbox en el runner, aplicar el wrapper `--no-sandbox` dentro del workflow (design decisión 7, sin tocar archivos del proyecto) y re-verificar hasta verde
+- [x] 2.1 Pushear la rama del change y abrir un PR contra `main`; verificar que el workflow se ejecuta y deja los cuatro gates en verde en el runner (en particular `ChromeHeadless` con el browser descargado cableado vía `CHROME_BIN`) y que la duración queda en la estimación de ~3–5 min; si el browser fallara por sandbox en el runner, aplicar el wrapper `--no-sandbox` dentro del workflow (design decisión 7, sin tocar archivos del proyecto) y re-verificar hasta verde
 
 ## Workflow follow-up
 
