@@ -44,75 +44,8 @@ import { PokemonsService } from '../../service/pokemons.service';
     MatProgressSpinnerModule,
     MatIconModule,
   ],
-  template: `
-    <mat-form-field appearance="outline">
-      <mat-label>Jefe de incursión</mat-label>
-      <input
-        matInput
-        [matAutocomplete]="autocomplete"
-        id="pokemon-search"
-        [formControl]="searchControl"
-      />
-      <mat-autocomplete
-        #autocomplete
-        [displayWith]="pokemonDisplayName"
-        (optionSelected)="onOptionSelected($event)"
-      >
-        @for (p of pokemonOptions(); track p.id) {
-          <mat-option [value]="p">{{ p.name }}</mat-option>
-        }
-      </mat-autocomplete>
-    </mat-form-field>
-
-    @if (search().trim() && loading()) {
-      <div class="search-state">
-        <mat-spinner diameter="24" class="spinner"></mat-spinner>
-      </div>
-    } @else if (search().trim() && error()) {
-      <div class="search-state error">
-        <mat-icon class="state-icon" aria-hidden="true">cloud_off</mat-icon>
-        <p>No se pudo buscar el Pokémon.</p>
-      </div>
-    } @else if (search().trim() && pokemonOptions().length === 0) {
-      <div class="search-state empty">
-        <mat-icon class="state-icon" aria-hidden="true">search_off</mat-icon>
-        <p>No hay resultados para «{{ search() }}».</p>
-      </div>
-    }
-  `,
-  styles: [
-    `
-      .search-state {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 8px 0;
-      }
-      .search-state p {
-        margin: 0;
-      }
-      .state-icon {
-        font-size: 20px;
-        width: 20px;
-        height: 20px;
-        opacity: 0.6;
-      }
-      .search-state.error .state-icon {
-        color: var(--mat-sys-error);
-        opacity: 0.9;
-      }
-      .search-state.error,
-      .search-state.empty {
-        color: var(--mat-sys-on-surface);
-        opacity: 0.85;
-        font-size: 0.9rem;
-      }
-      .spinner {
-        color: var(--mat-sys-primary);
-      }
-    `,
-  ],
+  templateUrl: './pokemon-search.component.html',
+  styleUrl: './pokemon-search.component.scss',
 })
 export class PokemonSearchComponent {
   private readonly pokemonsService = inject(PokemonsService);

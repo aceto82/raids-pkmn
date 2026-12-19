@@ -3,7 +3,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  HostListener,
   afterNextRender,
   computed,
   effect,
@@ -69,6 +68,9 @@ interface GymsQuery {
   ],
   templateUrl: './gyms.component.html',
   styleUrl: './gyms.component.scss',
+  host: {
+    '(document:keydown)': 'onGlobalKeydown($event)',
+  },
 })
 export class GymsComponent {
   // No se usan en el template: pasan a `private readonly` (higiene de encapsulación,
@@ -88,7 +90,6 @@ export class GymsComponent {
   keySymbol = () => (this.isMac ? '⌘' : 'Ctrl');
 
   /** Atajo global Ctrl+K / Cmd+K para enfocar la búsqueda (patrón Raycast). */
-  @HostListener('document:keydown', ['$event'])
   onGlobalKeydown(event: KeyboardEvent): void {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
@@ -174,7 +175,7 @@ export class GymsComponent {
       if (!this.listResource.hasValue()) {
         return;
       }
-      const response = this.listResource.value() as GymPageResponse;
+      const response = this.listResource.value();
       this.store.setResults(response.content, response.pageNumber, response.totalPages);
     });
 
