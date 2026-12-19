@@ -45,6 +45,7 @@ import com.raids.pkmn.raid.entity.Raid;
 import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
 import com.raids.pkmn.raid.repository.RaidJpaRepository;
 import com.raids.pkmn.raid.response.RaidResponse;
+import com.raids.pkmn.raid.service.RaidCreateCommand;
 import com.raids.pkmn.raid.service.RaidService;
 
 /**
@@ -128,7 +129,7 @@ class RaidControllerTest {
 
     @Test
     void listActiveReturnsCreatedRaidsWithGymLevelAndCounts() throws Exception {
-        RaidResponse created = raidService.create(validRequest(OffsetDateTime.now().plusHours(1)), "owner");
+        RaidResponse created = raidService.create(RaidCreateCommand.from(validRequest(OffsetDateTime.now().plusHours(1))), "owner");
 
         byte[] body = mockMvc.perform(get("/api/v1/raids").with(AUTHENTICATED))
                 .andExpect(status().isOk())
@@ -446,7 +447,7 @@ class RaidControllerTest {
                 .andExpect(request().asyncStarted())
                 .andReturn();
 
-        RaidResponse created = raidService.create(validRequest(OffsetDateTime.now().plusHours(1)), "owner");
+        RaidResponse created = raidService.create(RaidCreateCommand.from(validRequest(OffsetDateTime.now().plusHours(1))), "owner");
         raidService.confirm(created.id(), "test-user");
         raidService.unconfirm(created.id(), "test-user");
         raidService.delete(created.id(), "owner");
@@ -480,7 +481,7 @@ class RaidControllerTest {
 
         TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
         assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(status -> {
-            raidService.create(validRequest(OffsetDateTime.now().plusHours(1)), "owner");
+            raidService.create(RaidCreateCommand.from(validRequest(OffsetDateTime.now().plusHours(1))), "owner");
             throw new IllegalStateException("fallo forzado para revocar la transacción");
         })).isInstanceOf(IllegalStateException.class);
 

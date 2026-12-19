@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -124,5 +125,42 @@ class PokemonRepositoryImplTest {
         assertThat(result.getTotalElements()).isEqualTo(4);
         assertThat(result.getTotalPages()).isEqualTo(2);
         assertThat(result.getContent().get(0).id()).isEqualTo(150L);
+    }
+
+    // --- findAllByIds (change decouple-raid-service, hallazgo 9) ---
+
+    @Test
+    void findAllByIdsReturnsOnlyExistingIdsIndexedByKey() {
+        Map<Long, PokemonInfoRecord> result = repository.findAllByIds(List.of(1L, 25L, 999999L));
+
+        assertThat(result).containsOnlyKeys(1L, 25L);
+        assertThat(result.get(1L).name()).isEqualTo("Pikachu");
+        assertThat(result.get(25L).name()).isEqualTo("Charizard");
+    }
+
+    @Test
+    void findAllByIdsWithEmptyCollectionReturnsEmptyMap() {
+        assertThat(repository.findAllByIds(List.of())).isEmpty();
+    }
+
+    @Test
+    void findAllByIdsWithDuplicateIdsReturnsSingleEntryPerId() {
+        Map<Long, PokemonInfoRecord> result = repository.findAllByIds(List.of(150L, 150L, 151L));
+
+        assertThat(result).containsOnlyKeys(150L, 151L);
+    }
+
+    @Test
+    void findAllByIdsFollowsCatalogRefreshWithoutRestart() {
+        PokemonDataLoader dataLoader = mock(PokemonDataLoader.class);
+        when(dataLoader.getPokemons()).thenReturn(FIXTURE);
+        PokemonRepositoryImpl repository = new PokemonRepositoryImpl(dataLoader);
+        assertThat(repository.findAllByIds(List.of(25L))).containsOnlyKeys(25L);
+
+        // El refresco asíncrono reemplaza de forma atómica el catálogo del loader.
+        when(dataLoader.getPokemons()).thenReturn(REFRESHED_FIXTURE);
+
+        assertThat(repository.findAllByIds(List.of(25L))).isEmpty();
+        assertThat(repository.findAllByIds(List.of(6L))).containsOnlyKeys(6L);
     }
 }

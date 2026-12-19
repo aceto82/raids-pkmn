@@ -24,6 +24,7 @@ import org.springframework.validation.annotation.Validated;
 import com.raids.pkmn.raid.response.RaidPageResponse;
 import com.raids.pkmn.raid.response.RaidResponse;
 import com.raids.pkmn.shared.web.Pagination;
+import com.raids.pkmn.raid.service.RaidCreateCommand;
 import com.raids.pkmn.raid.service.RaidEventStreamRegistry;
 import com.raids.pkmn.raid.service.RaidService;
 
@@ -72,7 +73,8 @@ public class RaidController {
      */
     @PostMapping
     public ResponseEntity<RaidResponse> create(@Valid @RequestBody RaidCreateRequest request, Principal principal) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(raidService.create(request, principal.getName()));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(raidService.create(RaidCreateCommand.from(request), principal.getName()));
     }
 
     /**
