@@ -4,7 +4,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
-import { Raid } from '../../models/raid';
+import type { Raid } from '../../models/raid';
+import { buildOsmEmbedUrl } from '../../service/format.service';
 
 /**
  * Contrato de datos del diálogo: única forma que puede tener el payload que
@@ -104,12 +105,8 @@ export class RaidMapModalComponent {
    * el zoom), con el marcador del gimnasio.
    */
   readonly mapUrl = computed(() => {
-    const { latitude: lat, longitude: lon } = this.raid.gym.coordinates;
-    const delta = 0.005;
-    const bbox = `${lon - delta},${lat - delta},${lon + delta},${lat + delta}`;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=transportmap&marker=${lat},${lon}`,
-    );
+    const { latitude, longitude } = this.raid.gym.coordinates;
+    return this.sanitizer.bypassSecurityTrustResourceUrl(buildOsmEmbedUrl(latitude, longitude));
   });
 
   close(): void {
