@@ -10,7 +10,7 @@ import { RaidsComponent } from './raids.component';
 import { RaidMapModalComponent } from './raid-map-modal.component';
 import { RaidsService } from '../../service/raids.service';
 import { RaidRealtimeService } from '../../service/raid-realtime.service';
-import { Gym } from '../../models/gym';
+import type { Gym } from '../../models/gym';
 import { Raid, RaidPage, RaidRealtimeEvent, toIsoWithOffset } from '../../models/raid';
 
 describe('RaidsComponent', () => {

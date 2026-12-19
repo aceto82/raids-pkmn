@@ -5,31 +5,81 @@ import java.util.UUID;
 import com.raids.pkmn.raid.response.RaidResponse;
 
 /**
- * Sobre de evento del stream SSE de raids (change add-raid-persistence-and-realtime).
+ * Sobre de evento del stream SSE de raids (change add-raid-persistence-and-realtime;
+ * sealed interface desde el change higiene-menores-backend).
  *
- * {@code type} identifica el evento ({@code raid_created},
- * {@code raid_attendance_changed}, {@code raid_deleted}) y también se usa como
- * nombre del evento SSE; {@code data} es el payload serializado a JSON.
+ * <p>Conjunto cerrado de tres eventos: {@link Created} ({@code raid_created}),
+ * {@link AttendanceChanged} ({@code raid_attendance_changed}) y {@link Deleted}
+ * ({@code raid_deleted}). El nombre de la variante es también el nombre del evento
+ * SSE ({@link #type()}); {@link #data()} es el payload serializado a JSON.
+ *
+ * <p>El formato en el cable no cambia respecto al {@code record(String, Object)}
+ * anterior: {@code AttendanceChanged} y {@code Deleted} devuelven {@code this} como
+ * payload y Jackson serializa los componentes del record ({@code raidId},
+ * {@code confirmedCount} / {@code raidId}); {@code type()} no es componente del
+ * record y por tanto no se serializa.
  */
-public record RaidEvent(String type, Object data) {
+public sealed interface RaidEvent {
 
-    /** Payload de raid_attendance_changed: id de la raid y nuevo conteo de confirmados. */
-    public record AttendancePayload(UUID raidId, int confirmedCount) {
+    /** Nombre del evento; también se usa como nombre del evento SSE. */
+    String type();
+
+    /** Payload serializado a JSON en el stream SSE. */
+    Object data();
+
+    /** Raid creada; el payload es la raid entera ({@link RaidResponse}). */
+    record Created(RaidResponse raid) implements RaidEvent {
+
+        @Override
+        public String type() {
+            return "raid_created";
+        }
+
+        @Override
+        public Object data() {
+            return raid;
+        }
     }
 
-    /** Payload de raid_deleted: id de la raid eliminada. */
-    public record DeletedPayload(UUID raidId) {
+    /** Cambio de confirmaciones: id de la raid y nuevo conteo de confirmados. */
+    record AttendanceChanged(UUID raidId, int confirmedCount) implements RaidEvent {
+
+        @Override
+        public String type() {
+            return "raid_attendance_changed";
+        }
+
+        /** Devuelve {@code this}: Jackson serializa raidId/confirmedCount. */
+        @Override
+        public Object data() {
+            return this;
+        }
     }
 
-    public static RaidEvent created(RaidResponse raid) {
-        return new RaidEvent("raid_created", raid);
+    /** Raid eliminada; payload con el id eliminado. */
+    record Deleted(UUID raidId) implements RaidEvent {
+
+        @Override
+        public String type() {
+            return "raid_deleted";
+        }
+
+        /** Devuelve {@code this}: Jackson serializa raidId. */
+        @Override
+        public Object data() {
+            return this;
+        }
     }
 
-    public static RaidEvent attendanceChanged(UUID raidId, int confirmedCount) {
-        return new RaidEvent("raid_attendance_changed", new AttendancePayload(raidId, confirmedCount));
+    static RaidEvent created(RaidResponse raid) {
+        return new Created(raid);
     }
 
-    public static RaidEvent deleted(UUID raidId) {
-        return new RaidEvent("raid_deleted", new DeletedPayload(raidId));
+    static RaidEvent attendanceChanged(UUID raidId, int confirmedCount) {
+        return new AttendanceChanged(raidId, confirmedCount);
+    }
+
+    static RaidEvent deleted(UUID raidId) {
+        return new Deleted(raidId);
     }
 }

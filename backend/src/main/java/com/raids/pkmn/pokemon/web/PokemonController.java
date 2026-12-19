@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 
 import com.raids.pkmn.pokemon.response.PokemonPageResponse;
@@ -37,7 +36,6 @@ public class PokemonController {
      * negativos se rechazan con 400
      * (change harden-pagination-and-exception-handling).
      */
-    @PreAuthorize("isAuthenticated()")
     @GetMapping
     public PokemonPageResponse listPokemons(
             @RequestParam(name = "search", required = false) String search,
@@ -51,7 +49,6 @@ public class PokemonController {
     /**
      * Devuelve el detalle de un Pokémon por su ID.
      */
-    @PreAuthorize("isAuthenticated()")
     @GetMapping("/{id}")
     public PokemonResponse getPokemon(@PathVariable Long id) {
         return PokemonResponse.from(pokemonService.getPokemon(id));

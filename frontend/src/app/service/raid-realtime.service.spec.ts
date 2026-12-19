@@ -4,7 +4,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
 
 import { environment } from '../../environments/environment';
-import { Raid } from '../models/raid';
+import type { Raid } from '../models/raid';
 import { RaidRealtimeService } from './raid-realtime.service';
 
 /**

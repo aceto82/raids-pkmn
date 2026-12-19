@@ -2,7 +2,12 @@ import { HttpRequest, HttpResponse, HttpErrorResponse } from '@angular/common/ht
 import { of, throwError } from 'rxjs';
 import { firstValueFrom } from 'rxjs';
 
-import { authInterceptor, getLoginUrl, setNavigateToLogin } from './auth.interceptor';
+import {
+  authInterceptor,
+  getLoginUrl,
+  resetNavigateToLogin,
+  setNavigateToLogin,
+} from './auth.interceptor';
 import { environment } from '../../environments/environment';
 
 describe('authInterceptor', () => {
@@ -13,6 +18,12 @@ describe('authInterceptor', () => {
     setNavigateToLogin((url) => {
       capturedUrl = url;
     });
+  });
+
+  afterEach(() => {
+    // El spy vive en una variable de módulo del interceptor: sin restauración
+    // fugaría a otros suites que compartan el módulo.
+    resetNavigateToLogin();
   });
 
   const request = () => new HttpRequest('GET', '/api/v1/gyms');

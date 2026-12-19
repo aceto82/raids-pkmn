@@ -16,20 +16,33 @@ export function getLoginUrl(): string {
 }
 
 /**
+ * Navegación a login por defecto: asignación directa a `window.location.href`.
+ */
+function defaultNavigateToLogin(url: string): void {
+  window.location.href = url;
+}
+
+/**
  * Función de navegación a login. Por defecto usa `window.location.href`.
  *
  * Se puede sustituir (vía `setNavigateToLogin`) en tests para evitar la
  * navegación real del navegador.
  */
-let navigateToLogin: (url: string) => void = (url) => {
-  window.location.href = url;
-};
+let navigateToLogin: (url: string) => void = defaultNavigateToLogin;
 
 /**
  * Sustituye la función de navegación a login. Se usa en tests.
  */
 export function setNavigateToLogin(fn: (url: string) => void): void {
   navigateToLogin = fn;
+}
+
+/**
+ * Restaura la navegación a login por defecto. Se usa en tests (tras `afterEach`)
+ * para que el spy instalado no fugue a otros suites que compartan el módulo.
+ */
+export function resetNavigateToLogin(): void {
+  navigateToLogin = defaultNavigateToLogin;
 }
 
 /**

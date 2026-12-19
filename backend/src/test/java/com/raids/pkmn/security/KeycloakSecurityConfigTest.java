@@ -2,6 +2,7 @@ package com.raids.pkmn.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -150,7 +151,7 @@ class KeycloakSecurityConfigTest {
     void logoutInvalidatesSessionAndRedirectsToKeycloak() throws Exception {
         MockHttpSession session = login();
 
-        MvcResult result = mockMvc.perform(get("/logout").session(session))
+        MvcResult result = mockMvc.perform(post("/logout").session(session))
                 .andExpect(status().is3xxRedirection())
                 .andReturn();
 
@@ -167,7 +168,7 @@ class KeycloakSecurityConfigTest {
     void logoutRedirectIncludesIdTokenHintAndPostLogoutRedirectUri() throws Exception {
         MockHttpSession session = login();
 
-        MvcResult result = mockMvc.perform(get("/logout").session(session))
+        MvcResult result = mockMvc.perform(post("/logout").session(session))
                 .andExpect(status().is3xxRedirection())
                 .andReturn();
 
@@ -180,6 +181,19 @@ class KeycloakSecurityConfigTest {
         assertThat(queryParams.getFirst("id_token_hint")).isNotBlank();
         assertThat(queryParams.getFirst("post_logout_redirect_uri")).isEqualTo(FRONTEND_ORIGIN);
         assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
+    void logoutViaGetDoesNotTerminateSession() throws Exception {
+        MockHttpSession session = login();
+
+        // GET /logout no casa con el LogoutFilter: cae al DispatcherServlet sin handler.
+        mockMvc.perform(get("/logout").session(session))
+                .andExpect(status().isNotFound());
+
+        assertThat(session.isInvalid()).isFalse();
+        mockMvc.perform(get("/api/v1/gyms").session(session))
+                .andExpect(status().isOk());
     }
 
     @Test

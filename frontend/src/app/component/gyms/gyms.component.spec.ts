@@ -6,7 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { GymsComponent } from './gyms.component';
 import { GymsListStore } from '../../store/gyms-list.store';
-import { Gym, GymPageResponse } from '../../models/gym';
+import type { Gym, GymPageResponse } from '../../models/gym';
 
 describe('GymsComponent', () => {
   let httpMock: HttpTestingController;
@@ -202,5 +202,24 @@ describe('GymsComponent', () => {
       top: 480,
       behavior: 'smooth',
     });
+  });
+
+  it('atajo Ctrl+K: enfoca el campo de búsqueda; una "k" sin modificador no', async () => {
+    store.setResults([gym], 0, 5);
+    const fixture = TestBed.createComponent(GymsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const input = fixture.nativeElement.querySelector('#gym-search') as HTMLInputElement;
+    expect(document.activeElement).not.toBe(input);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(input);
+
+    input.blur();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k' }));
+    fixture.detectChanges();
+    expect(document.activeElement).not.toBe(input);
   });
 });

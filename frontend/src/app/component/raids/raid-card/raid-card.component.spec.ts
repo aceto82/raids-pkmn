@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 
 import { RaidCardComponent } from './raid-card.component';
-import { Gym } from '../../../models/gym';
+import type { Gym } from '../../../models/gym';
 import { Raid, toIsoWithOffset } from '../../../models/raid';
 
 describe('RaidCardComponent', () => {
