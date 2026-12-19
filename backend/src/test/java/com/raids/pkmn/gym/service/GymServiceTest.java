@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -86,6 +87,18 @@ class GymServiceTest {
 
         assertThat(result).isSameAs(expected);
         verify(gymRepository).findAll(any(Specification.class), eq(PAGE));
+    }
+
+    @Test
+    void searchWithBlankSearchTermAndCityFiltersOnlyByCity() {
+        Page<Gym> expected = new PageImpl<>(List.of(GYM));
+        when(gymRepository.findByCity("Barrancabermeja", PAGE)).thenReturn(expected);
+
+        Page<Gym> result = gymService.search("Barrancabermeja", "   ", 0, 20);
+
+        assertThat(result).isSameAs(expected);
+        verify(gymRepository).findByCity("Barrancabermeja", PAGE);
+        verify(gymRepository, never()).findAll(any(Specification.class), any(Pageable.class));
     }
 
     @Test
