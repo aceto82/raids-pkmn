@@ -12,8 +12,8 @@ import { RaidsService } from '../../service/raids.service';
 import { Router } from '@angular/router';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Gym } from '../../models/gym';
-import { Level } from '../../models/level';
+import type { Gym } from '../../models/gym';
+import type { Level } from '../../models/level';
 import { RaidCreateRequest, toIsoWithOffset } from '../../models/raid';
 
 /**
@@ -89,7 +89,7 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
       name: 'charizard',
       types: ['fire', 'flying'],
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
-    } as never);
+    });
     fixture.detectChanges();
 
     const toggles = fixture.nativeElement.querySelector('.boss-toggles');
@@ -140,7 +140,7 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
       name: 'pikachu',
       types: ['electric'],
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
-    } as never);
+    });
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.boss-name')?.textContent?.trim()).toBe('Pikachu');
@@ -185,7 +185,7 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
       name: 'pikachu',
       types: ['electric'],
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
-    } as never);
+    });
     component.levelIdControl.setValue(level.id);
     component.gymColorControl.setValue('yellow');
     component.timeControl.setValue('21:30');
@@ -217,8 +217,9 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
     component.onPokemonSelected({
       id: 1,
       name: 'Pikachu',
+      types: ['electric'],
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
-    } as never);
+    });
     component.levelIdControl.setValue(level.id);
     component.gymColorControl.setValue('yellow');
     component.timeControl.setValue('21:30');
@@ -280,7 +281,7 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
       name: 'Pikachu',
       types: ['electric'],
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
-    } as never);
+    });
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;
@@ -399,8 +400,10 @@ describe('GymComponent - validaciones de ronda y confirmados', () => {
     makeFormValid(component);
     fixture.detectChanges();
 
-    component.roundControl.setValue('abc' as never);
-    component.confirmedControl.setValue('3abc' as never);
+    // Violación de tipo intencional: se pega texto en campos numéricos para
+    // probar el validador `notNumeric`.
+    component.roundControl.setValue('abc' as unknown as number);
+    component.confirmedControl.setValue('3abc' as unknown as number);
     fixture.detectChanges();
 
     expect(component.roundControl.hasError('notNumeric')).toBeTrue();
@@ -425,7 +428,7 @@ describe('GymComponent - publicar raid', () => {
   let snackBarOpen: jasmine.Spy;
 
   beforeEach(() => {
-    createRaid = jasmine.createSpy('createRaid').and.returnValue(of({ id: 'raid-1' } as never));
+    createRaid = jasmine.createSpy('createRaid').and.returnValue(of({ id: 'raid-1' }));
     navigate = jasmine.createSpy('navigate');
     snackBarOpen = jasmine.createSpy('open');
     TestBed.configureTestingModule({
@@ -467,7 +470,7 @@ describe('GymComponent - publicar raid', () => {
       name: 'mewtwo',
       types: ['psychic'],
       sprites: { front_default: 'a.png', front_shiny: 'b.png' },
-    } as never);
+    });
     component.levelIdControl.setValue(level.id);
     component.gymColorControl.setValue('yellow');
     component.timeControl.setValue('15:30');
@@ -581,7 +584,7 @@ describe('GymComponent - publicar raid', () => {
     expect(publishButton.disabled).toBeFalse();
 
     // Reintento disponible: el botón vuelve a aceptar una nueva publicación.
-    createRaid.and.returnValue(of({ id: 'raid-2' } as never));
+    createRaid.and.returnValue(of({ id: 'raid-2' }));
     component.publish();
     expect(createRaid).toHaveBeenCalledTimes(2);
   });
