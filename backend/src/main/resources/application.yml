@@ -54,6 +54,21 @@ spring:
             logout-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/logout
             user-name-attribute: preferred_username
 
+# Endpoints operativos (change harden-backend-robustness): solo health, sin detalles
+# internos de componentes. Las liveness/readiness probes permiten el sondeo de
+# orquestadores. La exposición sin sesión se abre en KeycloakSecurityConfig; el
+# resto de la superficie de Actuator no está expuesta (include: health).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
 app:
   security:
     allowed-origins: ${APP_SECURITY_ALLOWED_ORIGINS:http://localhost:4200}

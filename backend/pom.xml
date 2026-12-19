@@ -32,6 +32,13 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
+        <!-- Endpoints operativos (change harden-backend-robustness): health check para
+             el sondeo de infraestructura; solo se expone health (ver application.yml
+             y KeycloakSecurityConfig). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
         <!-- spring-data-commons (Page, Pageable, Specification) llega transitivamente. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
