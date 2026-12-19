@@ -30,7 +30,7 @@ El workflow SHALL ejecutar la suite de tests unitarios del frontend como una ún
 
 #### Scenario: Suite en un runner limpio
 - **WHEN** el workflow ejecuta los tests en un runner sin navegador instalado previamente
-- **THEN** descarga Chrome, lo cablea vía `CHROME_BIN` y la suite se ejecuta completa con el launcher headless por defecto del builder de test
+- **THEN** descarga Chrome, lo cablea vía `CHROME_BIN` y la suite se ejecuta completa en modo headless con el launcher `ChromeHeadlessNoSandbox` del builder de test (sin servidor X ni sandbox del sistema)
 
 #### Scenario: Ejecución supervisada
 - **WHEN** el paso de tests se ejecuta en CI

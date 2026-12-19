@@ -8,8 +8,12 @@ Verificado en la exploración (2026-12-19):
   (`lint`, `format:check`, `test`, `build`), todos en verde localmente:
   229 tests en Chrome 159 headless, lint y format sin hallazgos.
 - El builder de test es `@angular/build:karma` en `angular.json`, **sin
-  `karma.conf` propio**: usa el launcher `ChromeHeadless` por defecto, que
-  resuelve el browser vía `CHROME_BIN` (verificado: ejecución local con
+  `karma.conf` propio**: su config integrada usa `browsers: ['Chrome']`
+  (*headed*, exige servidor X — verificado en el fuente del builder
+  `karma-config.js` y en los dos primeros runs de CI) y provee además el
+  custom launcher `ChromeHeadlessNoSandbox`
+  (`--no-sandbox --headless --disable-gpu --disable-dev-shm-usage`). El
+  browser se resuelve vía `CHROME_BIN` (verificado: ejecución local con
   `CHROME_BIN=/usr/bin/chromium` pasa la suite completa).
 - `frontend/package.json` declara `packageManager: pnpm@11.24.0`; el Node local
   es v24.22.1.
@@ -92,14 +96,20 @@ Ver proposal.md para la motivación completa.
    activan y puede bloquear merges si se marca como requerido. Se documenta en
    proposal como optimización futura si los minutos apretaran.
 
-7. **Wrapper `--no-sandbox` para el runner (aplicado el 2026-12-19)**: el
-   primer run de CI falló en el paso Test con `No usable sandbox!` — los
-   runners hosted de GitHub (Ubuntu 24.04) deshabilitan los user namespaces
-   sin privilegios vía AppArmor. Corrección: paso adicional en el workflow que
-   genera un script wrapper (`exec <chrome> --no-sandbox "$@"`) en
-   `$RUNNER_TEMP` y apunta `CHROME_BIN` a él; sigue sin tocarse ningún archivo
-   del proyecto. La verificación local (chromium del sistema) no requería el
-   wrapper.
+7. **Launcher integrado `ChromeHeadlessNoSandbox` vía `--browsers` (aplicado
+   el 2026-12-19, tras dos runs fallidos)**: el builder `@angular/build:karma`
+   usa por defecto `browsers: ['Chrome']` — *headed*, que exige servidor X
+   (localmente hay display; el runner no). Además los runners hosted de GitHub
+   (Ubuntu 24.04) deshabilitan los user namespaces sin privilegios vía AppArmor
+   y Chrome sin `--no-sandbox` aborta con `No usable sandbox!`. La config
+   integrada del builder incluye el custom launcher `ChromeHeadlessNoSandbox`
+   (`--no-sandbox --headless --disable-gpu --disable-dev-shm-usage`); se
+   selecciona con el flag de CLI público `--browsers` (verificado en el schema
+   del builder y en `ng test --help`). Alternativa considerada: wrapper script
+   generado en el workflow que añada `--no-sandbox` — se probó en el segundo
+   run y resolvió el sandbox, pero Chrome seguía exigiendo X (launcher headed
+   por defecto); el launcher integrado resuelve ambos problemas a la vez y sin
+   hack. Ninguna de las dos opciones toca archivos del proyecto.
 
 ## Risks / Trade-offs
 
@@ -110,8 +120,10 @@ Ver proposal.md para la motivación completa.
   contra el Chrome más reciente; ante un fallo ajeno por cambio del browser se
   puede pinear la versión con el input de la acción (cambio solo de workflow).
 - [Error de sandbox de Chrome en el runner] → **materializado el 2026-12-19**
-  (primer run: `No usable sandbox!`); mitigación aplicada: wrapper
-  `--no-sandbox` dentro del workflow (decisión 7), sin cambios en el proyecto.
+  (primer run: `No usable sandbox!`); mitigación aplicada: launcher integrado
+  `ChromeHeadlessNoSandbox` vía `--browsers` (decisión 7), sin cambios en el
+  proyecto. El segundo run (wrapper `--no-sandbox`) resolvió el sandbox pero
+  Chrome exigía display (launcher headed por defecto del builder).
 - [Minutos del free tier] → ~3–5 min/run; a decenas de pushes/mes son
   decenas de minutos frente a los 2.000; mitigaciones ya incorporadas (caché
   pnpm, `cancel-in-progress`).

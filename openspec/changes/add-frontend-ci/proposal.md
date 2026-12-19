@@ -21,12 +21,15 @@ verificada en verde localmente (229 tests, lint y format:check en verde el
   `frontend/package.json`; Node 24 con caché de pnpm; descarga de Chrome vía
   `browser-actions/setup-chrome@v2` (su ruta se expone en el output
   `chrome-path`); `pnpm install --frozen-lockfile`; `pnpm lint`;
-  `pnpm format:check`; `pnpm test --watch=false` con `CHROME_BIN` apuntando al
-  browser descargado; `pnpm build` (build de producción con `fileReplacements`).
+  `pnpm format:check`; `pnpm test --watch=false --browsers=ChromeHeadlessNoSandbox`
+  con `CHROME_BIN` apuntando al browser descargado; `pnpm build` (build de
+  producción con `fileReplacements`).
 - **Sin cambios en archivos del proyecto**: no se crea `karma.conf`, no se toca
-  `angular.json` ni `package.json`. El builder `@angular/build:karma` usa por
-  defecto `ChromeHeadless` y respeta `CHROME_BIN` (verificado localmente el
-  2026-12-19: 229 tests en verde con `CHROME_BIN` apuntando a chromium).
+  `angular.json` ni `package.json`. El browser se cablea vía `CHROME_BIN` y la
+  ejecución headless usa el launcher integrado `ChromeHeadlessNoSandbox` del
+  builder `@angular/build:karma` vía el flag de CLI `--browsers` (el default del
+  builder es `Chrome` *headed*, que exige display; verificado localmente el
+  2026-12-19: 229 tests en verde).
 - Coste: repo privado, free tier de 2.000 min/mes; run estimado de ~3–5 min con
   caché (comparable al backend), holgadamente dentro de la cuota.
 
