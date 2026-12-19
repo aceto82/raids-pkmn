@@ -1,0 +1,65 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Cancela el run en curso si llega un push nuevo a la misma ref (ahorra minutos del free tier).
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Quality gates (lint, format, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # La versión de pnpm sale del campo "packageManager" de frontend/package.json
+      # (fuente única, imposible de desincronizar).
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+
+      # Node 24 (alineado con el entorno local y soportado por Angular 22) y
+      # caché del store de pnpm (clave: el lockfile del frontend).
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      # Descarga Chrome for Testing; la ruta queda en el output "chrome-path".
+      # Los runners de ubuntu ya traen Chrome preinstalado, pero así el
+      # aprovisionamiento es determinista y no depende de la versión de la imagen.
+      - name: Set up Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@v2
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format check
+        run: pnpm format:check
+
+      # El builder @angular/build:karma usa ChromeHeadless por defecto y respeta
+      # CHROME_BIN; así no hace falta karma.conf ni tocar angular.json.
+      - name: Test
+        env:
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
+        run: pnpm test --watch=false
+
+      # Build de producción: valida el fileReplacements de environment.prod.ts.
+      - name: Build (production)
+        run: pnpm build
