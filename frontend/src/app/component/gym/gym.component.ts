@@ -102,15 +102,15 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
  * rellenar los datos de la incursión, generar el texto formateado y copiarlo.
  */
 export class GymComponent {
-  fb = inject(FormBuilder);
-  gymSelection = inject(GymSelectionService);
-  levelService = inject(LevelService);
-  formatService = inject(FormatService);
-  clipboard = inject(Clipboard);
-  router = inject(Router);
-  snackBar = inject(MatSnackBar);
-  raidsService = inject(RaidsService);
-  sanitizer = inject(DomSanitizer);
+  private readonly fb = inject(FormBuilder);
+  private readonly gymSelection = inject(GymSelectionService);
+  private readonly levelService = inject(LevelService);
+  private readonly formatService = inject(FormatService);
+  private readonly clipboard = inject(Clipboard);
+  private readonly router = inject(Router);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly raidsService = inject(RaidsService);
+  private readonly sanitizer = inject(DomSanitizer);
   /** Evita doble envío mientras la publicación está en vuelo. */
   readonly publishing = signal(false);
 
