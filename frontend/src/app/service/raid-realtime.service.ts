@@ -5,7 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
 
 import { environment } from '../../environments/environment';
-import { Raid, RaidRealtimeEvent } from '../models/raid';
+import type { Raid, RaidRealtimeEvent } from '../models/raid';
 
 /**
  * Conexión en tiempo real al stream SSE de raids

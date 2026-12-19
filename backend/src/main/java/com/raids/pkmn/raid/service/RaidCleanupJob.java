@@ -10,7 +10,9 @@ import org.springframework.stereotype.Component;
  *
  * Cada hora elimina las raids cuya hora establecida ocurrió hace más de 24
  * horas, junto con sus confirmaciones. La inactivación a los 20 minutos no
- * requiere job: el listado solo consulta raids activas.
+ * requiere job: el listado solo consulta raids activas. La primera ejecución
+ * ocurre una hora después del arranque ({@code initialDelay}): no hay barrido
+ * inmediato en cada arranque (change higiene-menores-backend).
  */
 @Component
 public class RaidCleanupJob {
@@ -25,7 +27,7 @@ public class RaidCleanupJob {
         this.raidService = raidService;
     }
 
-    @Scheduled(fixedRate = ONE_HOUR_MILLIS)
+    @Scheduled(fixedRate = ONE_HOUR_MILLIS, initialDelay = ONE_HOUR_MILLIS)
     public void cleanupExpiredRaids() {
         int removed = raidService.cleanupExpired();
         if (removed > 0) {

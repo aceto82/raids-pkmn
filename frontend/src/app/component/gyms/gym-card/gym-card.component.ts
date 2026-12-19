@@ -5,7 +5,7 @@ import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
-import { Gym } from '../../../models/gym';
+import type { Gym } from '../../../models/gym';
 
 /**
  * Tarjeta de gimnasio del listado inicial (variante B del diseño Raycast

@@ -3,7 +3,7 @@ import { HttpClient, HttpParams, HttpResourceRequest } from '@angular/common/htt
 import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
-import { Raid, RaidCreateRequest } from '../models/raid';
+import type { Raid, RaidCreateRequest } from '../models/raid';
 
 /**
  * Servicio HTTP para la API de raids del backend

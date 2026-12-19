@@ -4,12 +4,12 @@ import {
   DestroyRef,
   ElementRef,
   HostListener,
-  ViewChild,
   afterNextRender,
   computed,
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpResourceRequest, httpResource } from '@angular/common/http';
@@ -18,13 +18,29 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 
-import { Gym, GymPageResponse } from '../../models/gym';
+import type { Gym, GymPageResponse } from '../../models/gym';
 import { GymsService } from '../../service/gyms.service';
 import { GymSelectionService } from '../../service/gym-selection.service';
 import { GymsListStore } from '../../store/gyms-list.store';
 import { GymCardComponent } from './gym-card/gym-card.component';
 import { ListStateComponent } from '../shared/list-state/list-state.component';
 import { PagerComponent } from '../shared/pager/pager.component';
+
+/**
+ * Detecta macOS para el badge del atajo (⌘ en macOS, Ctrl en el resto).
+ *
+ * `userAgentData.platform` es la fuente fiable en Chromium; Safari y Firefox no
+ * exponen User-Agent Client Hints, así que se usa el regex sobre `userAgent`
+ * como fallback. El cast estructural es necesario porque la lib DOM de TypeScript
+ * ya no declara `userAgentData`.
+ */
+function isMacPlatform(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false;
+  }
+  const { userAgentData } = navigator as Navigator & { userAgentData?: { platform?: string } };
+  return userAgentData?.platform === 'macOS' || /Mac|iP(hone|ad|od)/.test(navigator.userAgent);
+}
 
 /**
  * Consulta del listado que dispara el fetch: el término de búsqueda (ya con debounce)
@@ -61,11 +77,12 @@ export class GymsComponent {
   private readonly gymSelection = inject(GymSelectionService);
   private readonly router = inject(Router);
 
-  @ViewChild('searchInput', { static: true }) searchInput?: ElementRef<HTMLInputElement>;
+  // Signal query (convención Angular 22): se actualiza sola tras el primer cycle de
+  // change detection; el único consumidor es el handler del atajo, posterior al render.
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
   /** Detección de plataforma para el badge del atajo (⌘ en macOS, Ctrl en el resto). */
-  private readonly isMac =
-    typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.userAgent);
+  private readonly isMac = isMacPlatform();
 
   /** Símbolo de la tecla modificadora mostrado en el badge. */
   keySymbol = () => (this.isMac ? '⌘' : 'Ctrl');
@@ -75,7 +92,7 @@ export class GymsComponent {
   onGlobalKeydown(event: KeyboardEvent): void {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
-      this.searchInput?.nativeElement.focus();
+      this.searchInput()?.nativeElement.focus();
     }
   }
 

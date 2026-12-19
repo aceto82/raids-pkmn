@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 
 import { PokemonSearchComponent } from './pokemon-search.component';
-import { Pokemon, PokemonPageResponse, PokemonSummary } from '../../models/pokemon';
+import type { Pokemon, PokemonPageResponse, PokemonSummary } from '../../models/pokemon';
 
 const PIKACHU_SUMMARY: PokemonSummary = {
   id: 25,

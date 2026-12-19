@@ -3,8 +3,8 @@ import { HttpParams, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { environment } from '../../environments/environment';
-import { Gym } from '../models/gym';
-import { Raid, RaidCreateRequest } from '../models/raid';
+import type { Gym } from '../models/gym';
+import type { Raid, RaidCreateRequest } from '../models/raid';
 import { RaidsService } from './raids.service';
 
 describe('RaidsService', () => {

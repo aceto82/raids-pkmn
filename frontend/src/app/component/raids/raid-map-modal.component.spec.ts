@@ -3,7 +3,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { RaidMapModalComponent } from './raid-map-modal.component';
-import { Gym } from '../../models/gym';
+import type { Gym } from '../../models/gym';
 import { Raid, toIsoWithOffset } from '../../models/raid';
 
 describe('RaidMapModalComponent', () => {

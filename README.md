@@ -55,7 +55,7 @@ Flujo de autenticación:
 | 1 | `GET /oauth2/authorization/keycloak` | Redirige al formulario de login de Keycloak |
 | 2 | `GET /oauth2/callback` | Recibe el authorization code, intercambia tokens y establece la sesión |
 | 3 | `GET /api/v1/**` | Requiere la cookie de sesión; sin sesión responde `401 Unauthorized` |
-| 4 | `GET /logout` o `POST /logout` | Invalida la sesión y redirige al logout de Keycloak (single sign-out) |
+| 4 | `POST /logout` | Invalida la sesión y redirige al logout de Keycloak (single sign-out). Solo acepta POST: un `GET /logout` no procesa el logout |
 
 El endpoint de logout de Keycloak se deriva de `KEYCLOAK_AUTH_URL` y `KEYCLOAK_REALM`: `${KEYCLOAK_AUTH_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/logout`.
 
@@ -76,7 +76,7 @@ Variables de entorno:
 | `RAIDS_DB_HOST` / `RAIDS_DB_PORT` / `RAIDS_DB_NAME` | Conexión a PostgreSQL de la app. Por defecto `localhost` / `5434` / `db_raids` |
 | `RAIDS_DB_USERNAME` / `RAIDS_DB_PASSWORD` | Credenciales de la base de datos de la app (definidas en `.env`) |
 
-CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido y `Access-Control-Allow-Credentials: true`. El frontend debe enviar las peticiones con credenciales (`withCredentials`) para que viaje la cookie de sesión. La protección CSRF se mantiene activa salvo en `/api/**`, consumida por XHR desde los orígenes permitidos por CORS.
+CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido y `Access-Control-Allow-Credentials: true`. El frontend debe enviar las peticiones con credenciales (`withCredentials`) para que viaje la cookie de sesión. La protección CSRF se mantiene activa salvo en `/api/**` (consumida por XHR desde los orígenes permitidos por CORS) y en `/logout` (solo acepta POST; la cookie de sesión `SameSite=Lax` impide el logout forzado cross-site).
 
 ## Requisitos previos
 
@@ -129,9 +129,9 @@ Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin ses
 | `GET` | `/gyms` | Lista paginada de gimnasios |
 | `GET` | `/gyms/{id}` | Detalle de un gimnasio por UUID |
 | `GET` | `/pokemons` | Búsqueda paginada de Pokémon por nombre (filtros `search`, `page`, `size`) |
-| `GET` | `/pokemons/{id}` | Detalle de un Pokémon (con sprites) |
-| `GET` | `/niveles` | Lista de niveles de raid activos (incluye MEGA y ELITE) |
-| `GET` | `/raids` | Lista de raids activas (con conteo de confirmados y si el usuario actual confirmó) |
+| `GET` | `/pokemons/{id}` | Detalle de un Pokémon (con tipos y sprites) |
+| `GET` | `/levels` | Lista de niveles de raid activos (incluye MEGA y ELITE) |
+| `GET` | `/raids` | Lista paginada de raids activas (con conteo de confirmados y si el usuario actual confirmó) |
 | `POST` | `/raids` | Publica una raid |
 | `POST` | `/raids/{id}/confirm` | Confirma la asistencia del usuario a una raid (idempotente) |
 | `DELETE` | `/raids/{id}/confirm` | Quita la confirmación de asistencia (idempotente) |
@@ -143,10 +143,11 @@ Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin ses
 | Parámetro | Tipo | Por defecto | Descripción |
 |-----------|------|-------------|-------------|
 | `city` | texto | — | Filtra por ciudad (coincidencia exacta) |
+| `search` | texto | — | Búsqueda parcial (sin distinguir mayúsculas) por nombre o dirección |
 | `page` | entero | `0` | Número de página (base 0) |
 | `size` | entero | `20` | Tamaño de página |
 
-El filtro `city` es opcional. Respuesta `200`:
+Los filtros `city` y `search` son opcionales y combinables. Respuesta `200`:
 
 ```bash
 curl 'http://localhost:8080/api/v1/gyms?city=Barrancabermeja'
@@ -204,9 +205,10 @@ curl 'http://localhost:8080/api/v1/pokemons?search=Pikachu'
 {
   "content": [
     {
-      "id": 1,
-      "name": "Pikachu",
-      "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/1.png"
+      "id": 25,
+      "name": "pikachu",
+      "types": ["electric"],
+      "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png"
     }
   ],
   "totalPages": 1,
@@ -218,78 +220,94 @@ curl 'http://localhost:8080/api/v1/pokemons?search=Pikachu'
 
 ### `GET /pokemons/{id}`
 
-Devuelve el detalle de un Pokémon con sus sprites (normal y shiny) o `404` si no existe:
+Devuelve el detalle de un Pokémon con sus tipos y sprites (normal y shiny) o `404` si no existe:
 
 ```bash
-curl 'http://localhost:8080/api/v1/pokemons/1'
+curl 'http://localhost:8080/api/v1/pokemons/25'
 ```
 
 ```json
 {
-  "id": 1,
-  "name": "Pikachu",
+  "id": 25,
+  "name": "pikachu",
+  "types": ["electric"],
   "sprites": {
-    "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/1.png",
-    "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/1-shiny.png"
+    "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png",
+    "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/shiny/25.png"
   }
 }
 ```
 
-### `GET /niveles`
+### `GET /levels`
 
 Lista los niveles de raid **activos** (los inactivos del catálogo se filtran). Incluye
-niveles numéricos y especiales (MEGA, ELITE); no hay campo numérico de nivel:
+niveles numéricos y especiales (MEGA, ELITE); no hay campo numérico de nivel. Los
+nombres de campo van en inglés, coherentes con el resto de la API (la persistencia
+conserva los nombres físicos en español):
 
 ```bash
-curl 'http://localhost:8080/api/v1/niveles'
+curl 'http://localhost:8080/api/v1/levels'
 ```
 
 ```json
 [
-  { "id": "<uuid>", "descripcion": "Nivel 1", "icono": "1️⃣", "estado": "A" },
-  { "id": "<uuid>", "descripcion": "Nivel 3", "icono": "3️⃣", "estado": "A" },
-  { "id": "<uuid>", "descripcion": "MEGA", "icono": "Ⓜ️🧬", "estado": "A" },
-  { "id": "<uuid>", "descripcion": "ELITE", "icono": "💥Elite", "estado": "A" }
+  { "id": "<uuid>", "description": "Nivel 1", "icon": "1️⃣", "status": "A" },
+  { "id": "<uuid>", "description": "Nivel 3", "icon": "3️⃣", "status": "A" },
+  { "id": "<uuid>", "description": "MEGA", "icon": "Ⓜ️🧬", "status": "A" },
+  { "id": "<uuid>", "description": "ELITE", "icon": "💥Elite", "status": "A" }
 ]
 ```
 
 ### `GET /raids`
 
-Lista las raids **activas**: las cuya hora establecida no ocurrió hace más de 20 minutos (una raid permanece activa 20 minutos tras su hora). Cada elemento incluye los datos del gimnasio y del nivel, los sprites del jefe, el conteo de confirmados (`initialConfirmed` más las confirmaciones hechas en la app) y si el usuario actual confirmó. Respuesta `200` (lista simple, sin paginación):
+Lista las raids **activas**: las cuya hora establecida no ocurrió hace más de 20 minutos (una raid permanece activa 20 minutos tras su hora). Paginadas en servidor; cada elemento incluye los datos del gimnasio y del nivel, los sprites del jefe, el conteo de confirmados (`initialConfirmed` más las confirmaciones hechas en la app) y si el usuario actual confirmó. Respuesta `200`:
+
+| Parámetro | Tipo | Por defecto | Descripción |
+|-----------|------|-------------|-------------|
+| `page` | entero | `0` | Número de página (base 0) |
+| `size` | entero | `20` | Tamaño de página (se recorta a `100`) |
 
 ```bash
-curl 'http://localhost:8080/api/v1/raids'
+curl 'http://localhost:8080/api/v1/raids?page=0&size=20'
 ```
 
 ```json
-[
-  {
-    "id": "9b7f6c2e-1d3a-4e5f-8a9b-0c1d2e3f4a5b",
-    "gym": {
-      "id": "c6a9f5fa-86cd-56b4-948b-0daa8e106eee",
-      "name": "A M D I S",
-      "address": "Calle 54 con Cra 36 (Barrio 1ro de mayo)",
-      "city": "Barrancabermeja",
-      "coordinates": { "latitude": 7.06396, "longitude": -73.83995 }
-    },
-    "bossId": 25,
-    "bossName": "Pikachu",
-    "bossTypes": ["Eléctrico"],
-    "bossShiny": false,
-    "bossDark": false,
-    "spriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/25.png",
-    "shinySpriteUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/master/pokemon/25-shiny.png",
-    "nivel": { "id": "<uuid>", "descripcion": "Nivel 3", "icono": "3️⃣", "estado": "A" },
-    "gymColor": "yellow",
-    "weatherBoosted": false,
-    "round": 1,
-    "raidTime": "2026-12-16T18:30:00-05:00",
-    "confirmedCount": 3,
-    "confirmedByMe": true,
-    "canDelete": false,
-    "createdBy": "jugador"
-  }
-]
+{
+  "content": [
+    {
+      "id": "9b7f6c2e-1d3a-4e5f-8a9b-0c1d2e3f4a5b",
+      "gym": {
+        "id": "c6a9f5fa-86cd-56b4-948b-0daa8e106eee",
+        "name": "A M D I S",
+        "address": "Calle 54 con Cra 36 (Barrio 1ro de mayo)",
+        "city": "Barrancabermeja",
+        "coordinates": { "latitude": 7.06396, "longitude": -73.83995 }
+      },
+      "bossId": 25,
+      "bossName": "pikachu",
+      "bossTypes": ["electric"],
+      "bossShiny": false,
+      "bossDark": false,
+      "sprites": {
+        "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png",
+        "front_shiny": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/shiny/25.png"
+      },
+      "level": { "id": "<uuid>", "description": "Nivel 3", "icon": "3️⃣", "status": "A" },
+      "gymColor": "yellow",
+      "weatherBoosted": false,
+      "round": 1,
+      "raidTime": "2026-12-16T18:30:00-05:00",
+      "confirmedCount": 3,
+      "confirmedByMe": true,
+      "canDelete": false,
+      "createdBy": "jugador"
+    }
+  ],
+  "totalPages": 1,
+  "totalElements": 1,
+  "pageNumber": 0,
+  "pageSize": 20
+}
 ```
 
 ### `POST /raids`
@@ -301,10 +319,10 @@ Publica una raid. Respuesta `201 Created` con la raid creada; difunde el evento 
 | `gymId` | UUID | Gimnasio de la raid (obligatorio; debe existir, si no `400`) |
 | `bossId` | entero | Número de la Pokédex del jefe (positivo) |
 | `bossName` | texto | Nombre del jefe (obligatorio, máximo 255 caracteres) |
-| `bossTypes` | lista de textos | Tipos del jefe (máximo 2; p. ej. `["Eléctrico"]`) |
+| `bossTypes` | lista de textos | Tipos del jefe en claves en inglés (máximo 2; p. ej. `["electric", "flying"]`) |
 | `bossShiny` | booleano | Jefe shiny |
 | `bossDark` | booleano | Jefe en modo oscuro |
-| `nivelId` | UUID | Nivel de raid (obligatorio; debe existir, si no `400`) |
+| `levelId` | UUID | Nivel de raid (obligatorio; debe existir, si no `400`) |
 | `gymColor` | texto | Color del gimnasio: `blue`, `red`, `yellow` o `white` (obligatorio, máximo 10 caracteres) |
 | `weatherBoosted` | booleano | Boost meteorológico |
 | `round` | entero | Ronda de la raid (entre 1 y 6) |
@@ -321,11 +339,11 @@ curl -X POST 'http://localhost:8080/api/v1/raids' \
   -d '{
     "gymId": "c6a9f5fa-86cd-56b4-948b-0daa8e106eee",
     "bossId": 25,
-    "bossName": "Pikachu",
-    "bossTypes": ["Eléctrico"],
+    "bossName": "pikachu",
+    "bossTypes": ["electric"],
     "bossShiny": false,
     "bossDark": false,
-    "nivelId": "<uuid>",
+    "levelId": "<uuid>",
     "gymColor": "yellow",
     "weatherBoosted": false,
     "round": 1,
@@ -352,7 +370,7 @@ Stream **SSE** (`text/event-stream`) que difunde en tiempo real los eventos de r
 
 | Evento | Contenido de `data` |
 |--------|---------------------|
-| `raid_created` | JSON completo de la raid creada (mismo shape que `GET /raids`) |
+| `raid_created` | JSON completo de la raid creada (mismo shape que los elementos de `GET /raids`) |
 | `raid_attendance_changed` | `{ "raidId": "<uuid>", "confirmedCount": 3 }` |
 | `raid_deleted` | `{ "raidId": "<uuid>" }` |
 
@@ -372,7 +390,7 @@ Backend:
 
 ```bash
 cd backend
-mvn test        # 101 tests (endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids)
+mvn test        # 127 tests (endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids)
 ```
 
 Los tests de integración `@SpringBootTest` (controladores y configuración de seguridad) usan un PostgreSQL efímero vía Testcontainers (imagen `postgres:18.0`, la misma del stack de desarrollo): Flyway aplica las migraciones V1–V3 en cada arranque y siembra el catálogo que los tests verifican. La suite no necesita ninguna base de datos preconfigurada — el único prerrequisito es tener Docker disponible.
@@ -389,7 +407,7 @@ cd frontend
 CHROME_BIN=/usr/bin/chromium pnpm exec ng test --watch=false --browsers=ChromeHeadless
 ```
 
-Cubre el servicio de formato (texto completo, secciones opcionales, oscuro/shiny, hora 12h), el interceptor de autenticación (redirección en 401), el servicio de tiempo real (SSE), los servicios y componentes de raids/gimnasios/búsqueda, el store del listado y los colores de tipos.
+229 tests: cubren los interceptores (autenticación y credenciales), la guarda de selección de gimnasio, el servicio de tiempo real (SSE), los servicios HTTP y de formato, los stores del listado de raids y de gimnasios, los componentes de página (gimnasios, formulario, raids), el header, la raíz de la aplicación, las rutas y los componentes compartidos (pager, estado de lista, píldora de tipo, tarjetas de raid/gimnasio y modal de mapa).
 
 ## Linting y formato
 
@@ -405,7 +423,7 @@ pnpm format:check  # comprueba el formato sin escribir (útil en CI)
 ## Documentación
 
 - `AGENTS.md` — stack, convenciones y reglas para agentes.
-- `openspec/specs/` — especificaciones vivas: `project-structure`, `local-development`, `backend-api-security`, `gym-service`, `niveles-service`, `pokemon-service`, `raid-service`, `keycloak-docker-compose` y `frontend`.
+- `openspec/specs/` — especificaciones vivas: `project-structure`, `local-development`, `backend-api-security`, `backend-testing`, `gym-service`, `niveles-service`, `pokemon-service`, `raid-service`, `keycloak-docker-compose` y `frontend`.
 - `openspec/changes/archive/` — historial de cambios ya implementados.
 
 ## Qué falta

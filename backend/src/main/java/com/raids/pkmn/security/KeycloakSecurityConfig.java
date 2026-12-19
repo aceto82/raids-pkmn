@@ -18,7 +18,6 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcherEntry;
 import org.springframework.util.StringUtils;
 import org.springframework.web.cors.CorsConfiguration;
@@ -31,9 +30,9 @@ import org.springframework.web.util.UriComponentsBuilder;
  * sesión de servidor y CORS con credenciales para el frontend Angular.
  *
  * <p><b>Decisión sobre CSRF</b> (change harden-session-cookie-and-document-csrf,
- * hallazgo B5 del informe de revisión): CSRF se desactiva en {@code /api/**} porque
- * la API la consume una SPA Angular autenticada por cookie de sesión. Las premisas
- * que lo hacen aceptable:
+ * hallazgo B5 del informe de revisión): CSRF se desactiva en {@code /api/**} y en
+ * {@code /logout} porque la API la consume una SPA Angular autenticada por cookie de
+ * sesión. Las premisas que lo hacen aceptable:
  * <ul>
  *   <li>{@code POST /api/v1/raids} exige cuerpo JSON: un formulario cross-origin no
  *       puede fijar {@code application/json} (request simple → 415/400) y un fetch
@@ -50,6 +49,10 @@ import org.springframework.web.util.UriComponentsBuilder;
  *       explícitos ({@code server.servlet.session.cookie.*}): la app asume un
  *       despliegue same-site (frontend y API en el mismo registrable domain); los
  *       XHR cross-site no llevan la cookie.</li>
+ *   <li>El mismo {@code SameSite=Lax} cubre la exclusión de CSRF de {@code /logout}
+ *       (change higiene-menores-backend): un formulario cross-site no lleva la cookie
+ *       de sesión, así que el logout forzado cross-site no tiene sesión que invalidar;
+ *       el vector residual same-site está aceptado en el modelo de amenaza vigente.</li>
  * </ul>
  *
  * <p><b>Disparador para revisitar la decisión:</b> un despliegue cross-site
@@ -75,7 +78,11 @@ public class KeycloakSecurityConfig {
                                            LogoutSuccessHandler keycloakLogoutSuccessHandler) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
-                .csrf(csrf -> csrf.ignoringRequestMatchers(PathPatternRequestMatcher.pathPattern(API_PATTERN)))
+                .csrf(csrf -> csrf.ignoringRequestMatchers(
+                        PathPatternRequestMatcher.pathPattern(API_PATTERN),
+                        // /logout fuera de CSRF: SameSite=Lax impide que un formulario
+                        // cross-site lleve la cookie de sesión (ver javadoc de la clase).
+                        PathPatternRequestMatcher.pathPattern(LOGOUT_PATH)))
                 .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
                         .redirectionEndpoint(redirection -> redirection.baseUri(CALLBACK_PATH))
@@ -88,9 +95,9 @@ public class KeycloakSecurityConfig {
                                         PathPatternRequestMatcher.pathPattern(API_PATTERN),
                                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))))))
                 .logout(logout -> logout
-                        .logoutRequestMatcher(new OrRequestMatcher(
-                                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, LOGOUT_PATH),
-                                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, LOGOUT_PATH)))
+                        // Solo POST: GET /logout no debe procesarse como logout (logout
+                        // forzado por navegación GET); la sesión permanece intacta.
+                        .logoutRequestMatcher(PathPatternRequestMatcher.pathPattern(HttpMethod.POST, LOGOUT_PATH))
                         .logoutSuccessHandler(keycloakLogoutSuccessHandler)
                         .invalidateHttpSession(true)
                         .deleteCookies("JSESSIONID"));

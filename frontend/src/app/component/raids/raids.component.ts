@@ -13,7 +13,7 @@ import { httpResource } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
-import { Raid, RaidPage, RaidRealtimeEvent } from '../../models/raid';
+import type { Raid, RaidPage, RaidRealtimeEvent } from '../../models/raid';
 import { RaidsService } from '../../service/raids.service';
 import { RaidRealtimeService } from '../../service/raid-realtime.service';
 import { RaidListStore } from '../../store/raid-list.store';
