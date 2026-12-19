@@ -1,47 +1,47 @@
 # Tasks
 
-## 1. Model DTOs
+## 1. DTOs del modelo
 
-- [x] 1.1 Create `Record GpsCoordinates(double latitude, double longitude)` in `com.raids.pkmn.gym.model` and verify it compiles — validates the nested record structure
-- [x] 1.2 Create `record GymInfoRecord(Long id, String name, String address, String city, Integer raidLevel, GpsCoordinates coordinates)` and verify compilation — validates the main domain model
+- [x] 1.1 Crear `Record GpsCoordinates(double latitude, double longitude)` en `com.raids.pkmn.gym.model` y verificar que compila — valida la estructura de record anidado
+- [x] 1.2 Crear `record GymInfoRecord(Long id, String name, String address, String city, Integer raidLevel, GpsCoordinates coordinates)` y verificar la compilación — valida el modelo de dominio principal
 
-## 2. Gym Data Loader (JSON)
+## 2. Cargador de datos de gyms (JSON)
 
-- [x] 2.1 Create `src/main/resources/gyms.json` with at least 3 realistic gym entries (name, address, city, raidLevel, coordinates) and verify it is valid JSON — parses with `jq . gyms.json`
-- [x] 2.2 Create `GymDataLoader` class that reads `gyms.json` from classpath using `Resources/ResourceLoader` at startup, deserializes it into `List<GymInfoRecord>`, and returns the list — verify unit test with a mock resource returns exactly 3 items
-- [x] 2.3 Register `GymDataLoader` as a Spring `@Component` or `@Bean` so it loads automatically on boot — verify `ApplicationReadyEvent` fires without errors
+- [x] 2.1 Crear `src/main/resources/gyms.json` con al menos 3 entradas de gyms realistas (name, address, city, raidLevel, coordinates) y verificar que es JSON válido — se parsea con `jq . gyms.json`
+- [x] 2.2 Crear la clase `GymDataLoader` que lee `gyms.json` del classpath usando `Resources/ResourceLoader` al arrancar, lo deserializa a `List<GymInfoRecord>` y devuelve la lista — verificar con un test unitario que con un recurso mock devuelve exactamente 3 items
+- [x] 2.3 Registrar `GymDataLoader` como un `@Component` o `@Bean` de Spring para que se cargue automáticamente al arrancar — verificar que `ApplicationReadyEvent` se dispara sin errores
 
-## 3. Gym Repository (In-memory)
+## 3. Repositorio de gyms (en memoria)
 
-- [x] 3.1 Create `GymRepository` interface with methods: `findAll(Pageable pageable)`, `findAllByCity(String city, Pageable pageable)`, `findAllByRaidLevel(Integer level, Pageable pageable)`, `findAllByCityAndLevel(String city, Integer level, Pageable pageable)`, `findById(Long id)` — verify it compiles against Spring Data `Page<T>` return types
-- [x] 3.2 Implement `GymRepositoryImpl` backed by an in-memory `List<GymInfoRecord>` populated by `GymDataLoader`, implementing all repository methods with Java Streams and filtering — verify unit tests cover: all items, city filter, level filter, combined filters, not-found by ID
+- [x] 3.1 Crear la interfaz `GymRepository` con los métodos: `findAll(Pageable pageable)`, `findAllByCity(String city, Pageable pageable)`, `findAllByRaidLevel(Integer level, Pageable pageable)`, `findAllByCityAndLevel(String city, Integer level, Pageable pageable)`, `findById(Long id)` — verificar que compila contra los tipos de retorno `Page<T>` de Spring Data
+- [x] 3.2 Implementar `GymRepositoryImpl` respaldado por un `List<GymInfoRecord>` en memoria poblado por `GymDataLoader`, implementando todos los métodos del repositorio con Java Streams y filtrado — verificar que los tests unitarios cubren: todos los items, filtro por ciudad, filtro por nivel, filtros combinados, no encontrado por ID
 
-## 4. Gym Controller (REST)
+## 4. Controlador de gyms (REST)
 
-- [x] 4.1 Create `GymController` with `@RequestMapping("/api/v1/gyms")` and implement GET `/` (list with pagination + optional city/level params) and GET `/{id}` detail endpoints — verify with Spring MVC ` MockMvc` or `@SpringBootTest`
-- [x] 4.2 Create `GymController` error handling: `@ExceptionHandler` or `@RestControllerAdvice` to return HTTP 404 JSON for not-found gym, and 400 for invalid pagination params — verify 404 scenario with `MockMvc`
+- [x] 4.1 Crear `GymController` con `@RequestMapping("/api/v1/gyms")` e implementar los endpoints GET `/` (lista con paginación + params opcionales city/level) y GET `/{id}` de detalle — verificar con Spring MVC `MockMvc` o `@SpringBootTest`
+- [x] 4.2 Crear el manejo de errores de `GymController`: `@ExceptionHandler` o `@RestControllerAdvice` para devolver JSON HTTP 404 para gym no encontrado, y 400 para params de paginación inválidos — verificar el escenario 404 con `MockMvc`
 
-## 5. Response DTOs
+## 5. DTOs de respuesta
 
-- [x] 5.1 Create `response GymResponse(GymInfoRecord)` mapping record → JSON (all fields, no nested GymInfoRecord wrapper) — verify JSON serialization output matches spec
-- [x] 5.2 Create `response GymPageResponse(Page<GymResponse>)` with paginated structure: content array, totalPages, totalElements, pageNumber, pageSize — verify JSON shape matches the spec's pagination metadata requirement
+- [x] 5.1 Crear `response GymResponse(GymInfoRecord)` mapeando record → JSON (todos los campos, sin wrapper anidado de GymInfoRecord) — verificar que la salida de serialización JSON coincide con la spec
+- [x] 5.2 Crear `response GymPageResponse(Page<GymResponse>)` con estructura paginada: array content, totalPages, totalElements, pageNumber, pageSize — verificar que la forma del JSON coincide con el requisito de metadatos de paginación de la spec
 
-## 6. Integration Tests
+## 6. Tests de integración
 
-- [x] 6.1 Write `@DataJpaTest`‑style `@SpringBootTest` for `GET /api/v1/gyms` without filters → verify HTTP 200 with all items
-- [x] 6.2 Write `@SpringBootTest` for `GET /api/v1/gyms?city=Madrid` → verify only matching city items returned
-- [x] 6.3 Write `@SpringBootTest` for `GET /api/v1/gyms?level=5` → verify only level 5 items returned
-- [x] 6.4 Write `@SpringBootTest` for `GET /api/v1/gyms?city=Tokyo&level=3` → verify both filters applied
-- [x] 6.5 Write `@SpringBootTest` for `GET /api/v1/gyms/999` → verify HTTP 404
-- [x] 6.6 Write `@SpringBootTest` for `GET /api/v1/gyms?page=1&size=10` → verify pagination metadata is correct
+- [x] 6.1 Escribir un `@SpringBootTest` estilo `@DataJpaTest` para `GET /api/v1/gyms` sin filtros → verificar HTTP 200 con todos los items
+- [x] 6.2 Escribir un `@SpringBootTest` para `GET /api/v1/gyms?city=Madrid` → verificar que solo se devuelven los items de la ciudad coincidente
+- [x] 6.3 Escribir un `@SpringBootTest` para `GET /api/v1/gyms?level=5` → verificar que solo se devuelven los items de nivel 5
+- [x] 6.4 Escribir un `@SpringBootTest` para `GET /api/v1/gyms?city=Tokyo&level=3` → verificar que se aplican ambos filtros
+- [x] 6.5 Escribir un `@SpringBootTest` para `GET /api/v1/gyms/999` → verificar HTTP 404
+- [x] 6.6 Escribir un `@SpringBootTest` para `GET /api/v1/gyms?page=1&size=10` → verificar que los metadatos de paginación son correctos
 
-## 7. Validation & Documentation
+## 7. Validación y documentación
 
-- [x] 7.1 Run `mvn clean test` and verify all tests pass — check test output for zero failures
-- [x] 7.2 Verify `GET /api/v1/gyms` responds with `200 OK` using `curl localhost:8080/api/v1/gyms` — verify curl output is valid JSON with expected fields
-- [x] 7.3 Add a brief README snippet in `backend/src/main/java/com/raids/pkmn/gym/README.md` documenting the Gym API endpoints and expected request/response shapes — verify the document is self-contained
+- [x] 7.1 Ejecutar `mvn clean test` y verificar que todos los tests pasan — revisar la salida de los tests para cero fallos
+- [x] 7.2 Verificar que `GET /api/v1/gyms` responde con `200 OK` usando `curl localhost:8080/api/v1/gyms` — verificar que la salida de curl es JSON válido con los campos esperados
+- [x] 7.3 Añadir un breve snippet de README en `backend/src/main/java/com/raids/pkmn/gym/README.md` documentando los endpoints de la API de Gym y las formas esperadas de request/response — verificar que el documento es autocontenido
 
-## Workflow follow-up
+## Seguimiento del workflow
 
-- Archive the change after the project's review requirements are satisfied.
-- Verify the archived result in the main spec.
+- Archivar el change cuando se satisfagan los requisitos de revisión del proyecto.
+- Verificar el resultado archivado en la spec principal.

@@ -1,56 +1,56 @@
 # backend-api-security Specification
 
 ## Purpose
-Provide authentication and role-based access control for all backend API endpoints using Keycloak.
+Proporcionar autenticación y control de acceso basado en roles para todos los endpoints de la API del backend usando Keycloak.
 
 ## Requirements
 
-### Requirement: Keycloak integration
-The system SHALL integrate Keycloak as the authentication provider through the OAuth 2.0 authorization code flow managed by Spring Security: the backend redirects the user-agent to Keycloak to authenticate, exchanges the authorization code for tokens on the callback, and authorizes API requests by the resulting user session.
+### Requirement: Integración con Keycloak
+El sistema SHALL integrar Keycloak como proveedor de autenticación mediante el flujo de autorización de OAuth 2.0 gestionado por Spring Security: el backend redirige al user-agent a Keycloak para autenticarse, intercambia el código de autorización por tokens en el callback y autoriza las peticiones de API mediante la sesión de usuario resultante.
 
-#### Scenario: Login redirect
-- **WHEN** an unauthenticated user-agent requests the OAuth 2.0 login endpoint of the backend
-- **THEN** the system SHALL redirect the user-agent to the Keycloak authorization endpoint for the configured realm and client
+#### Scenario: Redirección de login
+- **WHEN** un user-agent no autenticado solicita el endpoint de login OAuth 2.0 del backend
+- **THEN** el sistema SHALL redirigir al user-agent al endpoint de autorización de Keycloak para el realm y el client configurados
 
-#### Scenario: Successful authentication
-- **WHEN** Keycloak redirects the user-agent back to the backend callback with a valid authorization code
-- **THEN** the system SHALL exchange the code for tokens and establish an authenticated user session for the user-agent
+#### Scenario: Autenticación correcta
+- **WHEN** Keycloak redirige al user-agent de vuelta al callback del backend con un código de autorización válido
+- **THEN** el sistema SHALL intercambiar el código por tokens y establecer una sesión de usuario autenticada para el user-agent
 
-#### Scenario: Authenticated API request
-- **WHEN** an API request is made by a user-agent holding a valid user session
-- **THEN** the system SHALL accept the request and process it
+#### Scenario: Petición de API autenticada
+- **WHEN** un user-agent con una sesión de usuario válida realiza una petición de API
+- **THEN** el sistema SHALL aceptar la petición y procesarla
 
-#### Scenario: Invalid or missing token
-- **WHEN** the callback arrives with an invalid or missing authorization code
-- **THEN** the system SHALL reject the login and respond with HTTP 401 Unauthorized
+#### Scenario: Token inválido o ausente
+- **WHEN** el callback llega con un código de autorización inválido o ausente
+- **THEN** el sistema SHALL rechazar el login y responder con HTTP 401 Unauthorized
 
-#### Scenario: Unauthenticated API request
-- **WHEN** an API request does not include a valid user session
-- **THEN** the system SHALL respond with HTTP 401 Unauthorized
+#### Scenario: Petición de API no autenticada
+- **WHEN** una petición de API no incluye una sesión de usuario válida
+- **THEN** el sistema SHALL responder con HTTP 401 Unauthorized
 
-### Requirement: User session termination
-The system SHALL terminate the authenticated user session on logout and coordinate
-single sign-out with Keycloak. The logout endpoint SHALL accept POST requests only;
-GET requests to the logout endpoint SHALL NOT be processed as a logout and SHALL NOT
-invalidate the session, so that a session cannot be terminated by a passive or
-accidental GET navigation (for example an embedded resource or a crafted link).
+### Requirement: Terminación de la sesión de usuario
+El sistema SHALL terminar la sesión de usuario autenticada al hacer logout y coordinar
+el single sign-out con Keycloak. El endpoint de logout SHALL aceptar solo peticiones POST;
+las peticiones GET al endpoint de logout SHALL NOT procesarse como un logout y SHALL NOT
+invalidar la sesión, de modo que una sesión no pueda terminarse por una navegación GET
+pasiva o accidental (por ejemplo un recurso embebido o un enlace fraudulento).
 
 #### Scenario: Logout
-- **WHEN** an authenticated user sends a POST request to the logout endpoint
-- **THEN** the system SHALL invalidate the session and redirect the user-agent to the
-  Keycloak logout endpoint, coordinating single sign-out
+- **WHEN** un usuario autenticado envía una petición POST al endpoint de logout
+- **THEN** el sistema SHALL invalidar la sesión y redirigir al user-agent al
+  endpoint de logout de Keycloak, coordinando el single sign-out
 
-#### Scenario: GET request does not terminate the session
-- **WHEN** a GET request is made to the logout endpoint
-- **THEN** the system SHALL NOT process it as a logout and the user session SHALL
-  remain valid
+#### Scenario: Una petición GET no termina la sesión
+- **WHEN** se realiza una petición GET al endpoint de logout
+- **THEN** el sistema SHALL NOT procesarla como un logout y la sesión de usuario SHALL
+  permanecer válida
 
-### Requirement: Cross-origin session support
-The system SHALL allow cross-origin requests from the configured frontend origins and permit the user session cookie to be carried by those requests.
+### Requirement: Soporte de sesión cross-origin
+El sistema SHALL permitir peticiones cross-origin desde los orígenes del frontend configurados y permitir que la cookie de sesión de usuario sea llevada por esas peticiones.
 
-#### Scenario: Cross-origin request with session
-- **WHEN** a request originates from an allowed frontend origin and carries the user session cookie
-- **THEN** the system SHALL process the request and return CORS headers that let the frontend use the session
+#### Scenario: Petición cross-origin con sesión
+- **WHEN** una petición se origina en un origen de frontend permitido y lleva la cookie de sesión de usuario
+- **THEN** el sistema SHALL procesar la petición y devolver cabeceras CORS que permiten al frontend usar la sesión
 
 ### Requirement: Cookie de sesión con atributos endurecidos
 El sistema SHALL emitir la cookie de sesión del usuario autenticado (JSESSIONID) con los

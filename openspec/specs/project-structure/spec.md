@@ -1,40 +1,40 @@
 ## Purpose
 
-Defines the monorepo layout of the Raids PKMN application, separating the backend (Java/Spring Boot) from the frontend (Angular) into independent deployable directories.
+Define la estructura de monorepo de la aplicación Raids PKMN, separando el backend (Java/Spring Boot) del frontend (Angular) en directorios desplegables independientes.
 
 ## Requirements
 
-### Requirement: Backend and frontend are separated into distinct directories
-The system SHALL organize the application with the backend and frontend in distinct directories at the repository root, so each part is an independent deployable unit.
+### Requirement: Backend y frontend separados en directorios distintos
+El sistema SHALL organizar la aplicación con el backend y el frontend en directorios distintos en la raíz del repositorio, de modo que cada parte sea una unidad desplegable independiente.
 
-#### Scenario: Backend directory present
-- **WHEN** a developer inspects the repository root
-- **THEN** the backend source lives under a dedicated `backend/` directory with its own build configuration
+#### Scenario: Directorio de backend presente
+- **WHEN** un desarrollador inspecciona la raíz del repositorio
+- **THEN** el código fuente del backend vive bajo un directorio dedicado `backend/` con su propia configuración de build
 
-#### Scenario: Frontend directory present
-- **WHEN** a developer inspects the repository root
-- **THEN** the frontend source lives under a dedicated `frontend/` directory with its own build configuration
+#### Scenario: Directorio de frontend presente
+- **WHEN** un desarrollador inspecciona la raíz del repositorio
+- **THEN** el código fuente del frontend vive bajo un directorio dedicado `frontend/` con su propia configuración de build
 
-### Requirement: Backend uses Java 21 and Spring Boot 4
-The backend SHALL be built with Java 21 and Spring Boot 4.
+### Requirement: El backend usa Java 21 y Spring Boot 4
+El backend SHALL estar construido con Java 21 y Spring Boot 4.
 
-#### Scenario: Backend build configuration declares the stack
-- **WHEN** a developer inspects the backend build configuration
-- **THEN** it targets Java 21 and Spring Boot 4
+#### Scenario: La configuración de build del backend declara el stack
+- **WHEN** un desarrollador inspecciona la configuración de build del backend
+- **THEN** apunta a Java 21 y Spring Boot 4
 
-### Requirement: Frontend uses Angular 22
-The frontend SHALL be built with Angular 22.
+### Requirement: El frontend usa Angular 22
+El frontend SHALL estar construido con Angular 22.
 
-#### Scenario: Frontend build configuration declares the stack
-- **WHEN** a developer inspects the frontend build configuration
-- **THEN** it targets Angular 22
+#### Scenario: La configuración de build del frontend declara el stack
+- **WHEN** un desarrollador inspecciona la configuración de build del frontend
+- **THEN** apunta a Angular 22
 
-### Requirement: Application manifest documents the stack
-The repository SHALL contain an application manifest (e.g. `agents.md`) describing the stack and the purpose of the application for agents working on the project.
+### Requirement: El manifiesto de la aplicación documenta el stack
+El repositorio SHALL contener un manifiesto de la aplicación (p. ej. `agents.md`) que describe el stack y el propósito de la aplicación para los agentes que trabajan en el proyecto.
 
-#### Scenario: Manifest exists and describes the stack
-- **WHEN** an agent reads the application manifest
-- **THEN** it describes the backend stack (Java 21, Spring Boot 4) and frontend stack (Angular 22) and the application's purpose
+#### Scenario: El manifiesto existe y describe el stack
+- **WHEN** un agente lee el manifiesto de la aplicación
+- **THEN** describe el stack del backend (Java 21, Spring Boot 4) y el stack del frontend (Angular 22) y el propósito de la aplicación
 
 ### Requirement: El backend consolida su configuración en un único archivo
 El backend SHALL mantener toda su configuración de Spring Boot en un único archivo
