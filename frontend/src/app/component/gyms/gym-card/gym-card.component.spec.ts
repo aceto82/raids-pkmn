@@ -3,7 +3,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TestBed } from '@angular/core/testing';
 
-import { Gym } from '../../../models/gym';
+import type { Gym } from '../../../models/gym';
 import { GymCardComponent } from './gym-card.component';
 
 describe('GymCardComponent', () => {

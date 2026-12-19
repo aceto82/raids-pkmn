@@ -1,4 +1,4 @@
-import { PokemonTypeName } from './pokemon-type-colors';
+import type { PokemonTypeName } from './pokemon-type-colors';
 
 /**
  * Colores de gimnasio de Pokémon GO y su emoji correspondiente.
