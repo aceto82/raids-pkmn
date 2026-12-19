@@ -53,11 +53,22 @@ jobs:
       - name: Format check
         run: pnpm format:check
 
-      # El builder @angular/build:karma usa ChromeHeadless por defecto y respeta
-      # CHROME_BIN; así no hace falta karma.conf ni tocar angular.json.
+      # Los runners hosted de GitHub (Ubuntu 24.04) deshabilitan los user
+      # namespaces sin privilegios vía AppArmor y Chrome aborta con
+      # "No usable sandbox!". Se genera un wrapper con --no-sandbox y CHROME_BIN
+      # apunta a él: la corrección vive en el workflow, sin karma.conf ni
+      # cambios en los archivos del proyecto (design decisión 7 del change
+      # add-frontend-ci).
+      - name: Wrap Chrome with --no-sandbox
+        run: |
+          wrapper="$RUNNER_TEMP/chrome-no-sandbox"
+          printf '#!/bin/sh\nexec "%s" --no-sandbox "$@"\n' '${{ steps.chrome.outputs.chrome-path }}' > "$wrapper"
+          chmod +x "$wrapper"
+          echo "CHROME_BIN=$wrapper" >> "$GITHUB_ENV"
+
+      # El builder @angular/build:karma respeta CHROME_BIN para resolver el
+      # browser; así no hace falta karma.conf ni tocar angular.json.
       - name: Test
-        env:
-          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
         run: pnpm test --watch=false
 
       # Build de producción: valida el fileReplacements de environment.prod.ts.

@@ -92,11 +92,14 @@ Ver proposal.md para la motivación completa.
    activan y puede bloquear merges si se marca como requerido. Se documenta en
    proposal como optimización futura si los minutos apretaran.
 
-7. **Fallback de sandbox documentado, no preimplementado**: si ChromeHeadless
-   fallara en el runner por sandbox, añadir un paso que genere un script
-   wrapper con `--no-sandbox` y apunte `CHROME_BIN` a él — seguiría sin tocar
-   el proyecto. En runners hosted de GitHub y en la verificación local no ha
-   hecho falta.
+7. **Wrapper `--no-sandbox` para el runner (aplicado el 2026-12-19)**: el
+   primer run de CI falló en el paso Test con `No usable sandbox!` — los
+   runners hosted de GitHub (Ubuntu 24.04) deshabilitan los user namespaces
+   sin privilegios vía AppArmor. Corrección: paso adicional en el workflow que
+   genera un script wrapper (`exec <chrome> --no-sandbox "$@"`) en
+   `$RUNNER_TEMP` y apunta `CHROME_BIN` a él; sigue sin tocarse ningún archivo
+   del proyecto. La verificación local (chromium del sistema) no requería el
+   wrapper.
 
 ## Risks / Trade-offs
 
@@ -106,8 +109,9 @@ Ver proposal.md para la motivación completa.
 - [Deriva de versión con `chrome-version: latest`] → la suite se ejercita
   contra el Chrome más reciente; ante un fallo ajeno por cambio del browser se
   puede pinear la versión con el input de la acción (cambio solo de workflow).
-- [Error de sandbox de Chrome en el runner] → wrapper `--no-sandbox` dentro del
-  workflow (decisión 7), sin cambios en el proyecto.
+- [Error de sandbox de Chrome en el runner] → **materializado el 2026-12-19**
+  (primer run: `No usable sandbox!`); mitigación aplicada: wrapper
+  `--no-sandbox` dentro del workflow (decisión 7), sin cambios en el proyecto.
 - [Minutos del free tier] → ~3–5 min/run; a decenas de pushes/mes son
   decenas de minutos frente a los 2.000; mitigaciones ya incorporadas (caché
   pnpm, `cancel-in-progress`).
