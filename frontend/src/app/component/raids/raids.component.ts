@@ -8,7 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Subscription, fromEvent } from 'rxjs';
 import { httpResource } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -98,7 +98,7 @@ export class RaidsComponent implements OnInit, OnDestroy {
       if (!this.listResource.hasValue()) {
         return;
       }
-      const paginated = this.listResource.value() as RaidPage;
+      const paginated = this.listResource.value();
       this.raidListStore.setCollection(paginated.content);
       this.totalPages.set(paginated.totalPages);
     });
@@ -111,7 +111,12 @@ export class RaidsComponent implements OnInit, OnDestroy {
     this.subscriptions.add(this.realtime.events.subscribe((event) => this.onRealtimeEvent(event)));
     this.subscriptions.add(this.realtime.resync.subscribe(() => this.reload()));
     // Refresco ligero: la expiración de las raids no genera eventos SSE.
-    this.refreshTimer = setInterval(() => this.reload(), REFRESH_INTERVAL_MS);
+    this.startRefreshTimer();
+    // El sondeo se pausa con la pestaña oculta y se resincroniza al volver
+    // (change harden-frontend-open-findings, design D1).
+    this.subscriptions.add(
+      fromEvent(document, 'visibilitychange').subscribe(() => this.onVisibilityChange()),
+    );
   }
 
   ngOnDestroy(): void {
@@ -125,6 +130,31 @@ export class RaidsComponent implements OnInit, OnDestroy {
   /** (Re)consulta la página visible de raids activas. */
   reload(): void {
     this.listResource.reload();
+  }
+
+  /** Arranca el sondeo de respaldo si no hay uno pendiente. */
+  private startRefreshTimer(): void {
+    if (this.refreshTimer === null) {
+      this.refreshTimer = setInterval(() => this.reload(), REFRESH_INTERVAL_MS);
+    }
+  }
+
+  /**
+   * Pausa el sondeo con la pestaña oculta (no se consume backend en segundo
+   * plano) y, al volver, resincroniza la lista con el servidor antes de reanudar.
+   * La resincronización sustituye la colección entera, así que no duplica
+   * entradas ya recibidas por el stream SSE.
+   */
+  private onVisibilityChange(): void {
+    if (document.hidden) {
+      if (this.refreshTimer !== null) {
+        clearInterval(this.refreshTimer);
+        this.refreshTimer = null;
+      }
+      return;
+    }
+    this.reload();
+    this.startRefreshTimer();
   }
 
   /** Navega a otra página (restringida al rango válido) y recarga. */
