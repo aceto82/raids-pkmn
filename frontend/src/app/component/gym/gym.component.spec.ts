@@ -197,6 +197,38 @@ describe('GymComponent - clima potenciado, nombre del jefe y snackbar', () => {
     expect(args[0]).toBe('Texto copiado al portapapeles');
     expect(args[1]).toBe('Cerrar');
   });
+
+  it('al generar con el formulario inválido marca los campos como tocados y muestra los errores', async () => {
+    const fixture = await createFixtureWithLevels([level]);
+    const component = fixture.componentInstance;
+    component.onPokemonSelected({
+      id: 25,
+      name: 'pikachu',
+      types: ['electric'],
+      sprites: { front_default: 'a.png', front_shiny: 'b.png' },
+    });
+    // Sin nivel, sin color y con una hora que no cumple el formato HH:MM:
+    // el formulario es inválido.
+    component.timeControl.setValue('9:30');
+    expect(component.form.valid).toBeFalse();
+
+    component.generate();
+    fixture.detectChanges();
+
+    // markAllAsTouched: todos los campos quedan marcados como tocados.
+    expect(component.levelIdControl.touched).toBeTrue();
+    expect(component.gymColorControl.touched).toBeTrue();
+    expect(component.timeControl.touched).toBeTrue();
+    // El error de formato de la hora (que sí tiene mensaje en la plantilla) es visible.
+    expect(fixture.nativeElement.querySelector('mat-error')?.textContent).toContain(
+      'La hora debe tener el formato HH:MM',
+    );
+
+    // No se generó ni copió texto.
+    expect(component.generatedText()).toBe('');
+    const copy = TestBed.inject(Clipboard).copy as unknown as jasmine.Spy;
+    expect(copy).not.toHaveBeenCalled();
+  });
 });
 
 describe('GymComponent - validaciones de ronda y confirmados', () => {
