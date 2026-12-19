@@ -1,7 +1,7 @@
-import { Gym } from './gym';
-import { Level } from './level';
-import { PokemonSprites } from './pokemon';
-import { GymColor } from './raid-form';
+import type { Gym } from './gym';
+import type { Level } from './level';
+import type { PokemonSprites } from './pokemon';
+import type { GymColor } from './raid-form';
 
 /**
  * Raid tal como la devuelve el backend (GET /api/v1/raids,
