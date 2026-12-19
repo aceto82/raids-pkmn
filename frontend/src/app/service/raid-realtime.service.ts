@@ -6,14 +6,17 @@ import { Subject } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import type { Raid, RaidRealtimeEvent } from '../models/raid';
+import { AuthNavigationService } from './auth-navigation.service';
 
 /**
  * Conexión en tiempo real al stream SSE de raids
  * (change add-raid-persistence-and-realtime).
  *
  * Singleton de root: abre el `EventSource` al crearse y, si la conexión muere por un
- * error HTTP (p. ej. sesión caducada), la restablece con backoff acotado (change
- * fix-auth-interceptor-401-and-sse-reconnect). Expone:
+ * error HTTP, sonda la sesión con un `fetch` único: un 401 (sesión caducada) cierra
+ * la conexión y redirige al login; cualquier otro error restablece con backoff acotado
+ * (changes fix-auth-interceptor-401-and-sse-reconnect y harden-frontend-open-findings).
+ * Expone:
  *
  * - `events`: los eventos del dominio para que la pantalla `/raids` actualice
  *   su lista sin recargar.
@@ -31,10 +34,13 @@ export class RaidRealtimeService implements OnDestroy {
   static readonly RECONNECT_DELAY_INITIAL_MS = 2000;
   /** Tope del backoff de reconexión del stream SSE (ms). */
   static readonly RECONNECT_DELAY_MAX_MS = 30000;
+  /** Timeout de la sonda de sesión ante un cierre HTTP del stream (ms). */
+  static readonly SESSION_PROBE_TIMEOUT_MS = 5000;
 
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly authNavigation = inject(AuthNavigationService);
 
   /** Eventos del dominio (raid_created, raid_attendance_changed, raid_deleted). */
   readonly events = new Subject<RaidRealtimeEvent>();
@@ -56,6 +62,8 @@ export class RaidRealtimeService implements OnDestroy {
   private batchTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectDelayMs = RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS;
+  /** Evita que una sonda o reintento pendiente actúe después de destruir el servicio. */
+  private destroyed = false;
 
   constructor() {
     this.connect();
@@ -87,12 +95,14 @@ export class RaidRealtimeService implements OnDestroy {
     };
     this.source.onerror = () => {
       this.isConnected.set(false);
-      // Un error HTTP (p. ej. 401 por sesión caducada) cierra el EventSource sin
-      // reintento automático: se reintenta con backoff acotado (design D3). Un error
-      // de red deja la conexión en CONNECTING y el propio EventSource reintenta, así
-      // que no se interviene para evitar dobles reintentos.
+      // Un error HTTP cierra el EventSource sin reintento automático (readyState
+      // CLOSED): se sonda la sesión con un fetch único. El 401 (sesión caducada)
+      // cierra y redirige al login; el resto conserva el backoff acotado (design D2
+      // del change harden-frontend-open-findings). Un error de red deja la conexión
+      // en CONNECTING y el propio EventSource reintenta, así que no se interviene
+      // para evitar dobles reintentos.
       if (this.source?.readyState === EventSource.CLOSED) {
-        this.scheduleReconnect();
+        this.probeSession();
       }
     };
     this.listen<Raid>('raid_created', (data) => ({ type: 'raid_created', data }));
@@ -104,6 +114,7 @@ export class RaidRealtimeService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     if (this.batchTimer !== null) {
       clearTimeout(this.batchTimer);
       this.batchTimer = null;
@@ -115,9 +126,50 @@ export class RaidRealtimeService implements OnDestroy {
     this.resync.complete();
   }
 
+  /**
+   * Sonda única de sesión cuando el stream cierra por error HTTP: `EventSource` no
+   * expone el código de estado, así que se lanza un `fetch` a la propia URL del
+   * stream. Un 401 identifica sesión caducada o inexistente: se cierra la conexión
+   * sin reintentar y se redirige al login (change harden-frontend-open-findings,
+   * design D2). Cualquier otro resultado (200, otro estado, error de red o timeout)
+   * conserva la reconexión con backoff acotado.
+   */
+  private probeSession(): void {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      RaidRealtimeService.SESSION_PROBE_TIMEOUT_MS,
+    );
+    fetch(`${environment.backendUrl}/api/v1/raids/stream`, {
+      credentials: 'include',
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (this.destroyed) {
+          return;
+        }
+        if (response.status === 401) {
+          this.source?.close();
+          this.source = null;
+          this.clearReconnectTimer();
+          this.authNavigation.goToLogin();
+          return;
+        }
+        // Sesión válida (u otro error no bloqueante): se descarta la respuesta del
+        // stream y se conserva la reconexión con backoff.
+        void response.body?.cancel();
+        this.scheduleReconnect();
+      })
+      .catch(() => {
+        // Sonda fallida (red o timeout): mantener el comportamiento de reconexión.
+        this.scheduleReconnect();
+      })
+      .finally(() => clearTimeout(timeoutId));
+  }
+
   /** Programa un reintento con backoff exponencial (2 s → ×2 → tope 30 s). */
   private scheduleReconnect(): void {
-    if (this.reconnectTimer !== null) {
+    if (this.destroyed || this.reconnectTimer !== null) {
       return;
     }
     this.reconnectTimer = setTimeout(() => {

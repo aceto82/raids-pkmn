@@ -247,6 +247,35 @@ describe('RaidsComponent', () => {
     expect(request.request.params.get('page')).toBe('0');
   });
 
+  it('pausa el sondeo con la pestaña oculta y resincroniza al volver', async () => {
+    const clearIntervalSpy = spyOn(window, 'clearInterval');
+    // `document.hidden` se redefine con un getter controlado por el test y se
+    // elimina al final para restaurar el getter original del prototype.
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', { get: () => hidden, configurable: true });
+    try {
+      await create();
+      clearIntervalSpy.calls.reset();
+
+      // Pestaña oculta: el sondeo de respaldo queda pausado (se limpia el temporizador).
+      hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(clearIntervalSpy).toHaveBeenCalled();
+
+      // Vuelve a ser visible: resincroniza la lista con el servidor (misma vía
+      // que la resincronización del stream: recarga de la página visible).
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle();
+
+      const [request] = listRequests();
+      expect(request).toBeTruthy();
+      expect(request.request.params.get('page')).toBe('0');
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+    }
+  });
+
   it('no muestra el paginador cuando hay una sola página', async () => {
     await create();
 
