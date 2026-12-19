@@ -5,9 +5,9 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { RaidRealtimeService } from '../../service/raid-realtime.service';
-import { ThemeService } from '../../service/theme.service';
-import { environment } from '../../../environments/environment';
+import { RaidRealtimeService } from '@app/service/raid-realtime.service';
+import { ThemeService } from '@app/service/theme.service';
+import { environment } from '@env/environment';
 
 /**
  * Cabecera de la aplicación: logotipo, indicador de stream en tiempo real caído

@@ -3,8 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 
-import { RaidRealtimeService } from '../../service/raid-realtime.service';
-import { ThemeService } from '../../service/theme.service';
+import { RaidRealtimeService } from '@app/service/raid-realtime.service';
+import { ThemeService } from '@app/service/theme.service';
 import { HeaderComponent } from './header.component';
 
 describe('HeaderComponent', () => {

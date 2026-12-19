@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-import type { Gym } from '../models/gym';
+import type { Gym } from '@app/models/gym';
 
 /**
  * Estado compartido: gimnasio seleccionado por el usuario.

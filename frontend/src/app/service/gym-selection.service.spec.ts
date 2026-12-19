@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { GymSelectionService } from './gym-selection.service';
-import type { Gym } from '../models/gym';
+import type { Gym } from '@app/models/gym';
 
 describe('GymSelectionService', () => {
   const gym: Gym = {

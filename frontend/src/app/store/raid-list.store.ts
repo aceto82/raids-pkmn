@@ -8,7 +8,7 @@ import {
   withEntities,
 } from '@ngrx/signals/entities';
 
-import type { Raid } from '../models/raid';
+import type { Raid } from '@app/models/raid';
 
 /**
  * Colección de raids de la pantalla `/raids` (change introduce-raid-list-store,

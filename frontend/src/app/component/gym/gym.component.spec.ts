@@ -5,16 +5,16 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
 
 import { GymComponent } from './gym.component';
-import { GymSelectionService } from '../../service/gym-selection.service';
-import { LevelService } from '../../service/level.service';
-import { PokemonsService } from '../../service/pokemons.service';
-import { RaidsService } from '../../service/raids.service';
+import { GymSelectionService } from '@app/service/gym-selection.service';
+import { LevelService } from '@app/service/level.service';
+import { PokemonsService } from '@app/service/pokemons.service';
+import { RaidsService } from '@app/service/raids.service';
 import { Router } from '@angular/router';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import type { Gym } from '../../models/gym';
-import type { Level } from '../../models/level';
-import { RaidCreateRequest, toIsoWithOffset } from '../../models/raid';
+import type { Gym } from '@app/models/gym';
+import type { Level } from '@app/models/level';
+import { RaidCreateRequest, toIsoWithOffset } from '@app/models/raid';
 
 /**
  * Crea el fixture, resuelve la petición del catálogo de niveles que dispara

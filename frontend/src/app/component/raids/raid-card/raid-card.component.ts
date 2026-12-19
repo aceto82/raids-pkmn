@@ -7,9 +7,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatRippleModule } from '@angular/material/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { POKEMON_TYPE_COLORS } from '../../../models/pokemon-type-colors';
-import type { Raid } from '../../../models/raid';
-import { TypePillComponent } from '../../shared/type-pill/type-pill.component';
+import { POKEMON_TYPE_COLORS } from '@app/models/pokemon-type-colors';
+import type { Raid } from '@app/models/raid';
+import { TypePillComponent } from '@comp/shared/type-pill/type-pill.component';
 
 /**
  * Tarjeta de raid del listado (change extract-frontend-subcomponents): combina

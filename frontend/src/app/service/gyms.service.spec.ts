@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpParams } from '@angular/common/http';
 
-import { environment } from '../../environments/environment';
+import { environment } from '@env/environment';
 import { GymsService } from './gyms.service';
 
 describe('GymsService', () => {

@@ -23,18 +23,18 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { Gym } from '../../models/gym';
-import type { Level } from '../../models/level';
-import type { Pokemon } from '../../models/pokemon';
-import type { GymColor, RaidFormData } from '../../models/raid-form';
-import { POKEMON_TYPE_COLORS, typeIconUrl } from '../../models/pokemon-type-colors';
-import { GymSelectionService } from '../../service/gym-selection.service';
-import { LevelService } from '../../service/level.service';
-import { FormatService, buildOsmEmbedUrl } from '../../service/format.service';
-import { RaidsService } from '../../service/raids.service';
-import { RaidCreateRequest, toIsoWithOffset } from '../../models/raid';
-import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.component';
-import { TypePillComponent } from '../shared/type-pill/type-pill.component';
+import type { Gym } from '@app/models/gym';
+import type { Level } from '@app/models/level';
+import type { Pokemon } from '@app/models/pokemon';
+import type { GymColor, RaidFormData } from '@app/models/raid-form';
+import { POKEMON_TYPE_COLORS, typeIconUrl } from '@app/models/pokemon-type-colors';
+import { GymSelectionService } from '@app/service/gym-selection.service';
+import { LevelService } from '@app/service/level.service';
+import { FormatService, buildOsmEmbedUrl } from '@app/service/format.service';
+import { RaidsService } from '@app/service/raids.service';
+import { RaidCreateRequest, toIsoWithOffset } from '@app/models/raid';
+import { PokemonSearchComponent } from '@comp/pokemon-search/pokemon-search.component';
+import { TypePillComponent } from '@comp/shared/type-pill/type-pill.component';
 
 /**
  * Pone en mayúscula la primera letra de un nombre (la API de Pokémon devuelve

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
-import type { Gym } from '../models/gym';
-import type { Raid } from '../models/raid';
+import type { Gym } from '@app/models/gym';
+import type { Raid } from '@app/models/raid';
 import { RaidListStore } from './raid-list.store';
 
 /** Factoria de raids de prueba con valores por defecto y sobrescrituras. */
