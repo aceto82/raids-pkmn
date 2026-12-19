@@ -2,8 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams, HttpResourceRequest } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-import { environment } from '../../environments/environment';
-import type { Raid, RaidCreateRequest } from '../models/raid';
+import { environment } from '@env/environment';
+import type { Raid, RaidCreateRequest } from '@app/models/raid';
 
 /**
  * Servicio HTTP para la API de raids del backend

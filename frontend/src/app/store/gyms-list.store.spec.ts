@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import type { Gym } from '../models/gym';
+import type { Gym } from '@app/models/gym';
 import { GymsListStore } from './gyms-list.store';
 
 describe('GymsListStore', () => {

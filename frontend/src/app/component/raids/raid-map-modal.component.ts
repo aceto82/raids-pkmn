@@ -4,8 +4,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { Raid } from '../../models/raid';
-import { buildOsmEmbedUrl } from '../../service/format.service';
+import type { Raid } from '@app/models/raid';
+import { buildOsmEmbedUrl } from '@app/service/format.service';
 
 /**
  * Contrato de datos del diálogo: única forma que puede tener el payload que

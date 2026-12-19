@@ -17,13 +17,13 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 
-import type { Gym, GymPageResponse } from '../../models/gym';
-import { GymsService } from '../../service/gyms.service';
-import { GymSelectionService } from '../../service/gym-selection.service';
-import { GymsListStore } from '../../store/gyms-list.store';
+import type { Gym, GymPageResponse } from '@app/models/gym';
+import { GymsService } from '@app/service/gyms.service';
+import { GymSelectionService } from '@app/service/gym-selection.service';
+import { GymsListStore } from '@app/store/gyms-list.store';
 import { GymCardComponent } from './gym-card/gym-card.component';
-import { ListStateComponent } from '../shared/list-state/list-state.component';
-import { PagerComponent } from '../shared/pager/pager.component';
+import { ListStateComponent } from '@comp/shared/list-state/list-state.component';
+import { PagerComponent } from '@comp/shared/pager/pager.component';
 
 /**
  * Detecta macOS para el badge del atajo (⌘ en macOS, Ctrl en el resto).

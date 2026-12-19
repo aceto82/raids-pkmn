@@ -13,14 +13,14 @@ import { httpResource } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
-import type { Raid, RaidPage, RaidRealtimeEvent } from '../../models/raid';
-import { RaidsService } from '../../service/raids.service';
-import { RaidRealtimeService } from '../../service/raid-realtime.service';
-import { RaidListStore } from '../../store/raid-list.store';
+import type { Raid, RaidPage, RaidRealtimeEvent } from '@app/models/raid';
+import { RaidsService } from '@app/service/raids.service';
+import { RaidRealtimeService } from '@app/service/raid-realtime.service';
+import { RaidListStore } from '@app/store/raid-list.store';
 import { RaidMapModalComponent, RaidMapModalData } from './raid-map-modal.component';
 import { RaidCardComponent } from './raid-card/raid-card.component';
-import { ListStateComponent } from '../shared/list-state/list-state.component';
-import { PagerComponent } from '../shared/pager/pager.component';
+import { ListStateComponent } from '@comp/shared/list-state/list-state.component';
+import { PagerComponent } from '@comp/shared/pager/pager.component';
 
 /**
  * Refresco ligero de la lista: las raids caducan solas a los 20 minutos de su

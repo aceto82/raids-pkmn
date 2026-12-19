@@ -8,10 +8,10 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { RaidsComponent } from './raids.component';
 import { RaidMapModalComponent } from './raid-map-modal.component';
-import { RaidsService } from '../../service/raids.service';
-import { RaidRealtimeService } from '../../service/raid-realtime.service';
-import type { Gym } from '../../models/gym';
-import { Raid, RaidPage, RaidRealtimeEvent, toIsoWithOffset } from '../../models/raid';
+import { RaidsService } from '@app/service/raids.service';
+import { RaidRealtimeService } from '@app/service/raid-realtime.service';
+import type { Gym } from '@app/models/gym';
+import { Raid, RaidPage, RaidRealtimeEvent, toIsoWithOffset } from '@app/models/raid';
 
 describe('RaidsComponent', () => {
   const gym: Gym = {

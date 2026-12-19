@@ -22,8 +22,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatIconModule } from '@angular/material/icon';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
-import type { Pokemon, PokemonPageResponse, PokemonSummary } from '../../models/pokemon';
-import { PokemonsService } from '../../service/pokemons.service';
+import type { Pokemon, PokemonPageResponse, PokemonSummary } from '@app/models/pokemon';
+import { PokemonsService } from '@app/service/pokemons.service';
 
 /**
  * Búsqueda de Pokémon por nombre (autocomplete) reutilizable.

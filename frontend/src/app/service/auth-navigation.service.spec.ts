@@ -1,5 +1,5 @@
 import { AuthNavigationService } from './auth-navigation.service';
-import { environment } from '../../environments/environment';
+import { environment } from '@env/environment';
 
 describe('AuthNavigationService', () => {
   const service = new AuthNavigationService();

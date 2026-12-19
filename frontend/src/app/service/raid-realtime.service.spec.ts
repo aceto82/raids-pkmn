@@ -3,8 +3,8 @@ import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
 
-import { environment } from '../../environments/environment';
-import type { Raid } from '../models/raid';
+import { environment } from '@env/environment';
+import type { Raid } from '@app/models/raid';
 import { RaidRealtimeService } from './raid-realtime.service';
 import { AuthNavigationService } from './auth-navigation.service';
 

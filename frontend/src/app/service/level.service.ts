@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpResourceRequest } from '@angular/common/http';
 
-import { environment } from '../../environments/environment';
+import { environment } from '@env/environment';
 
 /**
  * Servicio HTTP para la API de niveles de incursión del backend.

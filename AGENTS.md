@@ -35,6 +35,7 @@
   - El estado de cliente vive en stores `@ngrx/signals` (`src/app/store/<nombre>.store.ts`) con su `.spec.ts` colocalizado; el estado de servidor se resuelve con `httpResource`/`resource`, sin caché ni suscripciones manuales.
   - Las dependencias inyectadas en componentes son `private readonly` salvo que la plantilla las use.
   - Los imports solo de tipos usan `import type`; no se usan casts `as` innecesarios cuando el `httpResource<T>` ya tipa la respuesta.
+  - Los imports cruzados entre directorios usan los aliases de ruta de `tsconfig.json` (`@app/*` → `src/app/*`, `@comp/*` → `src/app/component/*`, `@env/*` → `src/environments/*`); los imports al propio directorio (`./`) se conservan y no se usan rutas relativas `../`.
   - Styles/templates se externalizan a `.html`/`.scss` cuando crecen; los atajos de teclado usan el objeto `host` del decorador antes que `@HostListener` de documento.
 - **Frontend — lint y format**: Antes de commitear cambios del frontend, ejecutar `pnpm format` y `pnpm lint` en `frontend/` y verificar que ambos queden en verde (Prettier con `printWidth: 100` y `singleQuote: true`; `pnpm format:check` verifica sin escribir).
 - **API REST**: Comunicación entre frontend y backend mediante endpoints REST con JSON.
