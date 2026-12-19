@@ -23,14 +23,14 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 
-import { Gym } from '../../models/gym';
-import { Level } from '../../models/level';
-import { Pokemon } from '../../models/pokemon';
-import { GymColor, RaidFormData } from '../../models/raid-form';
+import type { Gym } from '../../models/gym';
+import type { Level } from '../../models/level';
+import type { Pokemon } from '../../models/pokemon';
+import type { GymColor, RaidFormData } from '../../models/raid-form';
 import { POKEMON_TYPE_COLORS, typeIconUrl } from '../../models/pokemon-type-colors';
 import { GymSelectionService } from '../../service/gym-selection.service';
 import { LevelService } from '../../service/level.service';
-import { FormatService } from '../../service/format.service';
+import { FormatService, buildOsmEmbedUrl } from '../../service/format.service';
 import { RaidsService } from '../../service/raids.service';
 import { RaidCreateRequest, toIsoWithOffset } from '../../models/raid';
 import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.component';
@@ -190,12 +190,8 @@ export class GymComponent {
     if (!gym) {
       return '';
     }
-    const { latitude: lat, longitude: lon } = gym.coordinates;
-    const delta = 0.005;
-    const bbox = `${lon - delta},${lat - delta},${lon + delta},${lat + delta}`;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=transportmap&marker=${lat},${lon}`,
-    );
+    const { latitude, longitude } = gym.coordinates;
+    return this.sanitizer.bypassSecurityTrustResourceUrl(buildOsmEmbedUrl(latitude, longitude));
   });
 
   /** Nombre del jefe seleccionado con mayúscula inicial (null-safe para el template). */
