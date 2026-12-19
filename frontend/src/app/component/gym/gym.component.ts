@@ -257,10 +257,20 @@ export class GymComponent {
    * Genera el texto formateado, lo copia al portapapeles y muestra un aviso.
    */
   generate(): void {
+    // La validez se comprueba primero: cualquier campo inválido (nivel, color,
+    // hora…) se marca como tocado para que el error sea visible junto al campo.
+    if (!this.form.valid) {
+      // Formulario inválido: se marcan todos los campos como tocados para que los
+      // errores de validación sean visibles junto a cada campo (el requisito
+      // "Formulario de la raid" exige mostrar el error; change
+      // harden-frontend-open-findings, design D5).
+      this.form.markAllAsTouched();
+      return;
+    }
     const gym = this.gym();
     const boss = this.pokemon();
     const gymColor = this.gymColorControl.value;
-    if (!gym || !boss || !gymColor || !this.form.valid) {
+    if (!gym || !boss || !gymColor) {
       return;
     }
     const level = this.levels().find((n) => n.id === this.levelIdControl.value);
