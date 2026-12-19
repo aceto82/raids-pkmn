@@ -398,7 +398,9 @@ class RaidControllerTest {
         RequestPostProcessor otherUser = SecurityMockMvcRequestPostProcessors.user("other-user");
 
         mockMvc.perform(delete("/api/v1/raids/{id}", raid.getId()).with(otherUser))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message", containsString("Solo el creador")));
 
         assertThat(raidRepository.findById(raid.getId())).isPresent();
     }
