@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration;
 import org.springframework.boot.security.oauth2.client.autoconfigure.servlet.OAuth2ClientWebSecurityAutoConfiguration;
@@ -160,6 +162,14 @@ class RaidCreateRequestValidationTest {
     void rejectsOversizedGymColor() throws Exception {
         Map<String, Object> body = validBody();
         body.put("gymColor", "morado-claro");
+        expectRejected(body);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"morado", "BLUE", ""})
+    void rejectsGymColorOutsideAllowedValues(String gymColor) throws Exception {
+        Map<String, Object> body = validBody();
+        body.put("gymColor", gymColor);
         expectRejected(body);
     }
 
