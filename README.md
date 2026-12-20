@@ -83,7 +83,7 @@ CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido
 - **JDK 21**
 - **Maven** — no hace falta instalarlo: el wrapper `mvnw` de `backend/` descarga la versión fijada (3.10.2)
 - **Node.js ≥ 22.22.3 o ≥ 24.15.0** (lo exige Angular 22)
-- **pnpm** (`packageManager: pnpm@11.24.0` en `frontend/package.json`)
+- **pnpm** (`packageManager: pnpm@12.30.1` en `frontend/package.json`)
 
 ## Cómo ejecutar en local
 
