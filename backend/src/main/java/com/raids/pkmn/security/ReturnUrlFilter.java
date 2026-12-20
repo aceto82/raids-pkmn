@@ -15,9 +15,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Captura el parámetro {@code returnUrl} de la URL de login y lo guarda en la sesión.
  *
  * Spring Security no redirige a la URL indicada en {@code returnUrl} tras completar el
- * login: redirige siempre a la raíz del backend. Este filtro guarda la URL en la
- * sesión para que el {@link com.raids.pkmn.web.HomeController} pueda redirigir al
- * frontend después de la autenticación.
+ * login: el success handler del login OAuth 2.0 está configurado para redirigir siempre
+ * a la raíz del backend, ignorando cualquier petición guardada en el RequestCache (ver
+ * {@code KeycloakSecurityConfig.oauth2SuccessHandler}, change fix-post-login-redirect).
+ * Este filtro guarda la URL en la sesión para que el {@link com.raids.pkmn.web.HomeController}
+ * pueda redirigir al frontend después de la autenticación.
  *
  * Solo se guarda si la URL pertenece a uno de los orígenes permitidos, para evitar
  * redirecciones abiertas (open redirect).

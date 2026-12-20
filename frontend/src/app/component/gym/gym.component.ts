@@ -23,18 +23,18 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { Gym } from '../../models/gym';
-import type { Level } from '../../models/level';
-import type { Pokemon } from '../../models/pokemon';
-import type { GymColor, RaidFormData } from '../../models/raid-form';
-import { POKEMON_TYPE_COLORS, typeIconUrl } from '../../models/pokemon-type-colors';
-import { GymSelectionService } from '../../service/gym-selection.service';
-import { LevelService } from '../../service/level.service';
-import { FormatService, buildOsmEmbedUrl } from '../../service/format.service';
-import { RaidsService } from '../../service/raids.service';
-import { RaidCreateRequest, toIsoWithOffset } from '../../models/raid';
-import { PokemonSearchComponent } from '../pokemon-search/pokemon-search.component';
-import { TypePillComponent } from '../shared/type-pill/type-pill.component';
+import type { Gym } from '@app/models/gym';
+import type { Level } from '@app/models/level';
+import type { Pokemon } from '@app/models/pokemon';
+import type { GymColor, RaidFormData } from '@app/models/raid-form';
+import { POKEMON_TYPE_COLORS, typeIconUrl } from '@app/models/pokemon-type-colors';
+import { GymSelectionService } from '@app/service/gym-selection.service';
+import { LevelService } from '@app/service/level.service';
+import { FormatService, buildOsmEmbedUrl } from '@app/service/format.service';
+import { RaidsService } from '@app/service/raids.service';
+import { RaidCreateRequest, toIsoWithOffset } from '@app/models/raid';
+import { PokemonSearchComponent } from '@comp/pokemon-search/pokemon-search.component';
+import { TypePillComponent } from '@comp/shared/type-pill/type-pill.component';
 
 /**
  * Pone en mayúscula la primera letra de un nombre (la API de Pokémon devuelve
@@ -102,15 +102,15 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
  * rellenar los datos de la incursión, generar el texto formateado y copiarlo.
  */
 export class GymComponent {
-  fb = inject(FormBuilder);
-  gymSelection = inject(GymSelectionService);
-  levelService = inject(LevelService);
-  formatService = inject(FormatService);
-  clipboard = inject(Clipboard);
-  router = inject(Router);
-  snackBar = inject(MatSnackBar);
-  raidsService = inject(RaidsService);
-  sanitizer = inject(DomSanitizer);
+  private readonly fb = inject(FormBuilder);
+  private readonly gymSelection = inject(GymSelectionService);
+  private readonly levelService = inject(LevelService);
+  private readonly formatService = inject(FormatService);
+  private readonly clipboard = inject(Clipboard);
+  private readonly router = inject(Router);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly raidsService = inject(RaidsService);
+  private readonly sanitizer = inject(DomSanitizer);
   /** Evita doble envío mientras la publicación está en vuelo. */
   readonly publishing = signal(false);
 
@@ -257,10 +257,20 @@ export class GymComponent {
    * Genera el texto formateado, lo copia al portapapeles y muestra un aviso.
    */
   generate(): void {
+    // La validez se comprueba primero: cualquier campo inválido (nivel, color,
+    // hora…) se marca como tocado para que el error sea visible junto al campo.
+    if (!this.form.valid) {
+      // Formulario inválido: se marcan todos los campos como tocados para que los
+      // errores de validación sean visibles junto a cada campo (el requisito
+      // "Formulario de la raid" exige mostrar el error; change
+      // harden-frontend-open-findings, design D5).
+      this.form.markAllAsTouched();
+      return;
+    }
     const gym = this.gym();
     const boss = this.pokemon();
     const gymColor = this.gymColorControl.value;
-    if (!gym || !boss || !gymColor || !this.form.valid) {
+    if (!gym || !boss || !gymColor) {
       return;
     }
     const level = this.levels().find((n) => n.id === this.levelIdControl.value);

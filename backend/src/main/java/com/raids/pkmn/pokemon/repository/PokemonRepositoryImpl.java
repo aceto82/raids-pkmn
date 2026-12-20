@@ -1,8 +1,13 @@
 package com.raids.pkmn.pokemon.repository;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -41,6 +46,14 @@ public class PokemonRepositoryImpl implements PokemonRepository {
     @Override
     public Optional<PokemonInfoRecord> findById(Long id) {
         return dataLoader.getPokemons().stream().filter(pokemon -> pokemon.id().equals(id)).findFirst();
+    }
+
+    @Override
+    public Map<Long, PokemonInfoRecord> findAllByIds(Collection<Long> ids) {
+        Set<Long> idSet = Set.copyOf(ids);
+        return dataLoader.getPokemons().stream()
+                .filter(pokemon -> idSet.contains(pokemon.id()))
+                .collect(Collectors.toMap(PokemonInfoRecord::id, Function.identity()));
     }
 
     private List<PokemonInfoRecord> filter(Predicate<PokemonInfoRecord> predicate) {

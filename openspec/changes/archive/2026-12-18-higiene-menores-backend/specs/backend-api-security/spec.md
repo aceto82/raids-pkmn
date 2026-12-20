@@ -2,19 +2,19 @@
 
 ## MODIFIED Requirements
 
-### Requirement: User session termination
-The system SHALL terminate the authenticated user session on logout and coordinate
-single sign-out with Keycloak. The logout endpoint SHALL accept POST requests only;
-GET requests to the logout endpoint SHALL NOT be processed as a logout and SHALL NOT
-invalidate the session, so that a session cannot be terminated by a passive or
-accidental GET navigation (for example an embedded resource or a crafted link).
+### Requirement: Terminación de la sesión de usuario
+El sistema SHALL terminar la sesión de usuario autenticada al hacer logout y coordinar
+el single sign-out con Keycloak. El endpoint de logout SHALL aceptar solo peticiones POST;
+las peticiones GET al endpoint de logout SHALL NOT procesarse como un logout y SHALL NOT
+invalidar la sesión, de modo que una sesión no pueda terminarse por una navegación GET
+pasiva o accidental (por ejemplo un recurso embebido o un enlace fraudulento).
 
 #### Scenario: Logout
-- **WHEN** an authenticated user sends a POST request to the logout endpoint
-- **THEN** the system SHALL invalidate the session and redirect the user-agent to the
-  Keycloak logout endpoint, coordinating single sign-out
+- **WHEN** un usuario autenticado envía una petición POST al endpoint de logout
+- **THEN** el sistema SHALL invalidar la sesión y redirigir al user-agent al
+  endpoint de logout de Keycloak, coordinando el single sign-out
 
-#### Scenario: GET request does not terminate the session
-- **WHEN** a GET request is made to the logout endpoint
-- **THEN** the system SHALL NOT process it as a logout and the user session SHALL
-  remain valid
+#### Scenario: Una petición GET no termina la sesión
+- **WHEN** se realiza una petición GET al endpoint de logout
+- **THEN** el sistema SHALL NOT procesarla como un logout y la sesión de usuario SHALL
+  permanecer válida

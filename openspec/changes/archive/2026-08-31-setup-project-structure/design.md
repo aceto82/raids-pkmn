@@ -1,34 +1,34 @@
 ## Context
 
-The repository is empty apart from OpenSpec/OpenCode tooling. See proposal.md - Why. This change establishes a monorepo layout and deployment tooling; no feature code exists yet, so the design focuses on directory structure and a deploy script contract. The intended application: users generate a formatted text about a Pokémon GO raid, copy it to the clipboard, and share it to convoke other players. Backend = Java 21 + Spring Boot 4; frontend = Angular 22.
+El repositorio está vacío aparte del tooling de OpenSpec/OpenCode. Ver proposal.md - Why. Este change establece una estructura de monorepo y herramientas de despliegue; aún no existe código de funcionalidad, por lo que el diseño se centra en la estructura de directorios y en el contrato de un script de despliegue. La aplicación prevista: los usuarios generan un texto formateado sobre una raid de Pokémon GO, lo copian al portapapeles y lo comparten para convocar a otros jugadores. Backend = Java 21 + Spring Boot 4; frontend = Angular 22.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Clear separation of backend and frontend as independent deployable units at the repo root.
-- Minimal build scaffolding so each part is recognizable and buildable on its own.
-- A single `deploy.sh` at the repo root that can deploy backend, frontend, or both.
+- Separación clara de backend y frontend como unidades desplegables independientes en la raíz del repo.
+- Scaffolding de build mínimo para que cada parte sea reconocible y construible por sí sola.
+- Un único `deploy.sh` en la raíz del repo que pueda desplegar backend, frontend o ambos.
 
 **Non-Goals:**
-- Any feature functionality (raid generation, clipboard, chat sharing).
-- Wiring backend↔frontend communication or CI/CD.
-- Containerization or production hosting configuration.
+- Cualquier funcionalidad de la aplicación (generación de raids, portapapeles, compartido en chat).
+- Cableado de la comunicación backend↔frontend o CI/CD.
+- Contenedorización o configuración de hosting de producción.
 
 ## Decisions
 
-- **Monorepo layout** (`backend/` + `frontend/` at root) over separate repos or a single-module layout.
-  - *Rationale*: Part of a single product; shared context and tooling; matches the request to "differenciar backend del frontend".
-  - *Alternatives considered*: separate repos (more overhead, worse discoverability); single app mixing both (defeats the goal).
-- **deploy.sh at repo root** with a positional target argument.
-  - Contract: `deploy.sh backend`, `deploy.sh frontend`, `deploy.sh all` (or an equivalent combined flag); no/unknown argument prints usage and exits non-zero.
-  - *Rationale*: Simple, discoverable CLI; matches the request to deploy "una de la otra o ambas a la vez".
-  - *Alternatives considered*: separate scripts per part (more files, no combined deploy); Makefile (extra tooling, non-obvious).
-- **Minimal scaffolding**: `backend` gets a Spring Boot project skeleton (e.g. `pom.xml` targeting Java 21 / Spring Boot 4); `frontend` gets an Angular project skeleton (e.g. `angular.json` / `package.json` targeting Angular 22).
-  - *Rationale*: establishes buildability without prematurely specifying feature-heavy dependencies.
-  - *Note*: actual scaffold method (Spring Initializr vs manual) is an implementation detail for apply.
+- **Estructura de monorepo** (`backend/` + `frontend/` en la raíz) frente a repos separados o una estructura de módulo único.
+  - *Racional*: Parte de un único producto; contexto y tooling compartidos; coincide con la petición de "diferenciar backend del frontend".
+  - *Alternativas consideradas*: repos separados (más overhead, peor descubribilidad); una única app que mezcla ambos (contradice el objetivo).
+- **deploy.sh en la raíz del repo** con un argumento posicional de target.
+  - Contrato: `deploy.sh backend`, `deploy.sh frontend`, `deploy.sh all` (o una flag combinada equivalente); un argumento ausente/desconocido imprime el uso y sale con código distinto de cero.
+  - *Racional*: CLI simple y descubrible; coincide con la petición de desplegar "una de la otra o ambas a la vez".
+  - *Alternativas consideradas*: scripts separados por parte (más archivos, sin despliegue combinado); Makefile (tooling extra, poco obvio).
+- **Scaffolding mínimo**: `backend` recibe un esqueleto de proyecto Spring Boot (p. ej. `pom.xml` apuntando a Java 21 / Spring Boot 4); `frontend` recibe un esqueleto de proyecto Angular (p. ej. `angular.json` / `package.json` apuntando a Angular 22).
+  - *Racional*: establece la construibilidad sin especificar prematuramente dependencias cargadas de funcionalidad.
+  - *Nota*: el método real de scaffolding (Spring Initializr vs manual) es un detalle de implementación para apply.
 
 ## Risks / Trade-offs
 
-- [Exact scaffold commands may not be available on the machine] → Mitigation: apply verifies tool availability (mvn/java, node/pnpm) and falls back to minimal manual config files.
-- [`all` target semantics may be ambiguous] → Mitigation: treat `all` as invoking backend then frontend sequentially; keep ordering consistent and documented in usage text.
-- [Minimal scaffolding may later need restructuring] → Mitigation: keep directories independent so restructuring is localized per part.
+- [Los comandos exactos de scaffolding pueden no estar disponibles en la máquina] → Mitigación: apply verifica la disponibilidad de las herramientas (mvn/java, node/pnpm) y recurre a archivos de configuración manuales mínimos.
+- [La semántica del target `all` puede ser ambigua] → Mitigación: tratar `all` como invocar backend y luego frontend secuencialmente; mantener el orden consistente y documentado en el texto de uso.
+- [El scaffolding mínimo puede requerir reestructuración más adelante] → Mitigación: mantener los directorios independientes de modo que la reestructuración sea local por parte.

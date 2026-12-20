@@ -5,8 +5,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { GymsComponent } from './gyms.component';
-import { GymsListStore } from '../../store/gyms-list.store';
-import type { Gym, GymPageResponse } from '../../models/gym';
+import { GymsListStore } from '@app/store/gyms-list.store';
+import type { Gym, GymPageResponse } from '@app/models/gym';
 
 describe('GymsComponent', () => {
   let httpMock: HttpTestingController;

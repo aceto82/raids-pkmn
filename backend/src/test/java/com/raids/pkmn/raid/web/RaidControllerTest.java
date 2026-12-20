@@ -45,6 +45,7 @@ import com.raids.pkmn.raid.entity.Raid;
 import com.raids.pkmn.raid.repository.RaidConfirmationJpaRepository;
 import com.raids.pkmn.raid.repository.RaidJpaRepository;
 import com.raids.pkmn.raid.response.RaidResponse;
+import com.raids.pkmn.raid.service.RaidCreateCommand;
 import com.raids.pkmn.raid.service.RaidService;
 
 /**
@@ -128,7 +129,7 @@ class RaidControllerTest {
 
     @Test
     void listActiveReturnsCreatedRaidsWithGymLevelAndCounts() throws Exception {
-        RaidResponse created = raidService.create(validRequest(OffsetDateTime.now().plusHours(1)), "owner");
+        RaidResponse created = raidService.create(RaidCreateCommand.from(validRequest(OffsetDateTime.now().plusHours(1))), "owner");
 
         byte[] body = mockMvc.perform(get("/api/v1/raids").with(AUTHENTICATED))
                 .andExpect(status().isOk())
@@ -397,7 +398,9 @@ class RaidControllerTest {
         RequestPostProcessor otherUser = SecurityMockMvcRequestPostProcessors.user("other-user");
 
         mockMvc.perform(delete("/api/v1/raids/{id}", raid.getId()).with(otherUser))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message", containsString("Solo el creador")));
 
         assertThat(raidRepository.findById(raid.getId())).isPresent();
     }
@@ -446,7 +449,7 @@ class RaidControllerTest {
                 .andExpect(request().asyncStarted())
                 .andReturn();
 
-        RaidResponse created = raidService.create(validRequest(OffsetDateTime.now().plusHours(1)), "owner");
+        RaidResponse created = raidService.create(RaidCreateCommand.from(validRequest(OffsetDateTime.now().plusHours(1))), "owner");
         raidService.confirm(created.id(), "test-user");
         raidService.unconfirm(created.id(), "test-user");
         raidService.delete(created.id(), "owner");
@@ -480,7 +483,7 @@ class RaidControllerTest {
 
         TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
         assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(status -> {
-            raidService.create(validRequest(OffsetDateTime.now().plusHours(1)), "owner");
+            raidService.create(RaidCreateCommand.from(validRequest(OffsetDateTime.now().plusHours(1))), "owner");
             throw new IllegalStateException("fallo forzado para revocar la transacción");
         })).isInstanceOf(IllegalStateException.class);
 

@@ -5,7 +5,7 @@ import {
   POKEMON_TYPE_LABELS,
   typeIconUrl,
   typeTextColor,
-} from '../../../models/pokemon-type-colors';
+} from '@app/models/pokemon-type-colors';
 
 /**
  * Chip de tipo Pokémon reutilizable (badge de tipo, nodo 3003:6904:2512):

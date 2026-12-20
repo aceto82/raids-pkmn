@@ -36,7 +36,7 @@ public class GymService {
         Pageable pageable = PageRequest.of(page, size);
         boolean hasCity = city != null && !city.isBlank();
         boolean hasSearch = search != null && !search.isBlank();
-        if (hasSearch || (hasCity && search != null)) {
+        if (hasSearch) {
             return gymRepository.findAll(specification(city, search), pageable);
         }
         if (hasCity) {

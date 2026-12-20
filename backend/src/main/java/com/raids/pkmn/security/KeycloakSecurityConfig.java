@@ -16,6 +16,7 @@ import org.springframework.security.web.authentication.AuthenticationEntryPointF
 import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcherEntry;
@@ -68,6 +69,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class KeycloakSecurityConfig {
 
     private static final String API_PATTERN = "/api/**";
+    private static final String ACTUATOR_HEALTH_PATTERN = "/actuator/health/**";
     private static final String LOGOUT_PATH = "/logout";
     private static final String LOGIN_PATH = "/oauth2/authorization/keycloak";
     private static final String CALLBACK_PATH = "/oauth2/callback";
@@ -75,7 +77,8 @@ public class KeycloakSecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            CorsConfigurationSource corsConfigurationSource,
-                                           LogoutSuccessHandler keycloakLogoutSuccessHandler) throws Exception {
+                                           LogoutSuccessHandler keycloakLogoutSuccessHandler,
+                                           SimpleUrlAuthenticationSuccessHandler oauth2SuccessHandler) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(csrf -> csrf.ignoringRequestMatchers(
@@ -83,9 +86,17 @@ public class KeycloakSecurityConfig {
                         // /logout fuera de CSRF: SameSite=Lax impide que un formulario
                         // cross-site lleve la cookie de sesión (ver javadoc de la clase).
                         PathPatternRequestMatcher.pathPattern(LOGOUT_PATH)))
-                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+                .authorizeHttpRequests(auth -> auth
+                        // Health check sondeable sin sesión (change harden-backend-robustness):
+                        // único endpoint operativo público. El patrón /** también cubre
+                        // /actuator/health a secas; el resto de Actuator ni está expuesto
+                        // (management.endpoints.web.exposure.include=health).
+                        .requestMatchers(PathPatternRequestMatcher.pathPattern(ACTUATOR_HEALTH_PATTERN))
+                        .permitAll()
+                        .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
                         .redirectionEndpoint(redirection -> redirection.baseUri(CALLBACK_PATH))
+                        .successHandler(oauth2SuccessHandler)
                         .failureHandler(new AuthenticationEntryPointFailureHandler(
                                 new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))))
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
@@ -102,6 +113,30 @@ public class KeycloakSecurityConfig {
                         .invalidateHttpSession(true)
                         .deleteCookies("JSESSIONID"));
         return http.build();
+    }
+
+    /**
+     * Success handler del login OAuth 2.0: redirige SIEMPRE a la raíz del backend,
+     * ignorando cualquier petición guardada en el {@code RequestCache} (change
+     * fix-post-login-redirect).
+     *
+     * <p>El success handler default de {@code oauth2Login} es
+     * {@code SavedRequestAwareAuthenticationSuccessHandler}, que prioriza la primera
+     * petición denegada que {@code HttpSessionRequestCache} guarda en la sesión —
+     * casi siempre la conexión del stream SSE que el frontend abre al arrancar—. El
+     * resultado: tras caducar la sesión, el re-login aterrizaba al user-agent en un
+     * endpoint de API (el stream renderizado como documento) en vez del frontend,
+     * cortocircuitando {@code HomeController}.
+     *
+     * <p>Redirigir a {@code /} delega la resolución en {@code HomeController}, que lee
+     * la {@code returnUrl} validada en la sesión durante el login (ver
+     * {@link ReturnUrlFilter}) o el origen del frontend por defecto. La app es
+     * frontend-driven: no hay páginas backend que dependan del redirección a petición
+     * guardada.
+     */
+    @Bean
+    public SimpleUrlAuthenticationSuccessHandler oauth2SuccessHandler() {
+        return new SimpleUrlAuthenticationSuccessHandler("/");
     }
 
     @Bean

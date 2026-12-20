@@ -2,32 +2,32 @@
 
 ## Why
 
-The backend currently has only a stub security configuration (`KeycloakSecurityConfig` with a placeholder comment) and a spec (`backend-api-security`) that describes raw Keycloak JWT bearer-token validation, but no real authentication process exists: there is no login flow, no code exchange, and no user session. The application needs Spring Security itself to manage the full OAuth 2.0 authorization code flow against Keycloak — redirect, code exchange, and session — entirely in the backend, so the Angular frontend keeps working unchanged against the REST API.
+El backend actualmente solo tiene una configuración de seguridad stub (`KeycloakSecurityConfig` con un comentario placeholder) y una spec (`backend-api-security`) que describe la validación cruda de JWT bearer token de Keycloak, pero no existe un proceso real de autenticación: no hay flujo de login, ni intercambio de código, ni sesión de usuario. La aplicación necesita Spring Security en sí para gestionar el flujo completo de autorización de código de OAuth 2.0 contra Keycloak — redirect, intercambio de código y sesión — enteramente en el backend, de modo que el frontend Angular siga funcionando sin cambios contra la API REST.
 
 ## What Changes
 
-- Replace the stub `KeycloakSecurityConfig` with a real Spring Security OAuth 2.0 login configuration (`oauth2Login()`): the backend redirects the browser to Keycloak, receives the callback with the authorization code, exchanges the code for tokens, and establishes an authenticated user session.
-- **BREAKING**: The authentication model changes from accepting raw Keycloak bearer tokens (OAuth2 resource-server mode, currently configured but untested) to session-based authentication: API requests are authorized by a server-side session (HttpOnly session cookie). Requests without a valid session receive HTTP 401.
-- Add the `spring-security-oauth2-client` dependency and remove the legacy `keycloak-spring-boot-starter` and the `spring.security.oauth2.resourceserver.jwt` / `keycloak.*` properties, which are superseded by the client registration.
-- Configure the Keycloak OAuth 2.0 client registration and provider in `application.yml` using the existing environment variables (`KEYCLOAK_AUTH_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`), with the `openid` scope.
-- Expose the standard OAuth 2.0 login paths: `/oauth2/authorization/keycloak` (initiates the redirect to Keycloak) and `/oauth2/callback` (receives the authorization code).
-- Add logout support with Keycloak single sign-out.
-- Allow the frontend origin with CORS credentials so the session cookie works from the Angular app.
-- Add integration tests covering unauthenticated access (401), the login redirect, and session establishment.
+- Reemplazar el `KeycloakSecurityConfig` stub con una configuración real de login OAuth 2.0 de Spring Security (`oauth2Login()`): el backend redirige el navegador a Keycloak, recibe el callback con el código de autorización, intercambia el código por tokens y establece una sesión de usuario autenticada.
+- **BREAKING**: El modelo de autenticación pasa de aceptar JWT bearer tokens crudos de Keycloak (modo OAuth2 resource-server, actualmente configurado pero sin testear) a autenticación basada en sesión: las peticiones de API se autorizan mediante una sesión del lado del servidor (cookie de sesión HttpOnly). Las peticiones sin una sesión válida reciben HTTP 401.
+- Añadir la dependencia `spring-security-oauth2-client` y eliminar el `keycloak-spring-boot-starter` legacy y las propiedades `spring.security.oauth2.resourceserver.jwt` / `keycloak.*`, que quedan reemplazadas por el registro del client.
+- Configurar el registro del client OAuth 2.0 de Keycloak y el provider en `application.yml` usando las variables de entorno existentes (`KEYCLOAK_AUTH_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`), con el scope `openid`.
+- Exponer los paths estándar de login OAuth 2.0: `/oauth2/authorization/keycloak` (inicia el redirect a Keycloak) y `/oauth2/callback` (recibe el código de autorización).
+- Añadir soporte de logout con single sign-out de Keycloak.
+- Permitir el origen del frontend con credenciales CORS de modo que la cookie de sesión funcione desde la app Angular.
+- Añadir tests de integración que cubran el acceso no autenticado (401), el redirect de login y el establecimiento de la sesión.
 
 ## Capabilities
 
 ### New Capabilities
 
-- None.
+- Ninguna.
 
 ### Modified Capabilities
 
-- `backend-api-security`: The authentication model changes from "enforce JWT validation on all API endpoints" to "all API endpoints require an authenticated session established through the OAuth 2.0 authorization code flow with Keycloak, managed by Spring Security (session cookie)".
+- `backend-api-security`: El modelo de autenticación pasa de "exigir la validación de JWT en todos los endpoints de la API" a "todos los endpoints de la API requieren una sesión autenticada establecida mediante el flujo de autorización de código de OAuth 2.0 con Keycloak, gestionado por Spring Security (cookie de sesión)".
 
 ## Impact
 
-- Code: `backend/src/main/java/com/raids/pkmn/KeycloakSecurityConfig.java` (rewritten), `backend/pom.xml` (dependency change), `backend/src/main/resources/application.yml` (OAuth2 client/provider configuration replaces resource-server JWT configuration).
-- Tests: new integration tests under `backend/src/test/java` for the login flow and 401 behavior.
-- No frontend changes (Angular app continues calling the REST API; session is carried by cookie, CORS with credentials configured on the backend).
-- Keycloak administration: the existing confidential client `raids-pkmn-backend` in realm `raid-pkm-realm` must list the backend callback URL (`http://localhost:8080/oauth2/callback`) among its valid redirect URIs (operational prerequisite, no code change).
+- Código: `backend/src/main/java/com/raids/pkmn/KeycloakSecurityConfig.java` (reescrito), `backend/pom.xml` (cambio de dependencia), `backend/src/main/resources/application.yml` (la configuración de client/provider OAuth2 reemplaza la configuración JWT de resource-server).
+- Tests: nuevos tests de integración bajo `backend/src/test/java` para el flujo de login y el comportamiento 401.
+- Sin cambios en el frontend (la app Angular sigue llamando a la API REST; la sesión se lleva por cookie, CORS con credenciales configurado en el backend).
+- Administración de Keycloak: el client confidencial existente `raids-pkmn-backend` en el realm `raid-pkm-realm` debe listar la URL de callback del backend (`http://localhost:8080/oauth2/callback`) entre sus redirect URIs válidas (prerrequisito operativo, sin cambio de código).
