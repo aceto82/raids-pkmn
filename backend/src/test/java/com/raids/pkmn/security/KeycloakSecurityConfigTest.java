@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -16,7 +17,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -52,6 +59,9 @@ class KeycloakSecurityConfigTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private SimpleUrlAuthenticationSuccessHandler oauth2SuccessHandler;
+
     @DynamicPropertySource
     static void oauth2Properties(DynamicPropertyRegistry registry) {
         registry.add("spring.security.oauth2.client.registration.keycloak.client-id",
@@ -79,6 +89,28 @@ class KeycloakSecurityConfigTest {
     void unauthenticatedApiRequestReturnsUnauthorized() throws Exception {
         mockMvc.perform(get("/api/v1/gyms"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * Health check sondeable sin sesión (change harden-backend-robustness, spec
+     * backend-observability): responde el estado agregado sin detalles de componentes.
+     */
+    @Test
+    void healthEndpointIsAccessibleWithoutSession() throws Exception {
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist());
+    }
+
+    /**
+     * El resto de la superficie de Actuator no es pública: sin sesión no se sirven
+     * datos operativos (la respuesta no es 200; hoy, redirección al login).
+     */
+    @Test
+    void otherActuatorEndpointsAreNotPublic() throws Exception {
+        MvcResult result = mockMvc.perform(get("/actuator/metrics")).andReturn();
+        assertThat(result.getResponse().getStatus()).isNotEqualTo(200);
     }
 
     @Test
@@ -200,6 +232,70 @@ class KeycloakSecurityConfigTest {
     void callbackWithoutAuthorizationCodeReturnsUnauthorized() throws Exception {
         mockMvc.perform(get("/oauth2/callback").param("state", "invalid-state"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * Change fix-post-login-redirect (test focalizado): el success handler del login
+     * OAuth 2.0 redirige a la raíz del backend ignorando la petición guardada en el
+     * RequestCache (design D4.1).
+     */
+    @Test
+    void oauth2SuccessHandlerIgnoresSavedRequest() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/gyms");
+        request.setSession(new MockHttpSession());
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // Simula lo que hace el filtro al denegar: la petición queda guardada en la sesión.
+        HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
+        requestCache.saveRequest(request, response);
+        assertThat(requestCache.getRequest(request, response)).isNotNull();
+
+        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                "test-user", "n/a", List.of(new SimpleGrantedAuthority("ROLE_USER")));
+        oauth2SuccessHandler.onAuthenticationSuccess(request, response, authentication);
+
+        // El destino es la raíz del backend (HomeController la resuelve), no la URL guardada.
+        assertThat(response.getRedirectedUrl()).isEqualTo("/");
+    }
+
+    /**
+     * Change fix-post-login-redirect (integración, design D4.2): reproduce la cadena del
+     * bug — petición de API no autenticada (queda guardada en el RequestCache de la
+     * sesión) seguida del login completo con ESA misma sesión. El redirect post-login
+     * debe ir a la raíz del backend y no a la petición de API guardada.
+     */
+    @Test
+    void postLoginRedirectGoesToBackendRootNotSavedApiRequest() throws Exception {
+        // 1. Petición de API no autenticada con sesión propia: 401 y la petición queda
+        //    guardada en el RequestCache de esa sesión.
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(get("/api/v1/gyms").session(session))
+                .andExpect(status().isUnauthorized());
+
+        MockHttpServletRequest probe = new MockHttpServletRequest("GET", "/api/v1/gyms");
+        probe.setSession(session);
+        assertThat(new HttpSessionRequestCache().getRequest(probe, new MockHttpServletResponse()))
+                .as("la petición denegada debe quedar guardada en la sesión")
+                .isNotNull();
+
+        // 2. Login completo con la misma sesión (state y saved-request conviven).
+        MvcResult authorizationResult = mockMvc.perform(get("/oauth2/authorization/keycloak").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        MultiValueMap<String, String> queryParams = queryParams(authorizationResult);
+        String state = URLDecoder.decode(queryParams.getFirst("state"), StandardCharsets.UTF_8);
+        AUTHORIZATION_SERVER.nonce(queryParams.getFirst("nonce"));
+
+        MvcResult callbackResult = mockMvc.perform(get("/oauth2/callback")
+                        .param("code", "test-authorization-code")
+                        .param("state", state)
+                        .session(session))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        // 3. El redirect post-login va a la raíz del backend (HomeController resolverá la
+        //    returnUrl), NO a la petición de API guardada.
+        assertThat(callbackResult.getResponse().getRedirectedUrl()).isEqualTo("/");
     }
 
     /**

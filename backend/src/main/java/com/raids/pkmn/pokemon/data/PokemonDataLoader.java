@@ -133,18 +133,19 @@ public class PokemonDataLoader {
 
     /**
      * Dispara el refresco asíncrono después del arranque: la app sirve el snapshot de
-     * inmediato y la PokeAPI actualiza el catálogo en un hilo daemon dedicado, fuera del
-     * camino crítico (design D2). Se desactiva con {@code pokemon.api.refresh-on-startup=false}
-     * (hermeticidad de tests).
+     * inmediato y la PokeAPI actualiza el catálogo en un thread virtual dedicado, fuera
+     * del camino crítico (design D2). Se desactiva con
+     * {@code pokemon.api.refresh-on-startup=false} (hermeticidad de tests).
      */
     @EventListener(ApplicationReadyEvent.class)
     void refreshAfterStartup() {
         if (!refreshOnStartup) {
             return;
         }
-        Thread refreshThread = new Thread(this::refreshFromPokeApi, "pokemon-catalog-refresh");
-        refreshThread.setDaemon(true);
-        refreshThread.start();
+        // Thread virtual (change harden-backend-robustness): el refresco hace llamadas
+        // HTTP bloqueantes a la PokeAPI; los threads virtuales no ocupan threads de
+        // plataforma mientras esperan E/S. Son daemon por naturaleza.
+        Thread.ofVirtual().name("pokemon-catalog-refresh").start(this::refreshFromPokeApi);
     }
 
     private List<PokemonInfoRecord> fetchFromPokeApi() {

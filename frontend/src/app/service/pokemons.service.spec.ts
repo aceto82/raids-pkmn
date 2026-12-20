@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { environment } from '../../environments/environment';
+import { environment } from '@env/environment';
 import { PokemonsService } from './pokemons.service';
 
 describe('PokemonsService', () => {

@@ -1,6 +1,6 @@
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 
-import type { Gym } from '../models/gym';
+import type { Gym } from '@app/models/gym';
 
 /**
  * Estado de la última vista del listado de gimnasios (change restore-gyms-list-state).

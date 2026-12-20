@@ -3,7 +3,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  HostListener,
   afterNextRender,
   computed,
   effect,
@@ -18,13 +17,13 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 
-import type { Gym, GymPageResponse } from '../../models/gym';
-import { GymsService } from '../../service/gyms.service';
-import { GymSelectionService } from '../../service/gym-selection.service';
-import { GymsListStore } from '../../store/gyms-list.store';
+import type { Gym, GymPageResponse } from '@app/models/gym';
+import { GymsService } from '@app/service/gyms.service';
+import { GymSelectionService } from '@app/service/gym-selection.service';
+import { GymsListStore } from '@app/store/gyms-list.store';
 import { GymCardComponent } from './gym-card/gym-card.component';
-import { ListStateComponent } from '../shared/list-state/list-state.component';
-import { PagerComponent } from '../shared/pager/pager.component';
+import { ListStateComponent } from '@comp/shared/list-state/list-state.component';
+import { PagerComponent } from '@comp/shared/pager/pager.component';
 
 /**
  * Detecta macOS para el badge del atajo (⌘ en macOS, Ctrl en el resto).
@@ -69,6 +68,9 @@ interface GymsQuery {
   ],
   templateUrl: './gyms.component.html',
   styleUrl: './gyms.component.scss',
+  host: {
+    '(document:keydown)': 'onGlobalKeydown($event)',
+  },
 })
 export class GymsComponent {
   // No se usan en el template: pasan a `private readonly` (higiene de encapsulación,
@@ -88,7 +90,6 @@ export class GymsComponent {
   keySymbol = () => (this.isMac ? '⌘' : 'Ctrl');
 
   /** Atajo global Ctrl+K / Cmd+K para enfocar la búsqueda (patrón Raycast). */
-  @HostListener('document:keydown', ['$event'])
   onGlobalKeydown(event: KeyboardEvent): void {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
@@ -174,7 +175,7 @@ export class GymsComponent {
       if (!this.listResource.hasValue()) {
         return;
       }
-      const response = this.listResource.value() as GymPageResponse;
+      const response = this.listResource.value();
       this.store.setResults(response.content, response.pageNumber, response.totalPages);
     });
 

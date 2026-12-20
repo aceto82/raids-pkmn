@@ -5,9 +5,9 @@ import {
   buildOsmEmbedUrl,
   weatherBoostIcons,
 } from './format.service';
-import type { Gym } from '../models/gym';
-import type { Level } from '../models/level';
-import type { RaidFormData } from '../models/raid-form';
+import type { Gym } from '@app/models/gym';
+import type { Level } from '@app/models/level';
+import type { RaidFormData } from '@app/models/raid-form';
 
 describe('FormatService', () => {
   let service: FormatService;

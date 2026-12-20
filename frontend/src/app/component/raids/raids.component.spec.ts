@@ -8,10 +8,10 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { RaidsComponent } from './raids.component';
 import { RaidMapModalComponent } from './raid-map-modal.component';
-import { RaidsService } from '../../service/raids.service';
-import { RaidRealtimeService } from '../../service/raid-realtime.service';
-import type { Gym } from '../../models/gym';
-import { Raid, RaidPage, RaidRealtimeEvent, toIsoWithOffset } from '../../models/raid';
+import { RaidsService } from '@app/service/raids.service';
+import { RaidRealtimeService } from '@app/service/raid-realtime.service';
+import type { Gym } from '@app/models/gym';
+import { Raid, RaidPage, RaidRealtimeEvent, toIsoWithOffset } from '@app/models/raid';
 
 describe('RaidsComponent', () => {
   const gym: Gym = {
@@ -245,6 +245,35 @@ describe('RaidsComponent', () => {
 
     const [request] = listRequests();
     expect(request.request.params.get('page')).toBe('0');
+  });
+
+  it('pausa el sondeo con la pestaña oculta y resincroniza al volver', async () => {
+    const clearIntervalSpy = spyOn(window, 'clearInterval');
+    // `document.hidden` se redefine con un getter controlado por el test y se
+    // elimina al final para restaurar el getter original del prototype.
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', { get: () => hidden, configurable: true });
+    try {
+      await create();
+      clearIntervalSpy.calls.reset();
+
+      // Pestaña oculta: el sondeo de respaldo queda pausado (se limpia el temporizador).
+      hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(clearIntervalSpy).toHaveBeenCalled();
+
+      // Vuelve a ser visible: resincroniza la lista con el servidor (misma vía
+      // que la resincronización del stream: recarga de la página visible).
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle();
+
+      const [request] = listRequests();
+      expect(request).toBeTruthy();
+      expect(request.request.params.get('page')).toBe('0');
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+    }
   });
 
   it('no muestra el paginador cuando hay una sola página', async () => {

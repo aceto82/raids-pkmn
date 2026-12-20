@@ -2,22 +2,22 @@
 
 ## Why
 
-Provide an automated deployment solution for Keycloak with a persistent PostgreSQL backend, simplifying local development and CI setups.
+Proporcionar una solución de despliegue automatizada para Keycloak con un backend PostgreSQL persistente, simplificando el desarrollo local y los entornos de CI.
 
 ## What Changes
 
-- Add a `docker-compose.yml` file that defines Keycloak and PostgreSQL services with appropriate configuration.
+- Añadir un archivo `docker-compose.yml` que define los servicios Keycloak y PostgreSQL con la configuración adecuada.
 
 ## Capabilities
 
 ### New Capabilities
-- `deployment/keycloak-docker-compose`: Defines the Docker Compose configuration for deploying Keycloak with PostgreSQL.
+- `deployment/keycloak-docker-compose`: Define la configuración de Docker Compose para desplegar Keycloak con PostgreSQL.
 
 ### Modified Capabilities
 
-- None
+- Ninguna
 
 ## Impact
 
-- Existing deployment scripts or CI workflows may need to reference the new compose file.
-- No code changes are required; this change adds infrastructure configuration.
+- Los scripts de despliegue existentes o los workflows de CI pueden necesitar referenciar el nuevo archivo compose.
+- No se requieren cambios de código; este change añade configuración de infraestructura.

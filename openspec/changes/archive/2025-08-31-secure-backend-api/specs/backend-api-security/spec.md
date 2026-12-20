@@ -1,17 +1,17 @@
 # Spec Delta
 
 ## Purpose
-Provide authentication and role‑based access control for all backend API endpoints using Keycloak.
+Proporcionar autenticación y control de acceso basado en roles para todos los endpoints de la API del backend usando Keycloak.
 
 ## ADDED Requirements
 
-### Requirement: Keycloak integration
-The system SHALL integrate Keycloak as the authentication provider and enforce JWT validation on all API endpoints.
+### Requirement: Integración con Keycloak
+El sistema SHALL integrar Keycloak como proveedor de autenticación y exigir la validación de JWT en todos los endpoints de la API.
 
-#### Scenario: Successful authentication
-- **WHEN** a request includes a valid Keycloak bearer token
-- **THEN** the system SHALL accept the request and process it.
+#### Scenario: Autenticación correcta
+- **WHEN** una petición incluye un bearer token de Keycloak válido
+- **THEN** el sistema SHALL aceptar la petición y procesarla.
 
-#### Scenario: Invalid or missing token
-- **WHEN** a request does not include a valid Keycloak bearer token
-- **THEN** the system SHALL respond with HTTP 401 Unauthorized.
+#### Scenario: Token inválido o ausente
+- **WHEN** una petición no incluye un bearer token de Keycloak válido
+- **THEN** el sistema SHALL responder con HTTP 401 Unauthorized.

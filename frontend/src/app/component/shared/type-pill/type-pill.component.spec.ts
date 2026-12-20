@@ -5,7 +5,7 @@ import {
   POKEMON_TYPE_LABELS,
   relativeLuminance,
   type PokemonTypeName,
-} from '../../../models/pokemon-type-colors';
+} from '@app/models/pokemon-type-colors';
 
 import { TypePillComponent } from './type-pill.component';
 

@@ -1,15 +1,15 @@
 # keycloak-docker-compose Specification
 
 ## Purpose
-Defines the Docker Compose configuration for deploying Keycloak with a PostgreSQL backend, facilitating quick local or CI deployment.
+Define la configuración de Docker Compose para desplegar Keycloak con un backend PostgreSQL, facilitando un despliegue local o de CI rápido.
 
 ## Requirements
 
-### Requirement: Keycloak docker-compose provides Keycloak and PostgreSQL services
+### Requirement: Keycloak docker-compose proporciona los servicios Keycloak y PostgreSQL
 
-The system SHALL provide a docker-compose.yml file that defines the Keycloak and PostgreSQL services, with environment variables for database credentials, and volumes for persistence.
+El sistema SHALL proporcionar un archivo docker-compose.yml que define los servicios Keycloak y PostgreSQL, con variables de entorno para las credenciales de la base de datos y volúmenes para la persistencia.
 
-#### Scenario: Successful deployment of Keycloak with PostgreSQL
+#### Scenario: Despliegue correcto de Keycloak con PostgreSQL
 
-- **WHEN** a user runs `docker compose up -d` in the directory containing the file
-- **THEN** the Keycloak service starts and is reachable, and the PostgreSQL service is up and ready to serve as database for Keycloak
+- **WHEN** un usuario ejecuta `docker compose up -d` en el directorio que contiene el archivo
+- **THEN** el servicio Keycloak arranca y es accesible, y el servicio PostgreSQL está levantado y listo para servir como base de datos para Keycloak

@@ -3,9 +3,10 @@ import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
 
-import { environment } from '../../environments/environment';
-import type { Raid } from '../models/raid';
+import { environment } from '@env/environment';
+import type { Raid } from '@app/models/raid';
 import { RaidRealtimeService } from './raid-realtime.service';
+import { AuthNavigationService } from './auth-navigation.service';
 
 /**
  * EventSource falso para los tests: registra los listeners por nombre de evento
@@ -77,7 +78,10 @@ describe('RaidRealtimeService', () => {
   let routerMock: { url: string; navigate: jasmine.Spy };
   let snackBarOpen: jasmine.Spy;
   let snackBarAction: Subject<void>;
+  let fetchSpy: jasmine.Spy;
+  let authNavGoToLogin: jasmine.Spy;
   const originalEventSource = window.EventSource;
+  const originalFetch = window.fetch;
 
   const raid: Raid = {
     id: 'raid-1',
@@ -114,25 +118,48 @@ describe('RaidRealtimeService', () => {
     return source;
   }
 
+  /**
+   * Deja correr las microtasks pendientes: la sonda de sesión encadena promesas
+   * (fetch → then/catch) que el reloj falso de jasmine no controla.
+   */
+  const flushMicrotasks = async (): Promise<void> => {
+    for (let i = 0; i < 5; i++) {
+      await Promise.resolve();
+    }
+  };
+
   beforeEach(() => {
     FakeEventSource.instances = [];
     (window as unknown as { EventSource: unknown }).EventSource = FakeEventSource;
     jasmine.clock().install();
 
+    // La sonda de sesión (design D2 del change harden-frontend-open-findings) usa
+    // fetch: se mockea para controlar la respuesta de cada test.
+    fetchSpy = jasmine
+      .createSpy('fetch')
+      .and.callFake(() => Promise.resolve(new Response(null, { status: 200 })));
+    (window as unknown as { fetch: unknown }).fetch = fetchSpy;
+
     routerMock = { url: '/', navigate: jasmine.createSpy('navigate') };
     snackBarAction = new Subject<void>();
     snackBarOpen = jasmine.createSpy('open').and.returnValue({ onAction: () => snackBarAction });
+    authNavGoToLogin = jasmine.createSpy('goToLogin');
 
     TestBed.configureTestingModule({
       providers: [
         { provide: Router, useValue: routerMock },
         { provide: MatSnackBar, useValue: { open: snackBarOpen } },
+        {
+          provide: AuthNavigationService,
+          useValue: { goToLogin: authNavGoToLogin, getLoginUrl: () => '' },
+        },
       ],
     });
   });
 
   afterEach(() => {
     (window as unknown as { EventSource: unknown }).EventSource = originalEventSource;
+    (window as unknown as { fetch: unknown }).fetch = originalFetch;
     jasmine.clock().uninstall();
   });
 
@@ -188,12 +215,14 @@ describe('RaidRealtimeService', () => {
     expect(service.isOffline()).toBeFalse();
   });
 
-  it('reintenta la conexión cuando la source muere en CLOSED', () => {
+  it('reintenta la conexión cuando la source muere en CLOSED', async () => {
     startService();
     source.open();
     source.fail();
     expect(FakeEventSource.instances.length).toBe(1);
 
+    // La sonda de sesión resuelve 200 (sesión válida) y entonces se programa el backoff.
+    await flushMicrotasks();
     jasmine.clock().tick(RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS);
 
     // Se recreó la conexión y la anterior quedó cerrada.
@@ -203,29 +232,96 @@ describe('RaidRealtimeService', () => {
     expect(source.closed).toBeTrue();
   });
 
-  it('el backoff crece ×2 hasta el tope de 30 s', () => {
+  it('el backoff crece ×2 hasta el tope de 30 s', async () => {
     startService();
     source.open();
 
     source.fail();
+    await flushMicrotasks(); // sonda 200 → backoff inicial
     jasmine.clock().tick(2000);
     expect(FakeEventSource.instances.length).toBe(2);
     FakeEventSource.instances[1].fail();
+    await flushMicrotasks();
     jasmine.clock().tick(4000);
     expect(FakeEventSource.instances.length).toBe(3);
     FakeEventSource.instances[2].fail();
+    await flushMicrotasks();
     jasmine.clock().tick(8000);
     expect(FakeEventSource.instances.length).toBe(4);
     FakeEventSource.instances[3].fail();
+    await flushMicrotasks();
     jasmine.clock().tick(16000);
     expect(FakeEventSource.instances.length).toBe(5);
 
     // El siguiente reintento respeta el tope: 30 s, no 32 s.
     FakeEventSource.instances[4].fail();
+    await flushMicrotasks();
     jasmine.clock().tick(RaidRealtimeService.RECONNECT_DELAY_MAX_MS - 1);
     expect(FakeEventSource.instances.length).toBe(5);
     jasmine.clock().tick(1);
     expect(FakeEventSource.instances.length).toBe(6);
+  });
+
+  it('la sonda de sesión se lanza contra la URL del stream con credenciales', async () => {
+    startService();
+    source.open();
+    source.fail();
+    await flushMicrotasks();
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `${environment.backendUrl}/api/v1/raids/stream`,
+      jasmine.objectContaining({ credentials: 'include' }),
+    );
+  });
+
+  it('ante 401 de la sonda cierra el stream y redirige al login sin reintentar', async () => {
+    fetchSpy.and.callFake(() => Promise.resolve(new Response(null, { status: 401 })));
+    startService();
+    source.open();
+    source.fail();
+    await flushMicrotasks();
+
+    expect(authNavGoToLogin).toHaveBeenCalledOnceWith();
+    expect(source.closed).toBeTrue();
+
+    // Ningún reintento pendiente: ni siquiera tras varios intervalos de backoff.
+    jasmine.clock().tick(120000);
+    expect(FakeEventSource.instances.length).toBe(1);
+  });
+
+  it('ante otro estado de la sonda (503) conserva el backoff', async () => {
+    fetchSpy.and.callFake(() => Promise.resolve(new Response(null, { status: 503 })));
+    startService();
+    source.open();
+    source.fail();
+    await flushMicrotasks();
+
+    expect(authNavGoToLogin).not.toHaveBeenCalled();
+    jasmine.clock().tick(RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS);
+    expect(FakeEventSource.instances.length).toBe(2);
+  });
+
+  it('ante timeout de la sonda conserva el backoff', async () => {
+    // Fetch que nunca resuelve por sí solo: solo se rechaza al abortarse la sonda.
+    fetchSpy.and.callFake(
+      (_url: string, options?: { signal?: AbortSignal }) =>
+        new Promise<Response>((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('The operation was aborted.', 'AbortError')),
+          );
+        }),
+    );
+    startService();
+    source.open();
+    source.fail();
+
+    // El timeout de la sonda (5 s) la aborta; el catch conserva la reconexión.
+    jasmine.clock().tick(RaidRealtimeService.SESSION_PROBE_TIMEOUT_MS);
+    await flushMicrotasks();
+    jasmine.clock().tick(RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS);
+
+    expect(authNavGoToLogin).not.toHaveBeenCalled();
+    expect(FakeEventSource.instances.length).toBe(2);
   });
 
   it('no programa reintentos cuando la conexión queda en CONNECTING', () => {
@@ -239,11 +335,12 @@ describe('RaidRealtimeService', () => {
     expect(FakeEventSource.instances.length).toBe(1);
   });
 
-  it('no reintenta después de destruir el servicio', () => {
+  it('no reintenta después de destruir el servicio', async () => {
     startService();
     source.open();
-    source.fail(); // programa un reintento pendiente
+    source.fail(); // sonda de sesión en vuelo
     service.ngOnDestroy();
+    await flushMicrotasks(); // la sonda resuelve, pero el servicio ya está destruido
 
     jasmine.clock().tick(60000);
 

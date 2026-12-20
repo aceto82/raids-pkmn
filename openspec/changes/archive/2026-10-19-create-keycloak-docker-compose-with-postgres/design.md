@@ -2,32 +2,32 @@
 
 ## Context
 
-The project currently lacks a standardized, automated deployment mechanism for Keycloak. Existing infrastructure relies on manual Docker run commands or separate scripts, making local development and CI setups cumbersome.
+El proyecto actualmente carece de un mecanismo de despliegue estandarizado y automatizado para Keycloak. La infraestructura existente se basa en comandos Docker run manuales o scripts separados, lo que vuelve engorroso el desarrollo local y los entornos de CI.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Provide a single docker-compose.yml that defines Keycloak and PostgreSQL services with appropriate configuration.
-- Ensure services are properly networked and persistent volumes are used for Postgres data.
-- Keep configuration minimal but sufficient for local development and CI use.
+- Proporcionar un único docker-compose.yml que define los servicios Keycloak y PostgreSQL con la configuración adecuada.
+- Asegurar que los servicios estén correctamente conectados en red y que se usen volúmenes persistentes para los datos de Postgres.
+- Mantener la configuración mínima pero suficiente para el desarrollo local y el uso en CI.
 
 **Non-Goals:**
 
-- Full Keycloak configuration beyond the Docker Compose file (e.g., realm imports, users, client configs).
-- Advanced deployment features such as scaling, clustering, or HA setups.
-- Integration with existing CI/CD pipelines beyond the `docker compose up` command.
+- Configuración completa de Keycloak más allá del archivo Docker Compose (p. ej., importaciones de realm, usuarios, configs de client).
+- Funcionalidades avanzadas de despliegue como escalado, clustering o entornos HA.
+- Integración con los pipelines de CI/CD existentes más allá del comando `docker compose up`.
 
 ## Decisions
 
-- **Images:** Use `quay.io/keycloak/keycloak:latest` for Keycloak and `postgres:15` for PostgreSQL.
-- **Environment variables:** Provide KEYCLOAK_ADMIN and KEYCLOAK_ADMIN_PASSWORD for admin access; expose Postgres credentials via POSTGRES_USER and POSTGRES_PASSWORD. Keycloak will consume these through its environment variables (`KEYCLOAK_DB_VENDOR`, `KEYCLOAK_DB_USER`, etc.).
-- **Volumes:** Create a named volume `keycloak-data` for PostgreSQL data persistence. No volume needed for Keycloak unless custom configuration is required.
-- **Network:** Create a dedicated network `keycloak_net` to isolate services.
-- **Ports:** Expose Keycloak on host port 8181 and db port 5433.
+- **Imágenes:** Usar `quay.io/keycloak/keycloak:latest` para Keycloak y `postgres:15` para PostgreSQL.
+- **Variables de entorno:** Proporcionar KEYCLOAK_ADMIN y KEYCLOAK_ADMIN_PASSWORD para el acceso de administrador; exponer las credenciales de Postgres vía POSTGRES_USER y POSTGRES_PASSWORD. Keycloak las consumirá a través de sus variables de entorno (`KEYCLOAK_DB_VENDOR`, `KEYCLOAK_DB_USER`, etc.).
+- **Volúmenes:** Crear un volumen con nombre `keycloak-data` para la persistencia de datos de PostgreSQL. No se necesita volumen para Keycloak salvo que se requiera configuración personalizada.
+- **Red:** Crear una red dedicada `keycloak_net` para aislar los servicios.
+- **Puertos:** Exponer Keycloak en el puerto 8181 del host y la db en el puerto 5433.
 
 ## Risks / Trade-offs
 
-- **Data loss risk:** If the `keycloak-data` volume is removed, Postgres data will be lost. Mitigation: document volume usage and backup procedures.
-- **Credential exposure:** Environment variables are exposed in the compose file. Mitigation: advise using `.env` files or Docker secrets in production.
-- **Version compatibility:** The chosen images may change behavior. Mitigation: pin image tags or regularly update and test.
+- **Riesgo de pérdida de datos:** Si se elimina el volumen `keycloak-data`, se perderán los datos de Postgres. Mitigación: documentar el uso del volumen y los procedimientos de backup.
+- **Exposición de credenciales:** Las variables de entorno se exponen en el archivo compose. Mitigación: aconsejar usar archivos `.env` o Docker secrets en producción.
+- **Compatibilidad de versiones:** Las imágenes elegidas pueden cambiar de comportamiento. Mitigación: fijar los tags de las imágenes o actualizar y probar regularmente.
