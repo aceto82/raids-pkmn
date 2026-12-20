@@ -1,0 +1,18 @@
+{
+  "name": "raids-pkmn-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Pruebas end-to-end de Raids PKMN (Playwright): exercitan el stack completo (Keycloak + backend + frontend).",
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "provision": "node scripts/provision-keycloak.mjs",
+    "e2e:down": "docker compose --project-directory .. down"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^24.0.0"
+  }
+}

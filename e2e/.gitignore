@@ -1,0 +1,13 @@
+# Dependencias
+node_modules/
+
+# Estado de autenticación generado por el proyecto `setup` (login por UI).
+.auth/
+
+# Credenciales de E2E (el .env.e2e.example SÍ se versiona).
+.env.e2e
+
+# Artefactos de Playwright.
+playwright-report/
+test-results/
+blob-report/

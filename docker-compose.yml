@@ -25,10 +25,18 @@ services:
     image: quay.io/keycloak/keycloak:26.8.0
     command:
       - "start"
+      # Importa el realm versionado de e2e/keycloak al arrancar (el cliente del
+      # backend queda creado sin configuración manual en consola). El nombre del
+      # archivo debe ser <realm>-realm.json (requisito de --import-realm en KC 26).
+      # El secret del cliente y los usuarios de prueba NO van en el export: los fija
+      # el script de provisioning (e2e/scripts/provision-keycloak.ts) desde env.
+      - "--import-realm"
     ports:
       - "8181:8181"
     expose:
       - 8181
+    volumes:
+      - ./e2e/keycloak:/opt/keycloak/data/import:ro
     depends_on:
       db-keycloak:
         condition: service_healthy
