@@ -2,7 +2,7 @@
 
 Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los datos del gimnasio (ubicación, nivel, horario) para copiarlo y compartirlo en WhatsApp, Discord o Telegram y convocar a otros jugadores.
 
-> **Estado:** el backend expone una API REST de gimnasios, Pokémon, niveles y raids (con stream SSE en tiempo real). El frontend (Angular 22) permite seleccionar un gimnasio, rellenar los datos de la raid, generar el texto formateado y copiarlo al portapapeles con un clic, además de listar las raids activas y confirmar asistencia.
+> **Estado:** el backend expone una API REST de gimnasios, Pokémon, niveles y raids (con stream SSE en tiempo real). El frontend (Angular 22) permite seleccionar un gimnasio, rellenar los datos de la raid, generar el texto formateado y copiarlo al portapapeles con un clic, además de listar las raids activas y confirmar asistencia. Backend y frontend tienen CI propio (tests, lint, formato y build).
 
 ## Estado del proyecto
 
@@ -10,73 +10,34 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 |-------|--------|
 | Backend — API REST de gimnasios, Pokémon y niveles (listado, filtros, detalle) | ✅ Implementado y con tests |
 | Backend — API REST de raids (publicar, listar activas, confirmar asistencia, borrar, stream SSE) | ✅ Implementado y con tests |
-| Frontend — Angular 22 | ✅ Implementado: selección de gimnasio, formulario de raid, generación y copiado |
+| Frontend — selección de gimnasio, formulario de raid, generación del texto y copiado al portapapeles | ✅ Implementado |
 | Frontend — listado de raids en tiempo real (SSE) con confirmación de asistencia | ✅ Implementado |
-| Generador del texto de raid y copiado al portapapeles | ✅ Implementado |
-| Tema claro/oscuro (Material M3) y redirigir a login en 401 | ✅ Implementado |
+| Autenticación con Keycloak (sesión de servidor, single sign-out) y tema claro/oscuro | ✅ Implementado |
+| CI de backend y frontend (GitHub Actions) | ✅ Implementado |
+| Pruebas E2E del flujo completo | ✅ Implementado con Playwright (ver [Pruebas end-to-end](#pruebas-end-to-end)) |
+| Artefactos y estrategia de despliegue a producción | ⏳ Pendiente (ver [Qué falta](#qué-falta)) |
 
 ## Stack
 
-- **Backend:** Java 21, Spring Boot 4.1.1, Maven. Gimnasios, niveles y raids persistidos en PostgreSQL (Spring Data JPA + Flyway); Pokémon sigue en memoria. Autenticación contra Keycloak.
-- **Frontend:** Angular 22, gestionado con pnpm.
+- **Backend:** Java 21, Spring Boot 4.1.1, Maven (wrapper `mvnw`). Gimnasios, niveles y raids persistidos en PostgreSQL (Spring Data JPA + Flyway); el catálogo Pokémon vive en memoria con refresco asíncrono desde PokeAPI. Autenticación OAuth 2.0 / OpenID Connect contra Keycloak.
+- **Frontend:** Angular 22 (zoneless, componentes standalone, signals y `httpResource`), gestionado con pnpm.
+- **Infraestructura de desarrollo:** PostgreSQL 18 y Keycloak 26.8 vía Docker Compose.
 
 ## Estructura del repositorio
 
 ```
 .
-├── backend/          # API REST (Java 21 + Spring Boot)
-├── frontend/         # Aplicación Angular
+├── backend/            # API REST (Java 21 + Spring Boot)
+├── frontend/           # Aplicación Angular
+├── e2e/                # Suite de pruebas end-to-end (Playwright) + provisioning de identidades
 ├── docker-compose.yml  # Keycloak (+ PostgreSQL de Keycloak) y PostgreSQL de la app (db-raids)
-├── docs/             # Insumos de seed/diseño: Gimnasios.xlsx (catálogo sembrado) y tipos.svg (iconos de tipos)
-├── dev.sh            # Script de arranque en desarrollo local
-├── AGENTS.md         # Convenciones del proyecto para agentes
-└── openspec/         # Especificaciones y cambios del proyecto
+├── dev.sh              # Script de arranque en desarrollo local
+├── docs/               # Insumos de seed/diseño: Gimnasios.xlsx (catálogo sembrado) y tipos.svg (iconos de tipos)
+├── .github/workflows/  # CI: backend-ci.yml, frontend-ci.yml y e2e-ci.yml
+├── revisiones/         # Informes de revisión del proyecto
+├── AGENTS.md           # Convenciones del proyecto para agentes
+└── openspec/           # Especificaciones vivas y cambios del proyecto
 ```
-
-## Requisitos previos
-
-### Backend con Keycloak
-
-El backend gestiona el flujo OAuth 2.0 / OpenID Connect (authorization code) contra Keycloak y autoriza las peticiones con una sesión de servidor (cookie `JSESSIONID`). Asegúrate de que los contenedores estén corriendo (Keycloak y la base de datos de la aplicación, `db-raids`) y de que las variables `KEYCLOAK_AUTH_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` y `RAIDS_DB_USERNAME`/`RAIDS_DB_PASSWORD` estén configuradas (por defecto en `docker-compose.yml` / `.env`). Si no existe `.env`, copia `.env.example` a `.env` y rellena los valores reales (`.env` está en `.gitignore`). Luego ejecuta:
-
-```bash
-docker compose up -d
-./dev.sh backend
-```
-
-Al arrancar, Flyway aplica las migraciones de `backend/src/main/resources/db/migration` (esquema + catálogo sembrado desde `docs/Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja y 8 niveles). Las tablas de catálogo (gimnasios y niveles) son de solo lectura para la aplicación; las raids son el único dato de escritura (publicación, confirmaciones y borrado vía API). Un job programado elimina las raids cuya hora ocurrió hace más de 24 horas (retención).
-
-El backend carga automáticamente el archivo `.env` de la raíz del repositorio al arrancar desde `backend/` o desde la raíz; las variables exportadas en el entorno tienen prioridad sobre el archivo. Si alguna variable de Keycloak falta, se usan los valores locales por defecto (`http://localhost:8181`, realm `raid-pkm-realm`, cliente `raids-pkmn-backend`).
-
-Flujo de autenticación:
-
-| Paso | Endpoint | Descripción |
-|------|----------|-------------|
-| 1 | `GET /oauth2/authorization/keycloak` | Redirige al formulario de login de Keycloak |
-| 2 | `GET /oauth2/callback` | Recibe el authorization code, intercambia tokens y establece la sesión |
-| 3 | `GET /api/v1/**` | Requiere la cookie de sesión; sin sesión responde `401 Unauthorized` |
-| 4 | `POST /logout` | Invalida la sesión y redirige al logout de Keycloak (single sign-out). Solo acepta POST: un `GET /logout` no procesa el logout |
-
-El endpoint de logout de Keycloak se deriva de `KEYCLOAK_AUTH_URL` y `KEYCLOAK_REALM`: `${KEYCLOAK_AUTH_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/logout`.
-
-El cliente `raids-pkmn-backend` del realm debe tener registrada la redirect URI `http://localhost:8080/oauth2/callback`.
-
-Para el single sign-out, el backend envía `id_token_hint` y `post_logout_redirect_uri` al endpoint de logout de Keycloak. Por eso el origen del frontend (por defecto `http://localhost:4200`, configurable con `APP_SECURITY_FRONTEND_ORIGIN`) debe estar registrado en **Valid post logout redirect URIs** del cliente. Sin el `id_token_hint`, Keycloak muestra una página de confirmación y la sesión SSO sobrevive al logout.
-
-Variables de entorno:
-
-| Variable | Descripción |
-|----------|-------------|
-| `KEYCLOAK_AUTH_URL` | URL base del servidor Keycloak (por ejemplo `http://localhost:8181`) |
-| `KEYCLOAK_REALM` | Realm que autentica a los usuarios |
-| `KEYCLOAK_CLIENT_ID` | Client ID del cliente confidencial |
-| `KEYCLOAK_CLIENT_SECRET` | Client secret del cliente confidencial |
-| `APP_SECURITY_ALLOWED_ORIGINS` | Orígenes del frontend permitidos para CORS con credenciales. Por defecto `http://localhost:4200`; admite varios separados por comas |
-| `APP_SECURITY_FRONTEND_ORIGIN` | Origen del frontend usado como `post_logout_redirect_uri` en el single sign-out. Por defecto `http://localhost:4200` |
-| `RAIDS_DB_HOST` / `RAIDS_DB_PORT` / `RAIDS_DB_NAME` | Conexión a PostgreSQL de la app. Por defecto `localhost` / `5434` / `db_raids` |
-| `RAIDS_DB_USERNAME` / `RAIDS_DB_PASSWORD` | Credenciales de la base de datos de la app (definidas en `.env`) |
-
-CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido y `Access-Control-Allow-Credentials: true`. El frontend debe enviar las peticiones con credenciales (`withCredentials`) para que viaje la cookie de sesión. La protección CSRF se mantiene activa salvo en `/api/**` (consumida por XHR desde los orígenes permitidos por CORS) y en `/logout` (solo acepta POST; la cookie de sesión `SameSite=Lax` impide el logout forzado cross-site).
 
 ## Requisitos previos
 
@@ -84,8 +45,20 @@ CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido
 - **Maven** — no hace falta instalarlo: el wrapper `mvnw` de `backend/` descarga la versión fijada (3.10.2)
 - **Node.js ≥ 22.22.3 o ≥ 24.15.0** (lo exige Angular 22)
 - **pnpm** (`packageManager: pnpm@12.30.1` en `frontend/package.json`)
+- **Docker** — para los servicios de desarrollo (Keycloak y PostgreSQL), la suite de tests del backend (Testcontainers) y la suite E2E (Playwright)
 
 ## Cómo ejecutar en local
+
+### Servicios de desarrollo
+
+El stack de desarrollo son solo las dependencias externas (la app se arranca a mano con las secciones siguientes):
+
+```bash
+cp .env.example .env   # la primera vez: rellena los valores reales (.env está en .gitignore)
+docker compose up -d   # Keycloak (puerto 8181), PostgreSQL de Keycloak y PostgreSQL de la app (puerto 5434)
+```
+
+Al arrancar, Flyway aplica las migraciones de `backend/src/main/resources/db/migration` (esquema + catálogo sembrado desde `docs/Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja y 8 niveles). Las tablas de catálogo (gimnasios y niveles) son de solo lectura para la aplicación; las raids son el único dato de escritura (publicación, confirmaciones y borrado vía API). Un job programado elimina las raids cuya hora ocurrió hace más de 24 horas (retención).
 
 ### Backend
 
@@ -94,7 +67,7 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-Queda escuchando en <http://localhost:8080>. Requiere que `db-raids` esté corriendo (`docker compose up -d db-raids`): Flyway crea el esquema y siembra el catálogo al arrancar. La configuración de Keycloak y de la base de datos se toma del `.env` del repositorio o de las variables exportadas en el entorno (con valores locales por defecto).
+Queda escuchando en <http://localhost:8080>. Requiere que `db-raids` esté corriendo (`docker compose up -d db-raids`): Flyway crea el esquema y siembra el catálogo al arrancar. La configuración de Keycloak y de la base de datos se toma del `.env` del repositorio o de las variables exportadas en el entorno (con valores locales por defecto); el backend carga automáticamente el `.env` de la raíz al arrancar desde `backend/` o desde la raíz, y las variables exportadas tienen prioridad sobre el archivo.
 
 ### Empaquetado del backend
 
@@ -113,7 +86,7 @@ pnpm install
 pnpm start
 ```
 
-Queda en <http://localhost:4200>. El flujo es: elegir un gimnasio → rellenar el formulario de la raid → generar el texto → copiarlo al portapapeles con un clic.
+Queda en <http://localhost:4200>. El flujo es: elegir un gimnasio → rellenar el formulario de la raid → generar el texto → copiarlo al portapapeles con un clic. La barra lateral de raids (`/raids`) muestra las raids activas en tiempo real con confirmación de asistencia; la búsqueda del listado de gimnasios se enfoca con `Ctrl+K` (`⌘K` en macOS).
 
 El frontend no guarda tokens: la sesión vive en el backend (cookie `JSESSIONID`). Las peticiones se envían con credenciales y, ante una respuesta `401`, el interceptor redirige a `{backendUrl}/oauth2/authorization/keycloak?returnUrl={frontendUrl}`.
 
@@ -126,6 +99,47 @@ El frontend no guarda tokens: la sesión vive en el backend (cookie `JSESSIONID`
 ```
 
 `dev.sh` es solo para desarrollo local: no compila artefactos de producción ni despliega. Para compilar el frontend sin servirlo, ejecuta `pnpm run build` dentro de `frontend/`.
+
+## Autenticación y seguridad
+
+### Flujo OAuth 2.0 (Keycloak)
+
+El backend gestiona el flujo de authorization code contra Keycloak y autoriza las peticiones con una sesión de servidor (cookie `JSESSIONID`):
+
+| Paso | Endpoint | Descripción |
+|------|----------|-------------|
+| 1 | `GET /oauth2/authorization/keycloak` | Redirige al formulario de login de Keycloak |
+| 2 | `GET /oauth2/callback` | Recibe el authorization code, intercambia tokens y establece la sesión |
+| 3 | `GET /api/v1/**` | Requiere la cookie de sesión; sin sesión responde `401 Unauthorized` |
+| 4 | `POST /logout` | Invalida la sesión y redirige al logout de Keycloak (single sign-out). Solo acepta POST: un `GET /logout` no procesa el logout |
+
+El endpoint de logout de Keycloak se deriva de `KEYCLOAK_AUTH_URL` y `KEYCLOAK_REALM`: `${KEYCLOAK_AUTH_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/logout`.
+
+Configuración requerida en el cliente `raids-pkmn-backend` del realm:
+
+- **Valid redirect URIs:** `http://localhost:8080/oauth2/callback`
+- **Valid post logout redirect URIs:** el origen del frontend (por defecto `http://localhost:4200`, configurable con `APP_SECURITY_FRONTEND_ORIGIN`). El backend envía `id_token_hint` y `post_logout_redirect_uri` al logout de Keycloak; sin el `id_token_hint`, Keycloak muestra una página de confirmación y la sesión SSO sobrevive al logout.
+
+Tras el login, el backend redirige a la raíz (`HomeController`), que devuelve al frontend a la URL de retorno guardada durante el login (validada contra los orígenes permitidos para evitar open redirect) o al origen del frontend por defecto.
+
+### Variables de entorno
+
+| Variable | Descripción |
+|----------|-------------|
+| `KEYCLOAK_AUTH_URL` | URL base del servidor Keycloak (por ejemplo `http://localhost:8181`) |
+| `KEYCLOAK_REALM` | Realm que autentica a los usuarios |
+| `KEYCLOAK_CLIENT_ID` | Client ID del cliente confidencial |
+| `KEYCLOAK_CLIENT_SECRET` | Client secret del cliente confidencial |
+| `APP_SECURITY_ALLOWED_ORIGINS` | Orígenes del frontend permitidos para CORS con credenciales. Por defecto `http://localhost:4200`; admite varios separados por comas |
+| `APP_SECURITY_FRONTEND_ORIGIN` | Origen del frontend usado como `post_logout_redirect_uri` en el single sign-out. Por defecto `http://localhost:4200` |
+| `RAIDS_DB_HOST` / `RAIDS_DB_PORT` / `RAIDS_DB_NAME` | Conexión a PostgreSQL de la app. Por defecto `localhost` / `5434` / `db_raids` |
+| `RAIDS_DB_USERNAME` / `RAIDS_DB_PASSWORD` | Credenciales de la base de datos de la app (definidas en `.env`) |
+
+### CORS y CSRF
+
+El backend responde con `Access-Control-Allow-Origin` del origen permitido y `Access-Control-Allow-Credentials: true`. El frontend envía las peticiones con credenciales (`withCredentials`) para que viaje la cookie de sesión.
+
+La protección CSRF se mantiene activa salvo en `/api/**` (consumida por XHR desde los orígenes permitidos por CORS) y en `/logout` (solo acepta POST; la cookie de sesión `SameSite=Lax` impide el logout forzado cross-site). La decisión completa, con su modelo de amenaza y el disparador para revisitarla (despliegue cross-site), está documentada en el javadoc de `KeycloakSecurityConfig`.
 
 ## API REST
 
@@ -146,6 +160,29 @@ Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin ses
 | `DELETE` | `/raids/{id}/confirm` | Quita la confirmación de asistencia (idempotente) |
 | `DELETE` | `/raids/{id}` | Elimina una raid (solo el creador) |
 | `GET` | `/raids/stream` | Stream SSE de eventos de raids en tiempo real |
+
+Además, `GET /actuator/health` está expuesto sin sesión (el único endpoint operativo público; el resto de la superficie de Actuator no está expuesta).
+
+### Errores
+
+Todos los errores devuelven el mismo cuerpo JSON:
+
+```json
+{ "status": 404, "message": "No se encontró el gimnasio con id 00000000-0000-0000-0000-000000000000" }
+```
+
+| Código | Cuándo |
+|--------|--------|
+| `400` | Cuerpo o parámetros de petición inválidos (Bean Validation, paginación negativa, horario de raid fuera de ventana, referencias inexistentes) |
+| `401` | Sin sesión válida |
+| `403` | Acceso denegado (p. ej. eliminar una raid ajena) |
+| `404` | Recurso inexistente (gimnasio, Pokémon, raid o raid ya expirada) |
+| `409` | Conflicto de estado: límite de 20 raids activas por usuario alcanzado al publicar |
+| `500` | Error interno inesperado (mensaje genérico; el detalle se registra en los logs del servidor) |
+
+### Paginación
+
+`page` (base 0) y `size` están disponibles en los listados. `size` por defecto es `20` y se recorta a un máximo de `100`; los valores negativos se rechazan con `400`. La respuesta paginada usa el shape `{ content, totalPages, totalElements, pageNumber, pageSize }`.
 
 ### `GET /gyms`
 
@@ -191,8 +228,6 @@ curl 'http://localhost:8080/api/v1/gyms/00000000-0000-0000-0000-000000000000'
 ```json
 { "status": 404, "message": "No se encontró el gimnasio con id 00000000-0000-0000-0000-000000000000" }
 ```
-
-Una paginación inválida (por ejemplo `?page=-1`) devuelve `400` con el mismo formato de error.
 
 ### `GET /pokemons`
 
@@ -249,10 +284,7 @@ curl 'http://localhost:8080/api/v1/pokemons/25'
 
 ### `GET /levels`
 
-Lista los niveles de raid **activos** (los inactivos del catálogo se filtran). Incluye
-niveles numéricos y especiales (MEGA, ELITE); no hay campo numérico de nivel. Los
-nombres de campo van en inglés, coherentes con el resto de la API (la persistencia
-conserva los nombres físicos en español):
+Lista los niveles de raid **activos** (los inactivos del catálogo se filtran), en el orden del catálogo. Incluye niveles numéricos y especiales (MEGA, ELITE); no hay campo numérico de nivel. Los nombres de campo van en inglés, coherentes con el resto de la API (la persistencia conserva los nombres físicos en español):
 
 ```bash
 curl 'http://localhost:8080/api/v1/levels'
@@ -269,7 +301,7 @@ curl 'http://localhost:8080/api/v1/levels'
 
 ### `GET /raids`
 
-Lista las raids **activas**: las cuya hora establecida no ocurrió hace más de 20 minutos (una raid permanece activa 20 minutos tras su hora). Paginadas en servidor; cada elemento incluye los datos del gimnasio y del nivel, los sprites del jefe, el conteo de confirmados (`initialConfirmed` más las confirmaciones hechas en la app) y si el usuario actual confirmó. Respuesta `200`:
+Lista las raids **activas**: las cuya hora establecida es futura o ocurrió hace menos de 20 minutos (una raid permanece activa hasta 20 minutos después de su hora). Paginadas en servidor y ordenadas por hora; cada elemento incluye los datos del gimnasio y del nivel, los sprites del jefe, el conteo de confirmados (`initialConfirmed` más las confirmaciones hechas en la app) y si el usuario actual confirmó. Respuesta `200`:
 
 | Parámetro | Tipo | Por defecto | Descripción |
 |-----------|------|-------------|-------------|
@@ -321,7 +353,7 @@ curl 'http://localhost:8080/api/v1/raids?page=0&size=20'
 
 ### `POST /raids`
 
-Publica una raid. Respuesta `201 Created` con la raid creada; difunde el evento `raid_created` a los clientes conectados al stream SSE.
+Publica una raid. Respuesta `201 Created` con la raid creada; difunde el evento `raid_created` a los clientes conectados al stream SSE (tras el commit de la transacción).
 
 | Campo | Tipo | Descripción |
 |-------|------|-------------|
@@ -332,15 +364,15 @@ Publica una raid. Respuesta `201 Created` con la raid creada; difunde el evento 
 | `bossShiny` | booleano | Jefe shiny |
 | `bossDark` | booleano | Jefe en modo oscuro |
 | `levelId` | UUID | Nivel de raid (obligatorio; debe existir, si no `400`) |
-| `gymColor` | texto | Color del gimnasio: `blue`, `red`, `yellow` o `white` (obligatorio, máximo 10 caracteres) |
+| `gymColor` | texto | Color del gimnasio: solo `blue`, `red`, `yellow` o `white` (obligatorio) |
 | `weatherBoosted` | booleano | Boost meteorológico |
 | `round` | entero | Ronda de la raid (entre 1 y 6) |
 | `initialConfirmed` | entero | Confirmados iniciales fuera de la app (entre 1 y 20) |
 | `raidTime` | texto ISO-8601 | Hora de la raid con el offset de la zona horaria del cliente (obligatoria) |
 
-La hora se valida contra el reloj del servidor: debe estar entre `ahora` y `ahora + 3 horas`; fuera de esa ventana responde `400`.
+La hora se valida contra el reloj del servidor: debe estar entre `ahora` y `ahora + 3 horas`; fuera de esa ventana responde `400`. Además, un usuario no puede tener más de **20 raids activas** simultáneas (anti-spam): al superar el límite la petición responde `409 Conflict`.
 
-Los campos se validan con Bean Validation antes de procesar la petición: un cuerpo con campos obligatorios ausentes, valores fuera de rango o de longitud responde `400` con el cuerpo de error estándar `{"status": 400, "message": "..."}` y la raid no se publica.
+Los campos se validan con Bean Validation antes de procesar la petición: un cuerpo con campos obligatorios ausentes, valores fuera de rango o de longitud responde `400` con el cuerpo de error estándar y la raid no se publica.
 
 ```bash
 curl -X POST 'http://localhost:8080/api/v1/raids' \
@@ -363,7 +395,7 @@ curl -X POST 'http://localhost:8080/api/v1/raids' \
 
 ### `POST /raids/{id}/confirm`
 
-Confirma la asistencia del usuario a una raid activa. Es **idempotente** por usuario: confirmar dos veces no duplica el conteo. Respuesta `200` con la raid actualizada, o `404` si la raid no existe o ya no está activa. Difunde `raid_attendance_changed` solo cuando el conteo cambia.
+Confirma la asistencia del usuario a una raid activa. Es **idempotente** por usuario: confirmar dos veces no duplica el conteo (la inserción es atómica ante confirmaciones concurrentes). Respuesta `200` con la raid actualizada, o `404` si la raid no existe o ya no está activa. Difunde `raid_attendance_changed` solo cuando el conteo cambia.
 
 ### `DELETE /raids/{id}/confirm`
 
@@ -375,7 +407,7 @@ Elimina la raid y sus confirmaciones; difunde `raid_deleted`. Solo el creador pu
 
 ### `GET /raids/stream`
 
-Stream **SSE** (`text/event-stream`) que difunde en tiempo real los eventos de raids a todos los clientes conectados. La reconexión la gestiona el cliente (`EventSource` nativo).
+Stream **SSE** (`text/event-stream`) que difunde en tiempo real los eventos de raids a todos los clientes conectados. El servidor envía un heartbeat cada 30 s y detecta las conexiones muertas; la reconexión la gestiona el cliente (`EventSource` nativo).
 
 | Evento | Contenido de `data` |
 |--------|---------------------|
@@ -385,13 +417,11 @@ Stream **SSE** (`text/event-stream`) que difunde en tiempo real los eventos de r
 
 ## Datos de la aplicación
 
-Gimnasios y niveles viven en PostgreSQL (`db-raids`, BD `db_raids`) y se siembran con
-las migraciones Flyway generadas desde `docs/Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja
-y 8 niveles (la API solo expone los activos). Los IDs son UUID estables (generados con
-uuid5 a partir del nombre, mismos entre entornos). Las raids convocadas y sus
-confirmaciones se persisten en la misma base de datos (migración `V3`), con una
-retención de 24 horas. El catálogo Pokémon (`pokemons.json`)
-sigue cargándose en memoria al arrancar.
+Gimnasios y niveles viven en PostgreSQL (`db-raids`, BD `db_raids`) y se siembran con las migraciones Flyway generadas desde `docs/Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja y 8 niveles (la API solo expone los activos). Los IDs son UUID estables (generados con uuid5 a partir del nombre, mismos entre entornos).
+
+Las raids convocadas y sus confirmaciones se persisten en la misma base de datos (migración `V3`), con una retención de 24 horas: un job programado las elimina una hora después de cumplirse ese plazo.
+
+El catálogo Pokémon (`pokemons.json`, 1351 entradas con tipos y sprites) se carga en memoria al arrancar desde el snapshot empaquetado y se refresca de forma asíncrona desde PokeAPI tras el arranque; si la API externa falla, se conserva el snapshot. El refresco se puede desactivar con `pokemon.api.refresh-on-startup=false` (los tests lo hacen así para ser herméticos).
 
 ## Tests
 
@@ -399,24 +429,71 @@ Backend:
 
 ```bash
 cd backend
-./mvnw test     # 156 tests (endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids)
+./mvnw test     # 159 tests: endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids
 ```
 
 Los tests de integración `@SpringBootTest` (controladores y configuración de seguridad) usan un PostgreSQL efímero vía Testcontainers (imagen `postgres:18.0`, la misma del stack de desarrollo): Flyway aplica las migraciones V1–V4 en cada arranque y siembra el catálogo que los tests verifican. La suite no necesita ninguna base de datos preconfigurada — el único prerrequisito es tener Docker disponible.
 
 Los tests de seguridad levantan un servidor OIDC simulado, por lo que no necesitan un Keycloak real ni variables de entorno.
 
-GitHub Actions ejecuta esta suite en cada push a `main` y en cada pull request (`.github/workflows/backend-ci.yml`).
-
 Frontend:
 
 ```bash
 cd frontend
-# ChromeHeadless necesita CHROME_BIN apuntando a un Chromium/Chrome instalado
-CHROME_BIN=/usr/bin/chromium pnpm exec ng test --watch=false --browsers=ChromeHeadless
+# El browser headless necesita CHROME_BIN apuntando a un Chromium/Chrome instalado
+CHROME_BIN=/usr/bin/chromium pnpm exec ng test --watch=false --browsers=ChromeHeadlessNoSandbox
 ```
 
-229 tests: cubren los interceptores (autenticación y credenciales), la guarda de selección de gimnasio, el servicio de tiempo real (SSE), los servicios HTTP y de formato, los stores del listado de raids y de gimnasios, los componentes de página (gimnasios, formulario, raids), el header, la raíz de la aplicación, las rutas y los componentes compartidos (pager, estado de lista, píldora de tipo, tarjetas de raid/gimnasio y modal de mapa).
+235 tests: cubren los interceptores (autenticación y credenciales), la guarda de selección de gimnasio, el servicio de tiempo real (SSE), los servicios HTTP y de formato, los stores del listado de raids y de gimnasios, los componentes de página (gimnasios, formulario, raids), el header, la raíz de la aplicación, las rutas y los componentes compartidos (pager, estado de lista, píldora de tipo, tarjetas de raid/gimnasio y modal de mapa).
+
+## Pruebas end-to-end
+
+La suite E2E (`e2e/`) ejercita la aplicación completa contra el stack de desarrollo real (Keycloak + PostgreSQL + backend + frontend), sin mocks. Cubre los flujos críticos:
+
+| Spec | Flujo que verifica |
+|------|--------------------|
+| `auth.spec.ts` | Sin sesión, entrar a la app redirige al login de Keycloak |
+| `gym-flow.spec.ts` | Buscar gimnasio → formulario → generar formato → el portapapeles contiene el texto |
+| `raid-lifecycle.spec.ts` | Publicar → aparecer en `/raids` → confirmar → quitar confirmación → borrar como creador |
+| `realtime.spec.ts` | Un usuario ve, sin recargar, la raid que publica el otro (stream SSE) |
+| `permissions.spec.ts` | El secundario ve la raid del principal pero no puede borrarla: sin control en la UI y 403 por API |
+
+### Prerrequisitos
+
+- **Docker**: el `globalSetup` levanta `docker compose` (Keycloak + las dos PostgreSQL) y espera sus health checks.
+- **Identidades de prueba** en `e2e/.env.e2e` (sección siguiente).
+- **Node.js y pnpm**, con la misma versión que el frontend (`pnpm@12.30.1`).
+
+No hace falta levantar el backend ni el frontend a mano: el `webServer` de Playwright los arranca y, con `reuseExistingServer`, reutiliza los que ya tengas levantados.
+
+### Identidades de prueba
+
+El provisioning crea en Keycloak los dos usuarios de prueba (principal y secundario) desde variables de entorno. Copia la plantilla y rellena solo las credenciales:
+
+```bash
+cp e2e/.env.e2e.example e2e/.env.e2e   # e2e/.env.e2e está en .gitignore
+```
+
+En `e2e/.env.e2e` solo hay que fijar `E2E_PRIMARY_USERNAME`/`E2E_PRIMARY_PASSWORD` y `E2E_SECONDARY_USERNAME`/`E2E_SECONDARY_PASSWORD`; las variables de infraestructura (`KEYCLOAK_*`) se heredan del `.env` de la raíz, igual que para el backend. El provisioning (`e2e/scripts/provision-keycloak.mjs`) es idempotente: crea o actualiza los usuarios y fija el client secret del cliente del backend en cada ejecución.
+
+### Comandos
+
+```bash
+cd e2e
+pnpm install
+pnpm test        # suite completa: proyecto setup (login) + proyecto chromium (specs)
+pnpm test:ui     # modo interactivo con la UI de Playwright
+pnpm report      # abre el reporte HTML del último run
+pnpm provision   # provisioning manual de identidades (útil para depurar)
+pnpm e2e:down    # destruye la infraestructura de compose
+
+# Un solo spec (proyecto chromium, sin repetir el setup de auth):
+pnpm exec playwright test tests/realtime.spec.ts --project=chromium
+```
+
+El proyecto `setup` hace el login real por UI de ambos usuarios y guarda el `storageState` en `e2e/.auth/` (gitignoreado); el proyecto `chromium` consume ese estado y ejecuta los specs. Los tests son **idempotentes**: cada spec que crea raids las limpia vía API al terminar, de modo que dos ejecuciones consecutivas pasan sin intervención manual.
+
+> **Nota:** los specs localizan los elementos por roles, etiquetas y clases CSS ya existentes (sin `data-testid`) y usan gimnasios y Pokémon del catálogo sembrado; los nombres de gimnasio deben ser lo bastante específicos para identificarlos de forma única.
 
 ## Linting y formato
 
@@ -429,12 +506,21 @@ pnpm format        # aplica el formato Prettier sobre el código
 pnpm format:check  # comprueba el formato sin escribir (útil en CI)
 ```
 
+## Integración continua
+
+GitHub Actions ejecuta en cada push a `main` y en cada pull request (con cancelación del run anterior en la misma ref):
+
+- **Backend** (`.github/workflows/backend-ci.yml`): `mvn test` con caché del repositorio Maven. La suite usa Testcontainers, para lo que el runner de Ubuntu trae Docker preinstalado.
+- **Frontend** (`.github/workflows/frontend-ci.yml`): los cuatro quality gates — `pnpm lint`, `pnpm format:check`, tests unitarios (Chrome aprovisionado determinísticamente y `ChromeHeadlessNoSandbox`) y build de producción (valida el `fileReplacements` de `environment.prod.ts`). Instala dependencias con `--frozen-lockfile` y usa la versión de pnpm del campo `packageManager`.
+- **E2E** (`.github/workflows/e2e-ci.yml`): levanta el stack de desarrollo en el runner (compose + provisioning de identidades), compila el backend con caché `~/.m2`, arranca backend y frontend con el `webServer` de Playwright y ejecuta la suite en Chromium. Sube el reporte HTML y los resultados (trazos, vídeos y capturas) como artefactos cuando algo falla; usa credenciales desechables coherentes con `.env.example`.
+
 ## Documentación
 
 - `AGENTS.md` — stack, convenciones y reglas para agentes.
-- `openspec/specs/` — especificaciones vivas: `project-structure`, `local-development`, `backend-api-security`, `backend-testing`, `gym-service`, `niveles-service`, `pokemon-service`, `raid-service`, `keycloak-docker-compose` y `frontend`.
+- `openspec/specs/` — especificaciones vivas: `project-structure`, `local-development`, `backend-api-security`, `backend-observability`, `backend-testing`, `api-error-handling`, `gym-service`, `niveles-service`, `pokemon-service`, `raid-service`, `keycloak-docker-compose`, `frontend` y `frontend-ci`.
 - `openspec/changes/archive/` — historial de cambios ya implementados.
+- `revisiones/` — informes de revisión del proyecto.
 
 ## Qué falta
 
-- Pruebas E2E automatizadas (Playwright/Cypress) para el flujo completo (login → selección de gimnasio → formulario → generar → copiar). La verificación manual end-to-end ya está realizada y el texto generado coincide con la especificación.
+- **Estrategia de despliegue a producción**: `frontend/src/environments/environment.prod.ts` es un placeholder documentado (aún no existe servidor de producción) y no hay Dockerfiles ni configuración de reverse proxy. Al desplegar hay que completar el entorno de producción, registrar los orígenes en `APP_SECURITY_ALLOWED_ORIGINS` y en el cliente de Keycloak, y definir el pipeline de build/entrega.
