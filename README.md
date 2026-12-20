@@ -81,7 +81,7 @@ CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido
 ## Requisitos previos
 
 - **JDK 21**
-- **Maven** (probado con 3.10.0; no hay wrapper `mvnw`)
+- **Maven** — no hace falta instalarlo: el wrapper `mvnw` de `backend/` descarga la versión fijada (3.10.2)
 - **Node.js ≥ 22.22.3 o ≥ 24.15.0** (lo exige Angular 22)
 - **pnpm** (`packageManager: pnpm@11.24.0` en `frontend/package.json`)
 
@@ -91,10 +91,19 @@ CORS: el backend responde con `Access-Control-Allow-Origin` del origen permitido
 
 ```bash
 cd backend
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
 Queda escuchando en <http://localhost:8080>. Requiere que `db-raids` esté corriendo (`docker compose up -d db-raids`): Flyway crea el esquema y siembra el catálogo al arrancar. La configuración de Keycloak y de la base de datos se toma del `.env` del repositorio o de las variables exportadas en el entorno (con valores locales por defecto).
+
+### Empaquetado del backend
+
+```bash
+cd backend
+./mvnw package    # fat jar ejecutable en target/
+```
+
+El jar repackaged (`spring-boot-maven-plugin`) incluye todas las dependencias y se ejecuta con `java -jar target/raids-pkmn-backend-0.0.1-SNAPSHOT.jar`.
 
 ### Frontend
 
@@ -390,10 +399,10 @@ Backend:
 
 ```bash
 cd backend
-mvn test        # 127 tests (endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids)
+./mvnw test     # 156 tests (endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids)
 ```
 
-Los tests de integración `@SpringBootTest` (controladores y configuración de seguridad) usan un PostgreSQL efímero vía Testcontainers (imagen `postgres:18.0`, la misma del stack de desarrollo): Flyway aplica las migraciones V1–V3 en cada arranque y siembra el catálogo que los tests verifican. La suite no necesita ninguna base de datos preconfigurada — el único prerrequisito es tener Docker disponible.
+Los tests de integración `@SpringBootTest` (controladores y configuración de seguridad) usan un PostgreSQL efímero vía Testcontainers (imagen `postgres:18.0`, la misma del stack de desarrollo): Flyway aplica las migraciones V1–V4 en cada arranque y siembra el catálogo que los tests verifican. La suite no necesita ninguna base de datos preconfigurada — el único prerrequisito es tener Docker disponible.
 
 Los tests de seguridad levantan un servidor OIDC simulado, por lo que no necesitan un Keycloak real ni variables de entorno.
 
