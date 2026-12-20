@@ -1,0 +1,130 @@
+name: E2E CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Cancela el run en curso si llega un push nuevo a la misma ref (ahorra minutos del free tier).
+concurrency:
+  group: e2e-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: E2E (Playwright + stack efímero)
+    runs-on: ubuntu-latest
+    # Credenciales desechables del stack efímero de CI. NO son secretos reales:
+    # el stack se destruye al terminar el job (misma filosofía que .env.example,
+    # cuyos valores de ejemplo también son desechables y "no son secretos"). Las
+    # credenciales reales de desarrollo viven en .env y e2e/.env.e2e (ambos
+    # gitignoreados). Si se prefieren secrets de GitHub, bastaría con sustituir
+    # estos literales por ${{ secrets.* }}.
+    env:
+      # Hermeticidad (design D6): el backend sirve el snapshot empaquetado de
+      # Pokémon y NO refresca el catálogo desde la PokeAPI al arrancar. Mismo
+      # valor que el arranque local de la suite E2E.
+      POKEMON_API_REFRESH_ON_STARTUP: "false"
+      # Identidades E2E: las provisiona e2e/scripts/provision-keycloak.mjs (en el
+      # globalSetup) y las usan los specs para el login real y las verificaciones.
+      E2E_PRIMARY_USERNAME: e2e_primary
+      E2E_PRIMARY_PASSWORD: e2e-primary-password
+      E2E_SECONDARY_USERNAME: e2e_secondary
+      E2E_SECONDARY_PASSWORD: e2e-secondary-password
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # Backend, docker-compose y el provisioning leen la configuración del .env
+      # raíz. En CI no existe (está gitignoreado), así que se recrea desde
+      # .env.example: sus valores son coherentes entre sí y desechables. Las URLs
+      # ya apuntan a localhost (backend 8080, frontend 4200, Keycloak 8181, BD
+      # 5434/5433), que es donde corren en el runner.
+      - name: Create root .env from .env.example
+        run: cp .env.example .env
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Caché del repositorio Maven (clave: pom.xml del backend): el webServer de
+      # Playwright arranca el backend con ./mvnw spring-boot:run y así compila rápido.
+      - name: Cache Maven repository
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2
+          key: ${{ runner.os }}-m2-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: ${{ runner.os }}-m2-
+
+      # Pre-compila el backend antes de los tests. En el primer run de CI la caché
+      # ~/.m2 puede estar fría y descargar dependencias DENTRO del webServer no
+      # alcanzaría (su timeout es de 180 s); este paso no tiene ese límite. Así el
+      # ./mvnw spring-boot:run del webServer arranca rápido y la caché queda
+      # caliente para los siguientes runs. La clave de caché es la misma que usa
+      # backend-ci.yml, por lo que a menudo ya viene caliente de ahí.
+      - name: Pre-build backend (warm Maven cache)
+        working-directory: backend
+        run: ./mvnw -B -ntp compile
+
+      # La versión de pnpm sale del campo "packageManager" de e2e/package.json
+      # (frontend y e2e comparten la misma, pnpm@12.30.1).
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: e2e/package.json
+
+      # Node 24 (alineado con el frontend) + caché del store de pnpm. La clave
+      # cubre los dos lockfiles (frontend y e2e).
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            frontend/pnpm-lock.yaml
+            e2e/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Install E2E dependencies
+        working-directory: e2e
+        run: pnpm install --frozen-lockfile
+
+      # Chromium de Playwright + sus librerías del sistema (--with-deps).
+      - name: Install Playwright Chromium
+        working-directory: e2e
+        run: pnpm exec playwright install chromium --with-deps
+
+      # Levanta la infraestructura (Keycloak + Postgres) ANTES de Playwright: el
+      # webServer arranca el backend, que necesita Keycloak y las BD ya disponibles.
+      # El globalSetup repite `docker compose up -d --wait` (idempotente), espera al
+      # realm y provisiona las identidades. Levantarlo aquí como paso propio hace
+      # visible el arranque en frío de Keycloak (~60-90 s) en el log.
+      - name: Start infrastructure (Keycloak + databases)
+        run: docker compose up -d --wait
+
+      - name: Run E2E tests
+        working-directory: e2e
+        run: pnpm exec playwright test
+
+      # Artefactos de diagnóstico solo cuando falla: reporte HTML + resultados
+      # (trazos, vídeos y capturas de los reintentos).
+      - name: Upload Playwright HTML report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
+
+      - name: Upload Playwright test results
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-test-results
+          path: e2e/test-results
+          retention-days: 7
