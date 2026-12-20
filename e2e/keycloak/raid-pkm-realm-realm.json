@@ -1,0 +1,20 @@
+{
+  "realm": "raid-pkm-realm",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "raids-pkmn-backend",
+      "name": "Raids PKMN Backend",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8080/oauth2/callback"],
+      "webOrigins": [],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:4200"
+      }
+    }
+  ]
+}
