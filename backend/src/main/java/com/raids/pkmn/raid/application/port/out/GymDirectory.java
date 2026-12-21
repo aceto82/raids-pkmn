@@ -1,6 +1,7 @@
 package com.raids.pkmn.raid.application.port.out;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,4 +28,7 @@ public interface GymDirectory {
      * Los ids inexistentes simplemente no aparecen en el mapa.
      */
     Map<UUID, GymView> findAllByIds(Collection<UUID> gymIds);
+
+    /** Identificadores de los gimnasios de la ciudad dada (coincidencia exacta). */
+    List<UUID> findIdsByCity(String city);
 }

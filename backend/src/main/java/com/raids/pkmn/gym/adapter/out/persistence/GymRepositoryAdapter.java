@@ -65,6 +65,16 @@ public class GymRepositoryAdapter implements GymRepository {
         return gymJpaRepository.existsById(id);
     }
 
+    @Override
+    public List<String> findCities() {
+        return gymJpaRepository.findCities();
+    }
+
+    @Override
+    public List<UUID> findIdsByCity(String city) {
+        return gymJpaRepository.findIdsByCity(city);
+    }
+
     /**
      * Especificación combinada: ciudad exacta y búsqueda de texto por nombre o dirección.
      */

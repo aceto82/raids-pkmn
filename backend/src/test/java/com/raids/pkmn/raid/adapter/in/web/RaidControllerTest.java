@@ -157,6 +157,34 @@ class RaidControllerTest {
     }
 
     @Test
+    void listActiveWithCityReturnsOnlyRaidsOfThatCity() throws Exception {
+        RaidResponse created = RaidResponseAssembler.toResponse(writeService.create(toCommand(validRequest(OffsetDateTime.now().plusHours(1))), "owner"));
+
+        byte[] body = mockMvc.perform(get("/api/v1/raids").param("city", "Barrancabermeja").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> page = objectMapper.readValue(body, Map.class);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> raids =
+                (List<Map<String, Object>>) (List<?>) page.get("content");
+        assertThat(raids).anySatisfy(raid -> assertThat(raid.get("id")).isEqualTo(created.id().toString()));
+    }
+
+    @Test
+    void listActiveWithCityWithoutGymsReturnsEmptyPage() throws Exception {
+        byte[] body = mockMvc.perform(get("/api/v1/raids").param("city", "Ciudad Fantasma").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> page = objectMapper.readValue(body, Map.class);
+        assertThat(page.get("content")).asList().isEmpty();
+        assertThat(page.get("totalElements")).isEqualTo(0);
+    }
+
+    @Test
     void listActiveCapsPageSizeAtSharedMaximum() throws Exception {
         byte[] body = mockMvc.perform(get("/api/v1/raids").param("size", "1000").with(AUTHENTICATED))
                 .andExpect(status().isOk())

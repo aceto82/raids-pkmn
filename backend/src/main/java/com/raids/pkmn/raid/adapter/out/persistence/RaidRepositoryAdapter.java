@@ -56,6 +56,15 @@ public class RaidRepositoryAdapter implements RaidRepository {
     }
 
     @Override
+    public RaidPage<Raid> findByRaidTimeAfterAndGymIdIn(OffsetDateTime cutoff, Collection<UUID> gymIds,
+                                                         int page, int size) {
+        Page<Raid> result = raidJpaRepository.findByRaidTimeAfterAndGymIdIn(
+                cutoff, gymIds, PageRequest.of(page, size));
+        return new RaidPage<>(result.getContent(), result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
+    }
+
+    @Override
     public long countByCreatedByAndRaidTimeAfter(String createdBy, OffsetDateTime cutoff) {
         return raidJpaRepository.countByCreatedByAndRaidTimeAfter(createdBy, cutoff);
     }

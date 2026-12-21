@@ -63,6 +63,14 @@ class GymDirectoryAdapterTest {
     }
 
     @Test
+    void findIdsByCityDelegatesToReadService() {
+        UUID id = UUID.randomUUID();
+        when(gymReadService.findIdsByCity("Barrancabermeja")).thenReturn(List.of(id));
+
+        assertThat(adapter.findIdsByCity("Barrancabermeja")).containsExactly(id);
+    }
+
+    @Test
     void findByIdReturnsEmptyWhenMissing() {
         UUID missing = UUID.randomUUID();
         when(gymReadService.findById(missing)).thenReturn(Optional.empty());

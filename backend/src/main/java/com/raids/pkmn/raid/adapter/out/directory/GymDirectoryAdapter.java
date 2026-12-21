@@ -1,6 +1,7 @@
 package com.raids.pkmn.raid.adapter.out.directory;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,6 +37,11 @@ public class GymDirectoryAdapter implements GymDirectory {
     @Override
     public Optional<GymView> findById(UUID gymId) {
         return gymReadService.findById(gymId).map(GymDirectoryAdapter::toView);
+    }
+
+    @Override
+    public List<UUID> findIdsByCity(String city) {
+        return gymReadService.findIdsByCity(city);
     }
 
     @Override
