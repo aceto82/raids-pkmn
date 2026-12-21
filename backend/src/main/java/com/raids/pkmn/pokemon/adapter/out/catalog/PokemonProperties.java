@@ -1,4 +1,4 @@
-package com.raids.pkmn.pokemon.data;
+package com.raids.pkmn.pokemon.adapter.out.catalog;
 
 import java.time.Duration;
 

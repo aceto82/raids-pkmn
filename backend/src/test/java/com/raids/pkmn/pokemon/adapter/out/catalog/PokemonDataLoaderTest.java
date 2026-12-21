@@ -1,4 +1,4 @@
-package com.raids.pkmn.pokemon.data;
+package com.raids.pkmn.pokemon.adapter.out.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -14,7 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-import com.raids.pkmn.pokemon.model.PokemonInfoRecord;
+import com.raids.pkmn.pokemon.domain.Pokemon;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -77,7 +77,7 @@ class PokemonDataLoaderTest {
         loader.load();
         loader.refreshFromPokeApi();
 
-        List<PokemonInfoRecord> pokemons = loader.getPokemons();
+        List<Pokemon> pokemons = loader.getPokemons();
         assertThat(pokemons).hasSize(3);
         assertThat(pokemons.get(0)).satisfies(pokemon -> {
             assertThat(pokemon.id()).isEqualTo(1L);

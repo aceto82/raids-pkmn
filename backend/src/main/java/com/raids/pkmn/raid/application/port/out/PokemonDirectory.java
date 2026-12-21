@@ -10,7 +10,7 @@ import java.util.Optional;
  * uso necesita ("directorio de Pokémon" para los sprites del jefe), no la
  * tecnología del catálogo. Implementado por
  * {@link com.raids.pkmn.raid.adapter.out.directory.PokemonDirectoryAdapter}, que delega en
- * {@code PokemonRepository}; {@code RaidService} solo ve esta abstracción y sus
+ * la aplicación de {@code pokemon} ({@code PokemonReadService}); {@code RaidService} solo ve esta abstracción y sus
  * {@link PokemonView}, con el vocabulario de {@code raid} ({@code int bossId}).
  */
 public interface PokemonDirectory {
