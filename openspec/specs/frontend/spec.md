@@ -392,7 +392,7 @@ El sistema SHALL exponer una pantalla `/raids`, accesible desde la navegación p
 - **THEN** existe un enlace de navegación que lleva a la pantalla de raids
 
 ### Requirement: Confirmar y quitar asistencia desde la tarjeta
-El sistema SHALL incluir en cada tarjeta de raid un botón que permita al usuario autenticado confirmar su asistencia y, una vez confirmado, quitarla. La cantidad de confirmados mostrada SHALL actualizarse en tiempo real cuando otros usuarios confirmen o quiten asistencia, sin requerir recargar la pantalla.
+El sistema SHALL incluir en cada tarjeta de raid un botón que permita al usuario autenticado confirmar su asistencia y, una vez confirmado, quitarla. El botón SHALL mostrarse solo con su icono y expresar su acción en texto accesible (tooltip y etiqueta accesible), indicando la acción disponible según el estado. La cantidad de confirmados SHALL mostrarse como una barra de progreso de ancho completo, con el icono de grupo a la izquierda y el botón de confirmar a la derecha, con máximo 20 y color de relleno del primer tipo del jefe; el valor numérico SHALL exponerse solo a asistencias técnicas, sin texto visible del conteo. La hora de la raid SHALL seguir visible en la tarjeta. La cantidad de confirmados mostrada SHALL actualizarse en tiempo real cuando otros usuarios confirmen o quiten asistencia, sin requerir recargar la pantalla.
 
 #### Scenario: Confirmar asistencia desde la tarjeta
 - **WHEN** un usuario pulsa el botón de confirmar en la tarjeta de una raid
@@ -404,10 +404,14 @@ El sistema SHALL incluir en cada tarjeta de raid un botón que permita al usuari
 
 #### Scenario: Confirmación de otro usuario en tiempo real
 - **WHEN** otro usuario confirma asistencia a una raid que está mostrada en la pantalla
-- **THEN** la cantidad de confirmados de esa tarjeta se actualiza sin recargar la página
+- **THEN** la barra de progreso de esa tarjeta se actualiza sin recargar la página
+
+#### Scenario: Progreso de confirmados por encima del máximo
+- **WHEN** la cantidad de confirmados supera el máximo de 20
+- **THEN** la barra se muestra llena sin desbordar la tarjeta
 
 ### Requirement: Modal de mapa al seleccionar una raid
-El sistema SHALL abrir un modal con un mapa centrado en las coordenadas del gimnasio de la raid cuando el usuario haga clic en la tarjeta de la raid. El mapa SHALL usar el mismo mecanismo de incrustación de OpenStreetMap que el formulario. El clic en el botón de confirmar NO SHALL abrir el modal.
+El sistema SHALL abrir un modal con un mapa centrado en las coordenadas del gimnasio de la raid cuando el usuario haga clic en la tarjeta de la raid. El mapa SHALL usar el mismo mecanismo de incrustación de OpenStreetMap que el formulario. El clic en el botón de confirmar o en el botón de copiar NO SHALL abrir el modal.
 
 #### Scenario: Abrir el modal de mapa
 - **WHEN** un usuario hace clic en la tarjeta de una raid (fuera del botón de confirmar)
@@ -416,6 +420,21 @@ El sistema SHALL abrir un modal con un mapa centrado en las coordenadas del gimn
 #### Scenario: Clic en confirmar no abre el modal
 - **WHEN** un usuario pulsa el botón de confirmar asistencia de una tarjeta
 - **THEN** se procesa la confirmación y el modal de mapa no se abre
+
+#### Scenario: Clic en copiar no abre el modal
+- **WHEN** un usuario pulsa el botón de copiar de una tarjeta
+- **THEN** se copia el texto y el modal de mapa no se abre
+
+### Requirement: Copiar el texto formateado de la raid desde la tarjeta
+La tarjeta de raid SHALL incluir un botón de copiar, solo con icono y con su acción expresada en tooltip y etiqueta accesible, que copie al portapapeles el mismo texto formateado para redes sociales que genera el formulario, sin incluir la línea de Mapa; si la raid no tiene nivel, el texto SHALL omitir la línea de nivel. Tras copiar, la app SHALL informar al usuario con un aviso.
+
+#### Scenario: Copiar el texto de una raid
+- **WHEN** un usuario pulsa el botón de copiar de una tarjeta
+- **THEN** el texto formateado de la raid se copia al portapapeles y se muestra un aviso de confirmación
+
+#### Scenario: Copiar una raid sin nivel
+- **WHEN** un usuario pulsa copiar en una raid sin nivel
+- **THEN** el texto copiado no incluye línea de nivel y el resto del formato se mantiene
 
 ### Requirement: Notificaciones de raids nuevas en tiempo real
 El sistema SHALL mantener una conexión al stream de eventos SSE desde que el usuario inicia sesión. Cuando llegue el evento de raid creada: si el usuario está en la pantalla de raids, la app SHALL reflejar la nueva raid en la lista; si está en otra pantalla, SHALL mostrar una notificación. Si llegan varias notificaciones de raids nuevas en una ráfaga corta, la app SHALL mostrar una sola notificación indicando la cantidad de raids convocadas.
@@ -451,15 +470,19 @@ El header SHALL incluir una opción para navegar a la pantalla de inicio (home),
 - **THEN** la app navega a la pantalla de inicio
 
 ### Requirement: Badges de shiny y clima legibles en la tarjeta de raid
-La tarjeta de raid SHALL mostrar el indicador shiny sin un color de fondo que se confunda con el de la tarjeta, y el indicador de clima SHALL mostrar el texto "Potenciado por el clima" junto a un icono de clima.
+La tarjeta de raid SHALL mostrar el indicador shiny solo con su símbolo, el indicador de clima solo con su icono y el indicador de oscuro con el texto reducido a `Osc`; los textos completos (`Shiny`, `Potenciado por el clima`) SHALL expresarse como tooltip y etiqueta accesible, sin texto visible junto a cada indicador.
 
 #### Scenario: Badge shiny legible
 - **WHEN** una raid tiene el jefe shiny
-- **THEN** la tarjeta muestra el indicador shiny con buen contraste sobre la tarjeta
+- **THEN** la tarjeta muestra el indicador shiny solo con su símbolo, con buen contraste sobre la tarjeta y el texto completo accesible
 
 #### Scenario: Badge de clima
 - **WHEN** una raid tiene el clima potenciado
-- **THEN** la tarjeta muestra el texto "Potenciado por el clima" con su icono de clima
+- **THEN** la tarjeta muestra el indicador de clima solo con su icono, con el texto completo accesible
+
+#### Scenario: Badge de oscuro abreviado
+- **WHEN** una raid tiene el jefe oscuro
+- **THEN** la tarjeta muestra el indicador con el texto abreviado `Osc`
 
 ### Requirement: Eliminación de la raid por su creador
 El backend SHALL indicar en cada raid si el usuario actual puede eliminarla (`canDelete`, verdadero solo para quien la creó). La tarjeta de raid SHALL mostrar un control de eliminación únicamente cuando el usuario actual sea el creador; al eliminarlo, la raid SHALL desaparecer de la lista sin recargar, y si el backend falla la app SHALL restaurar la tarjeta y mostrar un aviso.
