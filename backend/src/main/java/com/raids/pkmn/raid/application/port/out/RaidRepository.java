@@ -1,0 +1,42 @@
+package com.raids.pkmn.raid.application.port.out;
+
+import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.raids.pkmn.raid.domain.Raid;
+
+/**
+ * Puerto de salida de la aplicación hacia la persistencia de raids: capacidad
+ * que los casos de uso necesitan, sin tecnología de persistencia. Implementado
+ * por {@code RaidRepositoryAdapter} en {@code adapter/out/persistence} sobre el
+ * repositorio Spring Data.
+ */
+public interface RaidRepository {
+
+    /** Raid con el identificador dado, si existe. */
+    Optional<Raid> findById(UUID id);
+
+    /** Persiste una raid nueva o existente y devuelve la entidad guardada. */
+    Raid save(Raid raid);
+
+    /** Elimina la raid dada. */
+    void delete(Raid raid);
+
+    /** Elimina todas las raids con los identificadores dados. */
+    void deleteAllById(Collection<UUID> ids);
+
+    /**
+     * Raids cuya hora establecida es posterior a {@code cutoff}, paginadas y
+     * ordenadas por hora ascendente (empate por id), para el listado de activas.
+     */
+    RaidPage<Raid> findByRaidTimeAfter(OffsetDateTime cutoff, int page, int size);
+
+    /** Cantidad de raids de {@code createdBy} con hora posterior a {@code cutoff}. */
+    long countByCreatedByAndRaidTimeAfter(String createdBy, OffsetDateTime cutoff);
+
+    /** Raids cuya hora establecida ocurrió antes de {@code cutoff} (limpieza de retención). */
+    List<Raid> findByRaidTimeBefore(OffsetDateTime cutoff);
+}
