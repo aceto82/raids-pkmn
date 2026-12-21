@@ -1,15 +1,22 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatRippleModule } from '@angular/material/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { POKEMON_TYPE_COLORS } from '@shared/utils/pokemon-type-colors';
 import type { Raid } from '@features/raids/models/raid';
 import { TypePillComponent } from '@shared/ui/type-pill/type-pill.component';
+import { FormatService } from '@features/raid-form/format.service';
+import type { RaidFormData } from '@features/raid-form/models/raid-form';
+
+/** Máximo de confirmados que representa la barra de progreso de la tarjeta. */
+export const MAX_CONFIRMED = 20;
 
 /**
  * Tarjeta de raid del listado (change extract-frontend-subcomponents): combina
@@ -21,6 +28,8 @@ import { TypePillComponent } from '@shared/ui/type-pill/type-pill.component';
  * haga `stopPropagation`). La hora se formatea con `DatePipe` (formato 12h
  * `h:mm a`, idéntico al método `formatTime` que reemplaza); el locale `es` no
  * está registrado en la app y CLDR renderizaría "p. m." en vez de "PM".
+ * La copia del texto para redes se hace dentro de la tarjeta (como en
+ * `gym-card`), con `stopPropagation()` para no abrir el modal de mapa.
  */
 @Component({
   selector: 'app-raid-card',
@@ -50,15 +59,18 @@ import { TypePillComponent } from '@shared/ui/type-pill/type-pill.component';
           <div class="raid-boss-title">
             <h2 class="raid-boss-name">{{ raid().bossName }}</h2>
             @if (raid().bossShiny) {
-              <span class="badge badge-shiny">✨ Shiny</span>
+              <span class="badge badge-shiny" matTooltip="Shiny" aria-label="Shiny">✨</span>
             }
             @if (raid().bossDark) {
-              <span class="badge">Oscuro</span>
+              <span class="badge" matTooltip="Oscuro" aria-label="Oscuro">Osc</span>
             }
             @if (raid().weatherBoosted) {
-              <span class="badge badge-weather">
+              <span
+                class="badge badge-weather"
+                matTooltip="Potenciado por el clima"
+                aria-label="Potenciado por el clima"
+              >
                 <img class="badge-icon" src="assets/weather-boost.svg" alt="" aria-hidden="true" />
-                Potenciado por el clima
               </span>
             }
           </div>
@@ -90,39 +102,66 @@ import { TypePillComponent } from '@shared/ui/type-pill/type-pill.component';
       </div>
 
       <div class="raid-footer">
-        <div class="raid-meta">
+        <div class="raid-footer-top">
           <span class="meta-item">
             <mat-icon class="meta-icon" aria-hidden="true">schedule</mat-icon>
             {{ raid().raidTime | date: 'h:mm a' }}
           </span>
-          <span class="meta-item raid-count">
-            <mat-icon class="meta-icon" aria-hidden="true">group</mat-icon>
-            {{ raid().confirmedCount }} confirmados
-          </span>
-        </div>
-        <div class="raid-footer-actions">
-          @if (raid().canDelete) {
+          <div class="raid-footer-actions">
             <button
               mat-icon-button
               type="button"
-              class="delete-button"
-              matTooltip="Eliminar raid"
-              aria-label="Eliminar raid"
-              (click)="delete.emit({ raid: raid(), event: $event })"
+              class="copy-button"
+              matTooltip="Copiar"
+              aria-label="Copiar"
+              (click)="copy(); $event.stopPropagation()"
             >
-              <mat-icon>delete</mat-icon>
+              <mat-icon>content_copy</mat-icon>
             </button>
-          }
+            @if (raid().canDelete) {
+              <button
+                mat-icon-button
+                type="button"
+                class="delete-button"
+                matTooltip="Eliminar raid"
+                aria-label="Eliminar raid"
+                (click)="delete.emit({ raid: raid(), event: $event })"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            }
+          </div>
+        </div>
+        <div class="raid-progress-row">
+          <mat-icon class="meta-icon" aria-hidden="true">group</mat-icon>
+          <div
+            class="progress-track"
+            role="progressbar"
+            aria-valuemin="0"
+            [attr.aria-valuemax]="maxConfirmed"
+            [attr.aria-valuenow]="raid().confirmedCount"
+            [attr.aria-valuetext]="confirmedText()"
+            [attr.aria-label]="confirmedText()"
+          >
+            <div
+              class="progress-fill"
+              [style.width.%]="progressPercent()"
+              [style.background]="bossTint()"
+            ></div>
+          </div>
           <button
-            mat-stroked-button
+            mat-icon-button
             type="button"
             class="confirm-button"
             [class.confirmed]="raid().confirmedByMe"
-            (click)="toggleConfirm.emit({ raid: raid(), event: $event })"
+            [matTooltip]="raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'"
+            [attr.aria-label]="
+              raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'
+            "
             [attr.aria-pressed]="raid().confirmedByMe"
+            (click)="toggleConfirm.emit({ raid: raid(), event: $event })"
           >
             <mat-icon>{{ raid().confirmedByMe ? 'remove_circle' : 'add_circle' }}</mat-icon>
-            {{ raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia' }}
           </button>
         </div>
       </div>
@@ -260,17 +299,22 @@ import { TypePillComponent } from '@shared/ui/type-pill/type-pill.component';
 
     .raid-footer {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      flex-direction: column;
       gap: 8px;
       border-top: 1px solid var(--rp-outline);
       padding-top: 12px;
+    }
+    .raid-footer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
       flex-wrap: wrap;
     }
-    .raid-meta {
+    .raid-progress-row {
       display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
     .meta-item {
       display: inline-flex;
@@ -284,30 +328,46 @@ import { TypePillComponent } from '@shared/ui/type-pill/type-pill.component';
       width: 18px;
       height: 18px;
     }
-    .confirm-button {
+    .progress-track {
+      flex: 1;
+      min-width: 0;
+      height: 8px;
       border-radius: var(--rp-radius-pill);
-      white-space: nowrap;
+      background: var(--rp-surface-strong);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: inherit;
+      transition: width 0.2s ease;
     }
     .confirm-button.confirmed {
-      border-color: var(--rp-accent);
       color: var(--rp-accent);
+      background: color-mix(in srgb, var(--rp-accent) 14%, transparent);
     }
     .raid-footer-actions {
       display: flex;
       align-items: center;
       gap: 4px;
     }
+    .copy-button,
     .delete-button {
       opacity: 0.7;
     }
+    .copy-button:hover,
     .delete-button:hover {
       opacity: 1;
+    }
+    .delete-button:hover {
       color: #e5484d;
     }
   `,
 })
 export class RaidCardComponent {
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly clipboard = inject(Clipboard);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly formatService = inject(FormatService);
 
   /** Raid a representar; el caller la pasa tal cual viene del listado. */
   readonly raid = input.required<Raid>();
@@ -319,6 +379,9 @@ export class RaidCardComponent {
   /** Clic en confirmar/quitar confirmación; igual que `delete` con `$event`. */
   readonly toggleConfirm = output<{ raid: Raid; event: Event }>();
 
+  /** Máximo de la barra de progreso, expuesto al template. */
+  readonly maxConfirmed = MAX_CONFIRMED;
+
   /** Tinte de la card: color del primer tipo del jefe. */
   readonly bossTint = computed(() => this.colorOf(this.firstType()));
 
@@ -327,6 +390,16 @@ export class RaidCardComponent {
     const type = this.firstType();
     return type ? this.colorOf(type) : 'var(--rp-surface-strong)';
   });
+
+  /** Porcentaje de la barra (0–100), clampado al máximo para no desbordar. */
+  readonly progressPercent = computed(() =>
+    Math.min(100, (this.raid().confirmedCount / MAX_CONFIRMED) * 100),
+  );
+
+  /** Texto accesible del progreso, expuesto solo a asistencias técnicas. */
+  readonly confirmedText = computed(
+    () => `${this.raid().confirmedCount} de ${MAX_CONFIRMED} confirmados`,
+  );
 
   private firstType(): string {
     return this.raid().bossTypes[0] ?? '';
@@ -348,4 +421,32 @@ export class RaidCardComponent {
     const url = raid.bossShiny ? raid.sprites?.front_shiny : raid.sprites?.front_default;
     return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
   });
+
+  /**
+   * Copia al portapapeles el texto formateado para redes sociales, reutilizando
+   * el formato del formulario (`FormatService`) sin línea de Mapa; si la raid
+   * no trae nivel, el texto omite la línea de nivel.
+   */
+  copy(): void {
+    const raid = this.raid();
+    const date = new Date(raid.raidTime);
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    const data: RaidFormData = {
+      bossId: raid.bossId,
+      bossName: raid.bossName,
+      bossTypes: raid.bossTypes,
+      bossShiny: raid.bossShiny,
+      bossDark: raid.bossDark,
+      levelId: raid.level?.id ?? '',
+      gymColor: raid.gymColor,
+      weatherBoosted: raid.weatherBoosted,
+      round: raid.round,
+      mapUrl: false,
+      time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+      confirmed: raid.confirmedCount,
+    };
+    const text = this.formatService.buildFormat(data, raid.gym, raid.level);
+    this.clipboard.copy(text);
+    this.snackBar.open('Texto copiado al portapapeles', 'Cerrar', { duration: 5000 });
+  }
 }

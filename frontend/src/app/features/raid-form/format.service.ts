@@ -26,11 +26,13 @@ export class FormatService {
   /**
    * Construye el texto completo de la raid.
    */
-  buildFormat(data: RaidFormData, gym: Gym, level: Level): string {
+  buildFormat(data: RaidFormData, gym: Gym, level: Level | null): string {
     const lines: string[] = [];
 
     lines.push(`*RAID POKEMON GO ${gym.city.toUpperCase()}*`);
-    lines.push(`Nivel: ${level.description}`);
+    if (level) {
+      lines.push(`Nivel: ${level.description}`);
+    }
     lines.push(this.buildBossLine(data));
     lines.push(`Lugar: ${gym.address}`);
     lines.push(`Gimnasio: ${gym.name} ${GYM_COLOR_EMOJI[data.gymColor]}`);
