@@ -23,6 +23,16 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 - **Frontend:** Angular 22 (zoneless, componentes standalone, signals y `httpResource`), gestionado con pnpm.
 - **Infraestructura de desarrollo:** PostgreSQL 18 y Keycloak 26.8 vía Docker Compose.
 
+## Diseño
+
+El lenguaje visual del frontend no es original: parte de referencias de Figma consultadas durante el desarrollo, reinterpretadas y adaptadas a la app (no son copias pixel-perfect). Las fuentes utilizadas fueron:
+
+- **Fractal Glassmorphism** (header con blur y gradientes) y las páginas web de **Raycast** (estructura de navegación, buscador, grillas de tarjetas y formulario oscuro): base del tema oscuro y de componentes como el buscador de gimnasios, el paginador y el login de Keycloak.
+- **Card de extensión de Raycast** (nodo `3003:974`): estructura de las tarjetas de gimnasio.
+- **Diseño de Pokédex de la comunidad** (nodo `679-12481`) y la lámina `tipos.svg` (`docs/`): card del jefe de raid, pills de tipos con sus iconos y etiquetas en español.
+
+Las decisiones de adaptación (qué partes se tomaron y qué se omitió, por ejemplo el icono de favorito de la card del jefe) están documentadas en los cambios archivados de `openspec/changes/archive/`.
+
 ## Estructura del repositorio
 
 ```
