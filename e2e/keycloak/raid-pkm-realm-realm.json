@@ -1,6 +1,7 @@
 {
   "realm": "raid-pkm-realm",
   "enabled": true,
+  "loginTheme": "raids-pkmn",
   "clients": [
     {
       "clientId": "raids-pkmn-backend",

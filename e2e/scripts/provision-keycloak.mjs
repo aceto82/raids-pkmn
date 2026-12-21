@@ -1,7 +1,8 @@
 // Provisioning de identidades E2E sobre la Admin REST de Keycloak.
 //
-// Crea (o actualiza) los dos usuarios de prueba y fija el secret del cliente del
-// backend, todo a partir de variables de entorno. Los secretos NUNCA se versionan:
+// Crea (o actualiza) los dos usuarios de prueba, fija el secret del cliente del
+// backend y el loginTheme del realm, todo a partir de variables de entorno. Los
+// secretos NUNCA se versionan:
 // se leen de process.env o de e2e/.env.e2e (gitignoreado, ver .env.e2e.example).
 //
 // Uso:
@@ -28,6 +29,11 @@ const DEFAULTS = {
   KEYCLOAK_ADMIN: "admin",
   KEYCLOAK_CLIENT_ID: "raids-pkmn-backend",
 };
+
+// Login theme personalizado (keycloak-themes/raids-pkmn): oculta el título del
+// realm en la página de login. El export del realm ya lo declara para el primer
+// arranque; este script lo fija también sobre datos existentes (ver paso 1b).
+const LOGIN_THEME = "raids-pkmn";
 
 // Variables obligatorias: sin ellas el provisioning no puede ejecutarse.
 const REQUIRED = [
@@ -139,6 +145,20 @@ async function provisionKeycloak(env = loadEnv()) {
       `El realm '${config.realm}' no existe en Keycloak (${config.baseUrl}). ` +
         `Arranca el stack con docker compose up -d (el servicio keycloak importa el realm de e2e/keycloak).`,
     );
+  }
+
+  // 1b. Fijar el loginTheme del realm. El --import-realm no reaplica cambios
+  // sobre datos existentes, así que este paso cubre bases ya creadas. Se lee la
+  // representación actual y se reenvía completa, cambiando solo loginTheme.
+  const realmRep = await admin(`/admin/realms/${encodeURIComponent(config.realm)}`).then((r) =>
+    r.json(),
+  );
+  if (realmRep.loginTheme !== LOGIN_THEME) {
+    await admin(`/admin/realms/${encodeURIComponent(config.realm)}`, {
+      method: "PUT",
+      body: { ...realmRep, loginTheme: LOGIN_THEME },
+    });
+    console.log(`✓ loginTheme '${LOGIN_THEME}' fijado en el realm '${config.realm}'.`);
   }
 
   // 2. Fijar el secret del cliente del backend (el export no lo contiene).
