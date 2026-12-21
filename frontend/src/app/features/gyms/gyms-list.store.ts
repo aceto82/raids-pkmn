@@ -12,6 +12,8 @@ import type { Gym } from '@features/gyms/models/gym';
 export interface GymsListState {
   /** Término de búsqueda activo en el listado. */
   search: string;
+  /** Ciudad activa en el listado; cadena vacía = sin filtro. */
+  city: string;
   /** Página actual del paginador (0-indexed). */
   page: number;
   /** Gimnasios de la página actual. */
@@ -26,6 +28,7 @@ export interface GymsListState {
 
 const initialState: GymsListState = {
   search: '',
+  city: '',
   page: 0,
   gyms: [],
   totalPages: 0,
@@ -43,6 +46,14 @@ export const GymsListStore = signalStore(
      */
     setSearch(search: string): void {
       patchState(store, { search, page: 0 });
+    },
+
+    /**
+     * Guarda la ciudad activa y resetea la paginación a la página 0
+     * (requisito "Cambio de ciudad reinicia la paginación").
+     */
+    setCity(city: string): void {
+      patchState(store, { city, page: 0 });
     },
 
     /**

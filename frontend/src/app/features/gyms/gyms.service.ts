@@ -28,4 +28,12 @@ export class GymsService {
     }
     return { url: `${this.baseUrl}/api/v1/gyms`, params };
   }
+
+  /**
+   * Ciudades distintas del catálogo de gimnasios, ordenadas alfabéticamente
+   * (change add-city-catalog-and-filters).
+   */
+  listCitiesRequest(): HttpResourceRequest {
+    return { url: `${this.baseUrl}/api/v1/gyms/cities` };
+  }
 }
