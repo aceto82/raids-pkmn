@@ -1,4 +1,4 @@
-package com.raids.pkmn.pokemon.data;
+package com.raids.pkmn.pokemon.adapter.out.catalog;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,8 +24,10 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import com.raids.pkmn.pokemon.model.PokemonInfoRecord;
-import com.raids.pkmn.pokemon.model.PokemonSprites;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import com.raids.pkmn.pokemon.domain.Pokemon;
+import com.raids.pkmn.pokemon.domain.PokemonSprites;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -59,7 +61,7 @@ public class PokemonDataLoader {
     private final boolean refreshOnStartup;
 
     /** Catálogo en memoria; {@code volatile} para que el refresco asíncrono lo reemplace de forma atómica. */
-    private volatile List<PokemonInfoRecord> pokemons;
+    private volatile List<Pokemon> pokemons;
     private Map<Long, List<String>> typesById = Map.of();
 
     @Autowired
@@ -111,7 +113,7 @@ public class PokemonDataLoader {
      * (@PostConstruct); el refresco asíncrono lo reemplaza de forma atómica cuando la
      * PokeAPI responde.
      */
-    public List<PokemonInfoRecord> getPokemons() {
+    public List<Pokemon> getPokemons() {
         return pokemons;
     }
 
@@ -122,7 +124,7 @@ public class PokemonDataLoader {
      */
     void refreshFromPokeApi() {
         try {
-            List<PokemonInfoRecord> fetched = fetchFromPokeApi();
+            List<Pokemon> fetched = fetchFromPokeApi();
             this.pokemons = fetched;
             log.info("Catálogo de Pokémon refrescado desde PokeAPI: {} registros", fetched.size());
         } catch (RuntimeException e) {
@@ -148,8 +150,8 @@ public class PokemonDataLoader {
         Thread.ofVirtual().name("pokemon-catalog-refresh").start(this::refreshFromPokeApi);
     }
 
-    private List<PokemonInfoRecord> fetchFromPokeApi() {
-        List<PokemonInfoRecord> result = new ArrayList<>();
+    private List<Pokemon> fetchFromPokeApi() {
+        List<Pokemon> result = new ArrayList<>();
         int offset = 0;
         while (true) {
             PokeApiPage page = restClient.get()
@@ -173,12 +175,12 @@ public class PokemonDataLoader {
         return List.copyOf(result);
     }
 
-    private PokemonInfoRecord toPokemonInfo(PokeApiRef ref) {
+    private Pokemon toPokemonInfo(PokeApiRef ref) {
         Long id = extractId(ref.url());
         String frontDefault = SPRITES_BASE_URL + id + ".png";
         String frontShiny = SPRITES_BASE_URL + "shiny/" + id + ".png";
         List<String> types = this.typesById.getOrDefault(id, List.of());
-        return new PokemonInfoRecord(id, ref.name(), types, frontDefault, new PokemonSprites(frontDefault, frontShiny));
+        return new Pokemon(id, ref.name(), types, frontDefault, new PokemonSprites(frontDefault, frontShiny));
     }
 
     /**
@@ -207,15 +209,31 @@ public class PokemonDataLoader {
         return Long.valueOf(matcher.group(1));
     }
 
-    private List<PokemonInfoRecord> loadSnapshot() {
+    private List<Pokemon> loadSnapshot() {
         Resource resource = resourceLoader.getResource(resourceLocation);
         try (InputStream inputStream = resource.getInputStream()) {
-            List<PokemonInfoRecord> loaded = objectMapper.readValue(inputStream, new TypeReference<>() {
+            List<SnapshotPokemon> loaded = objectMapper.readValue(inputStream, new TypeReference<>() {
             });
-            return List.copyOf(loaded);
+            return loaded.stream().map(this::toPokemon).toList();
         } catch (IOException e) {
             throw new IllegalStateException("No se pudo cargar el snapshot de Pokémon: " + resourceLocation, e);
         }
+    }
+
+    private Pokemon toPokemon(SnapshotPokemon snapshot) {
+        PokemonSprites sprites = snapshot.sprites() == null
+                ? null
+                : new PokemonSprites(snapshot.sprites().frontDefault(), snapshot.sprites().frontShiny());
+        return new Pokemon(snapshot.id(), snapshot.name(), snapshot.types(), snapshot.spriteUrl(), sprites);
+    }
+
+    /** Forma JSON del snapshot empaquetado; se mapea a dominio en {@link #toPokemon}. */
+    record SnapshotPokemon(Long id, String name, List<String> types, String spriteUrl, SnapshotSprites sprites) {
+    }
+
+    record SnapshotSprites(
+            @JsonProperty("front_default") String frontDefault,
+            @JsonProperty("front_shiny") String frontShiny) {
     }
 
     record PokeApiPage(String next, List<PokeApiRef> results) {

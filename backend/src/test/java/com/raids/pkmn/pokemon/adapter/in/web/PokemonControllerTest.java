@@ -1,4 +1,4 @@
-package com.raids.pkmn.pokemon.web;
+package com.raids.pkmn.pokemon.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.greaterThan;
@@ -20,7 +20,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 
-import com.raids.pkmn.pokemon.web.PokemonController;
 
 /**
  * Tests de integración de {@link PokemonController}: listado, búsqueda, detalle,

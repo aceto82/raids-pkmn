@@ -1,4 +1,4 @@
-package com.raids.pkmn.pokemon.exception;
+package com.raids.pkmn.pokemon.domain.exception;
 
 /**
  * Excepción lanzada cuando un Pokémon no existe.

@@ -15,56 +15,53 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.raids.pkmn.pokemon.model.PokemonInfoRecord;
-import com.raids.pkmn.pokemon.model.PokemonSprites;
-import com.raids.pkmn.pokemon.repository.PokemonRepository;
+import com.raids.pkmn.pokemon.application.PokemonDetailView;
+import com.raids.pkmn.pokemon.application.PokemonReadService;
 import com.raids.pkmn.raid.application.port.out.PokemonView;
 
 /**
- * Tests unitarios de {@link PokemonDirectoryAdapter} (change decouple-raid-service,
- * nivel N2): traducción del vocabulario de {@code raid} ({@code int bossId}) al
- * {@code Long} del catálogo y mapeo {@code PokemonInfoRecord} → {@link PokemonView},
- * incluyendo el caso de Pokémon sin sprites.
+ * Tests unitarios de {@link PokemonDirectoryAdapter}: traducción del vocabulario
+ * de {@code raid} ({@code int bossId}) al {@code Long} del catálogo y mapeo
+ * {@code PokemonDetailView} → {@link PokemonView}, incluyendo el caso de Pokémon
+ * sin sprites.
  */
 @ExtendWith(MockitoExtension.class)
 class PokemonDirectoryAdapterTest {
 
-    private static final PokemonSprites SPRITES =
-            new PokemonSprites("https://sprite/front.png", "https://sprite/shiny.png");
-
     @Mock
-    private PokemonRepository pokemonRepository;
+    private PokemonReadService pokemonReadService;
 
     @InjectMocks
     private PokemonDirectoryAdapter adapter;
 
-    private PokemonInfoRecord pokemon(long id, PokemonSprites sprites) {
-        return new PokemonInfoRecord(id, "mewtwo", List.of("psychic"), "https://sprite/front.png", sprites);
+    private PokemonDetailView pokemon(long id, String frontDefault, String frontShiny) {
+        return new PokemonDetailView(id, "mewtwo", List.of("psychic"), frontDefault, frontShiny);
     }
 
     @Test
     void findByIdConvertsBossIdToLongAndMapsSprites() {
-        when(pokemonRepository.findById(150L)).thenReturn(Optional.of(pokemon(150L, SPRITES)));
+        when(pokemonReadService.findById(150L)).thenReturn(Optional.of(pokemon(150L, "https://sprite/front.png", "https://sprite/shiny.png")));
 
         Optional<PokemonView> result = adapter.findById(150);
 
         assertThat(result).isPresent();
         assertThat(result.get().frontDefault()).isEqualTo("https://sprite/front.png");
         assertThat(result.get().frontShiny()).isEqualTo("https://sprite/shiny.png");
-        verify(pokemonRepository).findById(150L);
+        verify(pokemonReadService).findById(150L);
     }
 
     @Test
     void findByIdReturnsEmptyWhenMissing() {
-        when(pokemonRepository.findById(999999L)).thenReturn(Optional.empty());
+        when(pokemonReadService.findById(999999L)).thenReturn(Optional.empty());
 
         assertThat(adapter.findById(999999)).isEmpty();
     }
 
     @Test
     void findAllByIdsConvertsIdsToLongAndKeysBackToInteger() {
-        when(pokemonRepository.findAllByIds(List.of(150L, 25L)))
-                .thenReturn(Map.of(150L, pokemon(150L, SPRITES), 25L, pokemon(25L, SPRITES)));
+        when(pokemonReadService.findAllByIds(List.of(150L, 25L)))
+                .thenReturn(Map.of(150L, pokemon(150L, "https://sprite/front.png", "https://sprite/shiny.png"),
+                        25L, pokemon(25L, "https://sprite/front.png", "https://sprite/shiny.png")));
 
         Map<Integer, PokemonView> result = adapter.findAllByIds(List.of(150, 25));
 
@@ -72,14 +69,14 @@ class PokemonDirectoryAdapterTest {
         assertThat(result.get(150).frontShiny()).isEqualTo("https://sprite/shiny.png");
         // El adapter traduce el vocabulario de raid (int) al del catálogo (Long).
         ArgumentCaptor<List<Long>> ids = ArgumentCaptor.forClass(List.class);
-        verify(pokemonRepository).findAllByIds(ids.capture());
+        verify(pokemonReadService).findAllByIds(ids.capture());
         assertThat(ids.getValue()).containsExactly(150L, 25L);
     }
 
     @Test
     void findAllByIdsSkipsMissingIds() {
-        when(pokemonRepository.findAllByIds(List.of(150L, 999999L)))
-                .thenReturn(Map.of(150L, pokemon(150L, SPRITES)));
+        when(pokemonReadService.findAllByIds(List.of(150L, 999999L)))
+                .thenReturn(Map.of(150L, pokemon(150L, "https://sprite/front.png", "https://sprite/shiny.png")));
 
         Map<Integer, PokemonView> result = adapter.findAllByIds(List.of(150, 999999));
 
@@ -88,8 +85,8 @@ class PokemonDirectoryAdapterTest {
 
     @Test
     void findAllByIdsMapsPokemonWithoutSpritesToNullFields() {
-        when(pokemonRepository.findAllByIds(List.of(150L)))
-                .thenReturn(Map.of(150L, pokemon(150L, null)));
+        when(pokemonReadService.findAllByIds(List.of(150L)))
+                .thenReturn(Map.of(150L, pokemon(150L, null, null)));
 
         Map<Integer, PokemonView> result = adapter.findAllByIds(List.of(150));
 
@@ -100,7 +97,7 @@ class PokemonDirectoryAdapterTest {
 
     @Test
     void findAllByIdsWithEmptyCollectionReturnsEmptyMap() {
-        when(pokemonRepository.findAllByIds(List.of())).thenReturn(Map.of());
+        when(pokemonReadService.findAllByIds(List.of())).thenReturn(Map.of());
 
         assertThat(adapter.findAllByIds(List.of())).isEmpty();
     }

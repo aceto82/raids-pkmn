@@ -1,17 +1,15 @@
-package com.raids.pkmn.pokemon.web;
+package com.raids.pkmn.pokemon.adapter.in.web;
 
 import jakarta.validation.constraints.Min;
 
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.validation.annotation.Validated;
 
-import com.raids.pkmn.pokemon.response.PokemonPageResponse;
-import com.raids.pkmn.pokemon.response.PokemonResponse;
-import com.raids.pkmn.pokemon.service.PokemonService;
+import com.raids.pkmn.pokemon.application.PokemonReadService;
 import com.raids.pkmn.shared.web.Pagination;
 
 /**
@@ -24,10 +22,10 @@ public class PokemonController {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
 
-    private final PokemonService pokemonService;
+    private final PokemonReadService pokemonReadService;
 
-    public PokemonController(PokemonService pokemonService) {
-        this.pokemonService = pokemonService;
+    public PokemonController(PokemonReadService pokemonReadService) {
+        this.pokemonReadService = pokemonReadService;
     }
 
     /**
@@ -42,8 +40,8 @@ public class PokemonController {
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(0) int size) {
 
-        return PokemonPageResponse.from(
-                pokemonService.search(search, page, Math.min(size, Pagination.MAX_PAGE_SIZE)));
+        return PokemonResponseAssembler.toPageResponse(
+                pokemonReadService.search(search, page, Math.min(size, Pagination.MAX_PAGE_SIZE)));
     }
 
     /**
@@ -51,6 +49,6 @@ public class PokemonController {
      */
     @GetMapping("/{id}")
     public PokemonResponse getPokemon(@PathVariable Long id) {
-        return PokemonResponse.from(pokemonService.getPokemon(id));
+        return PokemonResponseAssembler.toResponse(pokemonReadService.getPokemon(id));
     }
 }
