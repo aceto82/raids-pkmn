@@ -37,6 +37,10 @@ services:
       - 8181
     volumes:
       - ./e2e/keycloak:/opt/keycloak/data/import:ro
+      # Login theme personalizado (raids-pkmn): hereda de keycloak y oculta el
+      # título del realm. En modo `start` los temas se cachean: tras cambiar
+      # el tema, reiniciar el contenedor.
+      - ./keycloak-themes:/opt/keycloak/themes:ro
     depends_on:
       db-keycloak:
         condition: service_healthy
