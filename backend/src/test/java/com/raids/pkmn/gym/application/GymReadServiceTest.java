@@ -108,4 +108,20 @@ class GymReadServiceTest {
 
         assertThat(gymReadService.exists(GYM_ID)).isTrue();
     }
+
+    @Test
+    void listCitiesDelegatesToPort() {
+        when(gymRepository.findCities()).thenReturn(List.of("Barrancabermeja", "Bucaramanga"));
+
+        assertThat(gymReadService.listCities()).containsExactly("Barrancabermeja", "Bucaramanga");
+        verify(gymRepository).findCities();
+    }
+
+    @Test
+    void findIdsByCityDelegatesToPort() {
+        when(gymRepository.findIdsByCity("Barrancabermeja")).thenReturn(List.of(GYM_ID));
+
+        assertThat(gymReadService.findIdsByCity("Barrancabermeja")).containsExactly(GYM_ID);
+        verify(gymRepository).findIdsByCity("Barrancabermeja");
+    }
 }

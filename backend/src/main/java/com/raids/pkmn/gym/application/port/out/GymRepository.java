@@ -1,6 +1,7 @@
 package com.raids.pkmn.gym.application.port.out;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,4 +36,10 @@ public interface GymRepository {
 
     /** Indica si existe un gimnasio con el identificador dado. */
     boolean exists(UUID id);
+
+    /** Ciudades distintas presentes en el catálogo, ordenadas alfabéticamente. */
+    List<String> findCities();
+
+    /** Identificadores de los gimnasios de la ciudad dada (coincidencia exacta). */
+    List<UUID> findIdsByCity(String city);
 }

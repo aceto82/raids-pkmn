@@ -34,6 +34,14 @@ public interface RaidRepository {
      */
     RaidPage<Raid> findByRaidTimeAfter(OffsetDateTime cutoff, int page, int size);
 
+    /**
+     * Como {@link #findByRaidTimeAfter}, restringido a los gimnasios dados: el
+     * filtrado se aplica antes de paginar, de modo que los metadatos reflejen
+     * únicamente el subconjunto filtrado.
+     */
+    RaidPage<Raid> findByRaidTimeAfterAndGymIdIn(OffsetDateTime cutoff, Collection<UUID> gymIds,
+                                                 int page, int size);
+
     /** Cantidad de raids de {@code createdBy} con hora posterior a {@code cutoff}. */
     long countByCreatedByAndRaidTimeAfter(String createdBy, OffsetDateTime cutoff);
 

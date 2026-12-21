@@ -129,4 +129,20 @@ class GymRepositoryAdapterTest {
 
         assertThat(adapter.exists(GYM_ID)).isTrue();
     }
+
+    @Test
+    void findCitiesDelegatesToRepository() {
+        when(gymJpaRepository.findCities()).thenReturn(List.of("Barrancabermeja", "Bucaramanga"));
+
+        assertThat(adapter.findCities()).containsExactly("Barrancabermeja", "Bucaramanga");
+        verify(gymJpaRepository).findCities();
+    }
+
+    @Test
+    void findIdsByCityDelegatesToRepository() {
+        when(gymJpaRepository.findIdsByCity("Barrancabermeja")).thenReturn(List.of(GYM_ID));
+
+        assertThat(adapter.findIdsByCity("Barrancabermeja")).containsExactly(GYM_ID);
+        verify(gymJpaRepository).findIdsByCity("Barrancabermeja");
+    }
 }

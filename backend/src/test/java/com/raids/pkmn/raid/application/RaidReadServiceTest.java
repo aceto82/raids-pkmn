@@ -137,6 +137,40 @@ class RaidReadServiceTest {
         assertThat(cutoff.getValue()).isBetween(now.minusMinutes(21), now.minusMinutes(19));
     }
 
+    @Test
+    void listActiveWithCityQueriesOnlyGymsOfThatCity() {
+        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusMinutes(30), "ana");
+        when(gymDirectory.findIdsByCity("Barrancabermeja")).thenReturn(List.of(GYM_ID));
+        when(raidRepository.findByRaidTimeAfterAndGymIdIn(
+                any(OffsetDateTime.class), eq(List.of(GYM_ID)), eq(0), eq(8)))
+                .thenReturn(new RaidPage<>(List.of(raid), 0, 8, 1, 1));
+        when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of());
+        when(confirmationRepository.findByRaidIdInAndUsername(anyList(), eq(USER)))
+                .thenReturn(List.of());
+        when(gymDirectory.findAllByIds(any())).thenReturn(Map.of(GYM_ID, gym()));
+        when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
+        when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
+
+        RaidPage<RaidDetailView> result = readService.listActive(USER, "Barrancabermeja", 0, 8);
+
+        assertThat(result.content()).hasSize(1);
+        assertThat(result.totalElements()).isEqualTo(1);
+        verify(raidRepository, never()).findByRaidTimeAfter(any(OffsetDateTime.class), eq(0), eq(8));
+    }
+
+    @Test
+    void listActiveWithCityWithoutGymsReturnsEmptyPageWithoutQueryingRaids() {
+        when(gymDirectory.findIdsByCity("Ciudad Fantasma")).thenReturn(List.of());
+
+        RaidPage<RaidDetailView> result = readService.listActive(USER, "Ciudad Fantasma", 0, 8);
+
+        assertThat(result.content()).isEmpty();
+        assertThat(result.totalElements()).isZero();
+        assertThat(result.page()).isZero();
+        assertThat(result.size()).isEqualTo(8);
+        verifyNoInteractions(raidRepository);
+    }
+
     // --- 2.3 confirmación por usuario ---
 
 }

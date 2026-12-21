@@ -1,6 +1,7 @@
 package com.raids.pkmn.raid.adapter.out.persistence;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,6 +26,16 @@ public interface RaidJpaRepository extends JpaRepository<Raid, UUID> {
      */
     @Query("select r from Raid r where r.raidTime > :cutoff order by r.raidTime asc, r.id asc")
     Page<Raid> findByRaidTimeAfter(@Param("cutoff") OffsetDateTime cutoff, Pageable pageable);
+
+    /**
+     * Como {@link #findByRaidTimeAfter}, restringido a los gimnasios dados
+     * (filtrado por ciudad resuelto en {@code GymDirectory} antes de paginar).
+     */
+    @Query("select r from Raid r where r.raidTime > :cutoff and r.gymId in :gymIds "
+            + "order by r.raidTime asc, r.id asc")
+    Page<Raid> findByRaidTimeAfterAndGymIdIn(@Param("cutoff") OffsetDateTime cutoff,
+                                             @Param("gymIds") Collection<UUID> gymIds,
+                                             Pageable pageable);
 
     /**
      * Número de raids activas del usuario {@code createdBy} (hora establecida

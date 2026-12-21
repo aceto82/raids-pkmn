@@ -58,9 +58,29 @@ public class RaidReadService {
      */
     @Transactional(readOnly = true)
     public RaidPage<RaidDetailView> listActive(String username, int page, int size) {
+        return listActive(username, null, page, size);
+    }
+
+    /**
+     * Como {@link #listActive(String, int, int)}, restringido opcionalmente a las
+     * raids cuyo gimnasio pertenece a {@code city}. El filtrado se resuelve antes
+     * de paginar (ids de gimnasio de la ciudad vía {@link GymDirectory}), de modo
+     * que los metadatos reflejen únicamente el subconjunto filtrado.
+     */
+    @Transactional(readOnly = true)
+    public RaidPage<RaidDetailView> listActive(String username, String city, int page, int size) {
         OffsetDateTime now = OffsetDateTime.now();
-        RaidPage<Raid> raids = raidRepository.findByRaidTimeAfter(
-                now.minus(RaidSchedule.ACTIVE_WINDOW), page, size);
+        OffsetDateTime cutoff = now.minus(RaidSchedule.ACTIVE_WINDOW);
+        RaidPage<Raid> raids;
+        if (city == null || city.isBlank()) {
+            raids = raidRepository.findByRaidTimeAfter(cutoff, page, size);
+        } else {
+            List<UUID> gymIds = gymDirectory.findIdsByCity(city);
+            if (gymIds.isEmpty()) {
+                return new RaidPage<>(List.of(), page, size, 0, 0);
+            }
+            raids = raidRepository.findByRaidTimeAfterAndGymIdIn(cutoff, gymIds, page, size);
+        }
         if (raids.content().isEmpty()) {
             return new RaidPage<>(List.of(), raids.page(), raids.size(),
                     raids.totalElements(), raids.totalPages());

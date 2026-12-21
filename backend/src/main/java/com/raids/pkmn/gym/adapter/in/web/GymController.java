@@ -1,5 +1,6 @@
 package com.raids.pkmn.gym.adapter.in.web;
 
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.constraints.Min;
@@ -46,6 +47,16 @@ public class GymController {
 
         return GymResponseAssembler.toPageResponse(
                 gymReadService.search(city, search, page, Math.min(size, Pagination.MAX_PAGE_SIZE)));
+    }
+
+    /**
+     * Ciudades distintas presentes en el catálogo de gimnasios, ordenadas
+     * alfabéticamente. El segmento literal {@code cities} no colisiona con
+     * {@code /{id}}: el id es un UUID tipado y Spring prioriza el literal.
+     */
+    @GetMapping("/cities")
+    public List<String> listCities() {
+        return gymReadService.listCities();
     }
 
     /**

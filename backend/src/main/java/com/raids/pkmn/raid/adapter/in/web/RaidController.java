@@ -63,11 +63,12 @@ public class RaidController {
      */
     @GetMapping
     public RaidPageResponse listActive(
+            @RequestParam(name = "city", required = false) String city,
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(0) int size,
             Principal principal) {
-        return RaidResponseAssembler.toPageResponse(
-                readService.listActive(principal.getName(), page, Math.min(size, Pagination.MAX_PAGE_SIZE)));
+        return RaidResponseAssembler.toPageResponse(readService.listActive(
+                principal.getName(), city, page, Math.min(size, Pagination.MAX_PAGE_SIZE)));
     }
 
     /**

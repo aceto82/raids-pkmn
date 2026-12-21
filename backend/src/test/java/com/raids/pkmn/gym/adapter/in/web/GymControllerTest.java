@@ -61,6 +61,20 @@ class GymControllerTest {
     }
 
     @Test
+    void listCitiesReturnsDistinctSeededCities() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms/cities").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").value(org.hamcrest.Matchers.contains("Barrancabermeja")));
+    }
+
+    @Test
+    void listCitiesRequiresAuthentication() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms/cities"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void listGymsWithOversizedSizeIsClampedToMax() throws Exception {
         mockMvc.perform(get("/api/v1/gyms?size=1000000").with(AUTHENTICATED))
                 .andExpect(status().isOk())

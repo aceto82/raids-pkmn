@@ -1,6 +1,7 @@
 package com.raids.pkmn.gym.application;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -67,6 +68,16 @@ public class GymReadService {
     /** Indica si existe un gimnasio con el identificador dado. */
     public boolean exists(UUID id) {
         return gymRepository.exists(id);
+    }
+
+    /** Ciudades distintas presentes en el catálogo, ordenadas alfabéticamente. */
+    public List<String> listCities() {
+        return gymRepository.findCities();
+    }
+
+    /** Identificadores de los gimnasios de la ciudad dada (coincidencia exacta). */
+    public List<UUID> findIdsByCity(String city) {
+        return gymRepository.findIdsByCity(city);
     }
 
     private static GymView toView(Gym gym) {
