@@ -51,9 +51,9 @@ El campo "Clima" SHALL presentarse como un checkbox etiquetado "Clima potenciado
 
 Las opciones del selector "Color del gimnasio" SHALL mostrarse sin emojis (solo el nombre del color); los emojis de color se reservan exclusivamente para la línea de gimnasio del texto generado.
 
-Los campos "Ronda" y "Cantidad confirmados" SHALL tener valor por defecto 1, SHALL admitir solo números enteros dentro de sus rangos válidos y SHALL rechazar texto; un valor inválido SHALL impedir generar el texto y mostrar un mensaje de error junto al campo.
+Los campos "Ronda" y "Cantidad confirmados" SHALL tener valor por defecto 1, SHALL admitir solo números enteros dentro de sus rangos válidos y SHALL rechazar texto; un valor inválido SHALL impedir crear la raid y mostrar un mensaje de error junto al campo.
 
-El campo "Hora" SHALL admitir únicamente valores con formato `HH:MM`; un valor que no cumpla el formato SHALL marcar el campo como inválido, mostrar un mensaje de error junto al campo e impedir generar el texto y publicar la raid, sin convertir el valor inválido en una hora por defecto.
+El campo "Hora" SHALL admitir únicamente valores con formato `HH:MM`; un valor que no cumpla el formato SHALL marcar el campo como inválido, mostrar un mensaje de error junto al campo e impedir crear la raid, sin convertir el valor inválido en una hora por defecto.
 
 Si la carga del catálogo de niveles falla, la app SHALL informar al usuario del error en lugar de mostrar el selector de nivel vacío sin aviso.
 
@@ -87,63 +87,23 @@ Si la carga del catálogo de niveles falla, la app SHALL informar al usuario del
 
 #### Scenario: Ronda fuera de rango
 - **WHEN** el usuario introduce en "Ronda" un valor menor que 1 o mayor que 6
-- **THEN** el campo se marca como inválido, se muestra un mensaje de error y el botón "Generar formato" permanece deshabilitado
+- **THEN** el campo se marca como inválido, se muestra un mensaje de error y el botón "Crear raid" permanece deshabilitado
 
 #### Scenario: Confirmados fuera de rango
 - **WHEN** el usuario introduce en "Cantidad confirmados" un valor menor que 1 o mayor que 20
-- **THEN** el campo se marca como inválido, se muestra un mensaje de error y el botón "Generar formato" permanece deshabilitado
+- **THEN** el campo se marca como inválido, se muestra un mensaje de error y el botón "Crear raid" permanece deshabilitado
 
 #### Scenario: Ronda y confirmados no admiten texto
 - **WHEN** el usuario intenta introducir texto o letras en "Ronda" o "Cantidad confirmados" (escribiendo o pegando)
-- **THEN** el campo rechaza el valor no numérico, se marca como inválido y el botón "Generar formato" permanece deshabilitado
+- **THEN** el campo rechaza el valor no numérico, se marca como inválido y el botón "Crear raid" permanece deshabilitado
 
 #### Scenario: Hora con formato inválido
 - **WHEN** el campo "Hora" contiene un valor que no cumple el formato `HH:MM` (por ejemplo, un navegador sin soporte de `type="time"` o un valor pegado)
-- **THEN** el campo se marca como inválido, se muestra un mensaje de error y los botones "Generar formato" y "Publicar raid" permanecen deshabilitados
+- **THEN** el campo se marca como inválido, se muestra un mensaje de error y el botón "Crear raid" permanece deshabilitado
 
 #### Scenario: Fallo al cargar el catálogo de niveles
 - **WHEN** la petición del catálogo de niveles falla
 - **THEN** la app informa al usuario del error en lugar de dejar el selector de nivel vacío sin aviso
-
-### Requirement: Generar texto formateado de la raid
-El sistema SHALL generar un texto formateado con la información de la raid a partir de los datos del formulario, listo para copiar y compartir.
-
-Las líneas de ronda y de cantidad confirmados SHALL incluirse siempre en el texto generado, dado que ambos campos solo admiten valores entre 1 y su máximo. La URL del mapa es opcional: esa línea solo se incluye cuando el usuario la activa. El texto generado NO SHALL incluir ninguna línea de clima.
-
-El nombre del jefe en la línea de jefe SHALL empezar con mayúscula inicial.
-
-#### Scenario: Texto con los campos principales
-- **WHEN** el usuario pulsa "Generar formato" con un gimnasio, un jefe, un nivel, una hora y un color seleccionados
-- **THEN** el texto generado contiene, en orden: el título "*RAID POKEMON GO BARRANCABERMEJA*", la línea de nivel, la línea de jefe de raid, la línea de lugar (dirección), la línea de gimnasio (nombre + emoji de color), la línea de hora y la línea de coordenadas, seguida de la línea de confirmación
-
-#### Scenario: Ronda y confirmados siempre incluidos
-- **WHEN** el usuario pulsa "Generar formato" con los valores por defecto de ronda (1) y confirmados (1)
-- **THEN** el texto incluye las líneas "Ronda: 1" y "Confirmados: 1"
-
-#### Scenario: Secciones opcionales incluidas
-- **WHEN** el usuario activa "URL mapa"
-- **THEN** el texto incluye la línea de URL mapa, además de las líneas de ronda y cantidad confirmados, y no incluye ninguna línea de clima
-
-#### Scenario: Secciones opcionales omitidas
-- **WHEN** el usuario no activa "URL mapa"
-- **THEN** el texto no incluye la línea de URL mapa, pero sí incluye las líneas de ronda y cantidad confirmados, y no incluye ninguna línea de clima
-
-#### Scenario: Jefe oscuro y shiny
-- **WHEN** el usuario selecciona un jefe con tipo Oscuro y activa shiny
-- **THEN** la línea de jefe de raid incluye el sufijo " oscuro" y el símbolo "✨"
-
-#### Scenario: Nombre del jefe con mayúscula inicial
-- **WHEN** el usuario selecciona un jefe de incursión y pulsa "Generar formato"
-- **THEN** la línea de jefe de raid muestra el nombre del jefe con la primera letra en mayúscula
-
-#### Scenario: Hora en formato 12 horas PM
-- **WHEN** el usuario introduce la hora 21:30
-- **THEN** la línea de hora muestra "9:30 PM"
-
-#### Scenario: Hora en formato 12 horas AM
-- **WHEN** el usuario introduce la hora 9:30
-- **THEN** la línea de hora muestra "9:30 AM"
-
 ### Requirement: Icono de clima potenciado en la línea de jefe
 Cuando el checkbox "Clima potenciado" está activo, la línea de jefe del texto generado SHALL incluir el símbolo "⬆️" seguido del icono de clima correspondiente a cada tipo del jefe, con un máximo de dos iconos de clima; si los tipos del jefe comparten clima, el icono SHALL mostrarse una sola vez. Cuando el checkbox está inactivo, la línea de jefe NO SHALL incluir estos símbolos.
 
@@ -162,18 +122,8 @@ La correspondencia tipo → clima es: soleado/despejado (☀️): planta, fuego,
 - **THEN** la línea de jefe incluye "⬆️☀️" una sola vez, sin repetir el icono
 
 #### Scenario: Clima inactivo
-- **WHEN** el usuario desactiva "Clima potenciado" y pulsa "Generar formato"
+- **WHEN** el usuario copia el texto desde la tarjeta de una raid con "Clima potenciado" desactivado
 - **THEN** la línea de jefe no incluye el símbolo "⬆️" ni ningún icono de clima
-### Requirement: Copiar el texto al portapapeles
-El sistema SHALL copiar el texto generado al portapapeles y avisar al usuario de la acción mediante un aviso (toast) que SHALL incluir una acción para cerrarlo manualmente.
-
-#### Scenario: Copiar y avisar
-- **WHEN** el usuario pulsa "Generar formato"
-- **THEN** el texto generado se copia al portapapeles y se muestra un aviso (toast) indicando que fue copiado
-
-#### Scenario: Cerrar el aviso de copiado
-- **WHEN** el usuario pulsa la acción de cierre del aviso "Texto copiado al portapapeles"
-- **THEN** el aviso desaparece de la pantalla
 ### Requirement: Autenticación fina
 El sistema SHALL redirigir al usuario al login de Keycloak cuando una llamada a la API devuelve 401, y ofrecer una acción de cierre de sesión.
 
@@ -351,27 +301,25 @@ El sistema SHALL mostrar la card del jefe seleccionado siguiendo el diseño de r
 
 #### Scenario: Estado vacío sin jefe seleccionado
 - **WHEN** el usuario aún no ha seleccionado un jefe de incursión
-- **THEN** la zona de la card muestra el estado vacío existente (icono y mensaje "Selecciona un jefe de incursión")
-
-### Requirement: Publicar la raid desde el formulario
-El sistema SHALL agregar al formulario de la raid un botón "Publicar raid" que guarde la raid en el backend y navegue a la pantalla de raids. El botón SHALL permanecer deshabilitado mientras el formulario sea inválido, igual que "Generar formato". Si el backend rechaza la publicación (por ejemplo, horario inválido), la app SHALL mostrar el mensaje de error sin navegar. Al terminar la petición —con éxito o con error— el botón SHALL volver a su estado normal, de modo que no quede bloqueado indefinidamente si la navegación posterior a una publicación exitosa fallara. El flujo de generar texto y copiar al portapapeles se mantiene intacto.
+- **THEN** la card muestra un placeholder con la misma estructura que la card con jefe: zona izquierda con "N°---" y el mensaje "Selecciona un jefe de incursión", y panel lateral neutro con el icono de jefe centrado, sin toggles de "Shiny", "Oscuro" ni "Clima potenciado"
+### Requirement: Crear la raid desde el formulario
+El sistema SHALL exponer un único botón principal, "Crear raid", de tipo primario, que guarde la raid en el backend y navegue a la pantalla de raids. El formulario SHALL enviarse por su acción de envío (submit); si es inválido, la app SHALL marcar todos los campos como tocados, y el botón SHALL permanecer deshabilitado mientras sea inválido. Si el backend rechaza la creación, la app SHALL mostrar el error sin navegar, y al terminar la petición el botón SHALL volver a su estado normal. El formulario NO SHALL generar ni copiar texto formateado.
 
 #### Scenario: Publicar raid válida
-- **WHEN** el usuario completa el formulario válidamente y pulsa "Publicar raid"
+- **WHEN** el usuario completa el formulario válidamente y pulsa "Crear raid"
 - **THEN** la app envía la raid al backend y navega a la pantalla de raids
 
 #### Scenario: Publicación rechazada por horario
-- **WHEN** el usuario publica una raid y el backend la rechaza porque la hora es inválida
+- **WHEN** el usuario crea una raid y el backend la rechaza porque la hora es inválida
 - **THEN** la app muestra el mensaje de error del backend y permanece en el formulario
 
 #### Scenario: Formulario inválido
 - **WHEN** el formulario tiene campos inválidos o incompletos
-- **THEN** el botón "Publicar raid" permanece deshabilitado
+- **THEN** el botón "Crear raid" permanece deshabilitado
 
 #### Scenario: Navegación fallida tras publicar
 - **WHEN** la publicación tiene éxito pero la navegación a la pantalla de raids falla
-- **THEN** el botón "Publicar raid" vuelve a su estado normal y el usuario puede reintentar la acción
-
+- **THEN** el botón "Crear raid" vuelve a su estado normal y el usuario puede reintentar la acción
 ### Requirement: Pantalla de raids convocadas
 El sistema SHALL exponer una pantalla `/raids`, accesible desde la navegación principal, que liste las raids activas del backend con paginación en servidor (`page` y `size`) y un paginador. Cada raid SHALL mostrarse en una tarjeta con jefe (imagen, nombre, indicadores shiny/oscuro), nivel, gimnasio (nombre y dirección), hora y confirmados. Sin raids activas SHALL mostrarse un estado vacío. Los eventos del stream SSE SHALL seguir actualizando la lista visible sin recargar la pantalla.
 
@@ -441,7 +389,7 @@ El sistema SHALL abrir un modal con un mapa centrado en las coordenadas del gimn
 - **THEN** se copia el texto y el modal de mapa no se abre
 
 ### Requirement: Copiar el texto formateado de la raid desde la tarjeta
-La tarjeta de raid SHALL incluir un botón de copiar, solo con icono y con su acción expresada en tooltip y etiqueta accesible, que copie al portapapeles el mismo texto formateado para redes sociales que genera el formulario, sin incluir la línea de Mapa; si la raid no tiene nivel, el texto SHALL omitir la línea de nivel. Tras copiar, la app SHALL informar al usuario con un aviso.
+La tarjeta de raid SHALL incluir un botón de copiar, solo con icono y con su acción expresada en tooltip y etiqueta accesible, que copie al portapapeles el texto formateado para redes sociales de la raid —título, nivel, línea de jefe, lugar, gimnasio, hora en formato de 12 horas, coordenadas, ronda, confirmados y línea de confirmación—, sin incluir la línea de Mapa; si la raid no tiene nivel, el texto SHALL omitir la línea de nivel. Tras copiar, la app SHALL informar al usuario con un aviso.
 
 #### Scenario: Copiar el texto de una raid
 - **WHEN** un usuario pulsa el botón de copiar de una tarjeta
@@ -450,7 +398,6 @@ La tarjeta de raid SHALL incluir un botón de copiar, solo con icono y con su ac
 #### Scenario: Copiar una raid sin nivel
 - **WHEN** un usuario pulsa copiar en una raid sin nivel
 - **THEN** el texto copiado no incluye línea de nivel y el resto del formato se mantiene
-
 ### Requirement: Notificaciones de raids nuevas en tiempo real
 El sistema SHALL mantener una conexión al stream de eventos SSE desde que el usuario inicia sesión. Cuando llegue el evento de raid creada: si el usuario está en la pantalla de raids, la app SHALL reflejar la nueva raid en la lista; si está en otra pantalla, SHALL mostrar una notificación. Si llegan varias notificaciones de raids nuevas en una ráfaga corta, la app SHALL mostrar una sola notificación indicando la cantidad de raids convocadas.
 
