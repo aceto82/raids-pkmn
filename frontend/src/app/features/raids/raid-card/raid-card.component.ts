@@ -13,6 +13,7 @@ import { POKEMON_TYPE_COLORS } from '@shared/utils/pokemon-type-colors';
 import type { Raid } from '@features/raids/models/raid';
 import { TypePillComponent } from '@shared/ui/type-pill/type-pill.component';
 import { FormatService } from '@features/raid-form/format.service';
+import { GYM_COLORS } from '@features/raid-form/models/raid-form';
 import type { RaidFormData } from '@features/raid-form/models/raid-form';
 
 /** Máximo de confirmados que representa la barra de progreso de la tarjeta. */
@@ -94,7 +95,11 @@ export const MAX_CONFIRMED = 20;
       </div>
 
       <div class="raid-gym">
-        <mat-icon class="gym-icon" aria-hidden="true">place</mat-icon>
+        <span class="gym-icon-chip">
+          <mat-icon class="gym-icon" [style.color]="gymColorHex()" aria-hidden="true"
+            >place</mat-icon
+          >
+        </span>
         <div class="raid-gym-text">
           <span class="raid-gym-name">{{ raid().gym.name }}</span>
           <span class="raid-gym-address">{{ raid().gym.address }}</span>
@@ -102,6 +107,37 @@ export const MAX_CONFIRMED = 20;
       </div>
 
       <div class="raid-footer">
+        <div class="raid-progress-row">
+          <div class="raid-progress-top">
+            <mat-icon class="meta-icon" aria-hidden="true">group</mat-icon>
+            <div
+              class="progress-track"
+              role="progressbar"
+              aria-valuemin="0"
+              [attr.aria-valuemax]="maxConfirmed"
+              [attr.aria-valuenow]="raid().confirmedCount"
+              [attr.aria-valuetext]="confirmedText()"
+              [attr.aria-label]="confirmedText()"
+            >
+              <div class="progress-fill" [style.width.%]="progressPercent()"></div>
+            </div>
+            <button
+              mat-icon-button
+              type="button"
+              class="confirm-button"
+              [class.confirmed]="raid().confirmedByMe"
+              [matTooltip]="raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'"
+              [attr.aria-label]="
+                raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'
+              "
+              [attr.aria-pressed]="raid().confirmedByMe"
+              (click)="toggleConfirm.emit({ raid: raid(), event: $event })"
+            >
+              <mat-icon>{{ raid().confirmedByMe ? 'remove_circle' : 'add_circle' }}</mat-icon>
+            </button>
+          </div>
+          <span class="progress-count">{{ confirmedShort() }}</span>
+        </div>
         <div class="raid-footer-top">
           <span class="meta-item">
             <mat-icon class="meta-icon" aria-hidden="true">schedule</mat-icon>
@@ -131,38 +167,6 @@ export const MAX_CONFIRMED = 20;
               </button>
             }
           </div>
-        </div>
-        <div class="raid-progress-row">
-          <mat-icon class="meta-icon" aria-hidden="true">group</mat-icon>
-          <div
-            class="progress-track"
-            role="progressbar"
-            aria-valuemin="0"
-            [attr.aria-valuemax]="maxConfirmed"
-            [attr.aria-valuenow]="raid().confirmedCount"
-            [attr.aria-valuetext]="confirmedText()"
-            [attr.aria-label]="confirmedText()"
-          >
-            <div
-              class="progress-fill"
-              [style.width.%]="progressPercent()"
-              [style.background]="bossTint()"
-            ></div>
-          </div>
-          <button
-            mat-icon-button
-            type="button"
-            class="confirm-button"
-            [class.confirmed]="raid().confirmedByMe"
-            [matTooltip]="raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'"
-            [attr.aria-label]="
-              raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'
-            "
-            [attr.aria-pressed]="raid().confirmedByMe"
-            (click)="toggleConfirm.emit({ raid: raid(), event: $event })"
-          >
-            <mat-icon>{{ raid().confirmedByMe ? 'remove_circle' : 'add_circle' }}</mat-icon>
-          </button>
         </div>
       </div>
     </mat-card>
@@ -277,11 +281,26 @@ export const MAX_CONFIRMED = 20;
     .raid-gym {
       display: flex;
       gap: 8px;
-      align-items: flex-start;
+      align-items: stretch;
+    }
+    /* Chip del icono del gimnasio: fondo de botón normal, altura de las
+       dos filas de texto (nombre + dirección); el glifo lleva el color
+       del equipo. */
+    .gym-icon-chip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      width: 44px;
+      align-self: stretch;
+      border-radius: var(--rp-radius-md);
+      background: var(--rp-surface-strong);
     }
     .gym-icon {
-      color: var(--rp-accent);
-      flex-shrink: 0;
+      font-size: 28px;
+      width: 28px;
+      height: 28px;
+      line-height: 28px;
     }
     .raid-gym-text {
       display: flex;
@@ -313,8 +332,20 @@ export const MAX_CONFIRMED = 20;
     }
     .raid-progress-row {
       display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .raid-progress-top {
+      display: flex;
       align-items: center;
       gap: 8px;
+    }
+    .progress-count {
+      font-size: 0.85rem;
+      opacity: 0.85;
+      text-align: center;
+      margin-left: 26px;
+      margin-right: 40px;
     }
     .meta-item {
       display: inline-flex;
@@ -339,6 +370,7 @@ export const MAX_CONFIRMED = 20;
     .progress-fill {
       height: 100%;
       border-radius: inherit;
+      background: var(--rp-accent);
       transition: width 0.2s ease;
     }
     .confirm-button.confirmed {
@@ -400,6 +432,12 @@ export class RaidCardComponent {
   readonly confirmedText = computed(
     () => `${this.raid().confirmedCount} de ${MAX_CONFIRMED} confirmados`,
   );
+
+  /** Conteo visible debajo de la barra, en formato `N de 20`. */
+  readonly confirmedShort = computed(() => `${this.raid().confirmedCount} de ${MAX_CONFIRMED}`);
+
+  /** Color del icono del gimnasio según el equipo (`gymColor`). */
+  readonly gymColorHex = computed(() => GYM_COLORS[this.raid().gymColor]);
 
   private firstType(): string {
     return this.raid().bossTypes[0] ?? '';
