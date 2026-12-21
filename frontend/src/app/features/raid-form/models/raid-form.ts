@@ -13,6 +13,19 @@ export const GYM_COLOR_EMOJI: Record<GymColor, string> = {
 };
 
 /**
+ * Color de cada equipo para pintar el icono del gimnasio en la tarjeta de
+ * raid. `white` usa un neutro visible (mismo fallback que
+ * `POKEMON_TYPE_COLORS`), porque el blanco literal no se vería sobre
+ * superficies claras.
+ */
+export const GYM_COLORS: Record<GymColor, string> = {
+  yellow: '#FFCB05',
+  blue: '#1E5AA8',
+  red: '#E3350D',
+  white: '#919AA2',
+};
+
+/**
  * Datos del formulario de la raid usados para generar el texto formateado.
  */
 export interface RaidFormData {

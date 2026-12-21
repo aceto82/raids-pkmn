@@ -74,6 +74,7 @@ describe('RaidCardComponent', () => {
     expect(text).toContain('Av. Siempreviva 742');
     expect(text).toContain('3:30 PM');
     expect(text).not.toContain('2 confirmados');
+    expect(text).toContain('2 de 20');
 
     const track = fixture.nativeElement.querySelector('.progress-track') as HTMLElement;
     expect(track.getAttribute('role')).toBe('progressbar');
@@ -82,8 +83,40 @@ describe('RaidCardComponent', () => {
     expect(track.getAttribute('aria-valuetext')).toBe('2 de 20 confirmados');
     const fill = fixture.nativeElement.querySelector('.progress-fill') as HTMLElement;
     expect(fill.style.width).toBe('10%');
-    // El navegador normaliza el hex del primer tipo (psychic, #FA7179) a rgb.
-    expect(fill.style.background).toBe('rgb(250, 113, 121)');
+    // La barra usa el primary del tema (--rp-accent, #611dd0 en claro).
+    expect(getComputedStyle(fill).backgroundColor).toBe('rgb(97, 29, 208)');
+  });
+
+  it('pone la fila de progreso arriba de la de hora y acciones', () => {
+    create();
+
+    const footer = fixture.nativeElement.querySelector('.raid-footer') as HTMLElement;
+    expect(footer.children[0].classList.contains('raid-progress-row')).toBeTrue();
+    expect(footer.children[1].classList.contains('raid-footer-top')).toBeTrue();
+    expect(footer.querySelector('.raid-progress-row .confirm-button')).not.toBeNull();
+  });
+
+  it('pinta el icono del gimnasio con el color del equipo', () => {
+    create();
+
+    const icon = fixture.nativeElement.querySelector('.gym-icon') as HTMLElement;
+    expect(icon.style.color).toBe('rgb(255, 203, 5)');
+    expect(icon.closest('.gym-icon-chip')).not.toBeNull();
+
+    create({ gymColor: 'blue' });
+    expect((fixture.nativeElement.querySelector('.gym-icon') as HTMLElement).style.color).toBe(
+      'rgb(30, 90, 168)',
+    );
+
+    create({ gymColor: 'red' });
+    expect((fixture.nativeElement.querySelector('.gym-icon') as HTMLElement).style.color).toBe(
+      'rgb(227, 53, 13)',
+    );
+
+    create({ gymColor: 'white' });
+    expect((fixture.nativeElement.querySelector('.gym-icon') as HTMLElement).style.color).toBe(
+      'rgb(145, 154, 162)',
+    );
   });
 
   it('llena la barra al 100% cuando los confirmados superan el máximo', () => {
