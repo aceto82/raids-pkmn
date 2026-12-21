@@ -19,9 +19,10 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.raids.pkmn.raid.service.RaidEventStreamRegistry;
-import com.raids.pkmn.raid.service.RaidService;
-import com.raids.pkmn.raid.web.RaidController;
+import com.raids.pkmn.raid.adapter.out.streaming.RaidEventStreamRegistry;
+import com.raids.pkmn.raid.application.RaidReadService;
+import com.raids.pkmn.raid.application.RaidWriteService;
+import com.raids.pkmn.raid.adapter.in.web.RaidController;
 
 /**
  * Tests del contrato de forma de error de la API (change harden-backend-robustness,
@@ -46,7 +47,10 @@ class GlobalExceptionHandlerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private RaidService raidService;
+    private RaidReadService raidService;
+
+    @MockitoBean
+    private RaidWriteService writeService;
 
     @MockitoBean
     private RaidEventStreamRegistry eventStream;

@@ -20,11 +20,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import com.raids.pkmn.gym.exception.GymNotFoundException;
 import com.raids.pkmn.pokemon.exception.PokemonNotFoundException;
-import com.raids.pkmn.raid.exception.InvalidRaidScheduleException;
-import com.raids.pkmn.raid.exception.RaidLimitExceededException;
-import com.raids.pkmn.raid.exception.RaidNotFoundException;
-import com.raids.pkmn.raid.exception.UnknownGymException;
-import com.raids.pkmn.raid.exception.UnknownLevelException;
+import com.raids.pkmn.raid.domain.exception.InvalidRaidScheduleException;
+import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;
+import com.raids.pkmn.raid.domain.exception.RaidNotFoundException;
+import com.raids.pkmn.raid.domain.exception.UnknownGymException;
+import com.raids.pkmn.raid.domain.exception.UnknownLevelException;
 import com.raids.pkmn.shared.response.ErrorResponse;
 
 /**

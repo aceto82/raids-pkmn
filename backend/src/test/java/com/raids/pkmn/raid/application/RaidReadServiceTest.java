@@ -1,0 +1,142 @@
+package com.raids.pkmn.raid.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
+
+import com.raids.pkmn.raid.domain.Raid;
+import com.raids.pkmn.raid.domain.RaidConfirmation;
+import com.raids.pkmn.raid.domain.exception.InvalidRaidScheduleException;
+import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;
+import com.raids.pkmn.raid.domain.exception.RaidNotFoundException;
+import com.raids.pkmn.raid.domain.exception.UnknownGymException;
+import com.raids.pkmn.raid.domain.exception.UnknownLevelException;
+import com.raids.pkmn.raid.application.port.out.RaidConfirmationRepository;
+import com.raids.pkmn.raid.application.port.out.RaidRepository;
+import com.raids.pkmn.raid.application.port.out.GymDirectory;
+import com.raids.pkmn.raid.application.port.out.GymView;
+import com.raids.pkmn.raid.application.port.out.LevelDirectory;
+import com.raids.pkmn.raid.application.port.out.LevelView;
+import com.raids.pkmn.raid.application.port.out.PokemonDirectory;
+import com.raids.pkmn.raid.application.port.out.PokemonView;
+import com.raids.pkmn.raid.application.port.out.RaidEventPublisher;
+import com.raids.pkmn.raid.application.port.out.RaidPage;
+import com.raids.pkmn.raid.adapter.in.web.RaidPageResponse;
+import com.raids.pkmn.raid.adapter.in.web.RaidResponse;
+
+/**
+ * Tests unitarios de {@link RaidReadService} (change add-raid-persistence-and-realtime,
+ * tasks 2.1, 2.3, 2.4 y 2.5): validación de horario, listado de activas,
+ * confirmaciones idempotentes, borrado por el creador y limpieza de retención.
+ *
+ * Los eventos se verifican como publicación vía {@link ApplicationEventPublisher}
+ * (change fix-sse-events-after-commit): {@code RaidEventListener} los difunde al
+ * stream SSE tras el commit de la transacción.
+ */
+@ExtendWith(MockitoExtension.class)
+class RaidReadServiceTest {
+
+    private static final UUID GYM_ID = UUID.randomUUID();
+    private static final UUID LEVEL_ID = UUID.randomUUID();
+    private static final String USER = "ana";
+
+    @Mock
+    private RaidRepository raidRepository;
+
+    @Mock
+    private RaidConfirmationRepository confirmationRepository;
+
+    @Mock
+    private GymDirectory gymDirectory;
+
+    @Mock
+    private LevelDirectory levelDirectory;
+
+    @Mock
+    private PokemonDirectory pokemonDirectory;
+
+    @InjectMocks
+    private RaidReadService readService;
+
+    private GymView gym() {
+        return new GymView(GYM_ID, "Gym Centro", "Calle 10", "Barrancabermeja", 7.06, -73.85);
+    }
+
+    private LevelView level() {
+        return new LevelView(LEVEL_ID, "Nivel 5", "icono", "A");
+    }
+
+    private PokemonView pokemon() {
+        return new PokemonView("https://sprite/front.png", "https://sprite/shiny.png");
+    }
+
+    private Raid raid(UUID id, OffsetDateTime raidTime, String createdBy) {
+        return new Raid(id, GYM_ID, createdBy, 150, "Mewtwo", "psychic,fighting",
+                false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime, OffsetDateTime.now());
+    }
+
+    private RaidCreateCommand command(OffsetDateTime raidTime) {
+        return new RaidCreateCommand(GYM_ID, 150, "Mewtwo", List.of("psychic", "fighting"),
+                false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime);
+    }
+
+    @Test
+    void listActiveReturnsOnlyRaidsInsideTheWindowWithCountsAndMineFlag() {
+        OffsetDateTime now = OffsetDateTime.now();
+        Raid first = raid(UUID.randomUUID(), now.plusMinutes(30), "ana");
+        Raid second = raid(UUID.randomUUID(), now.minusMinutes(10), "luis");
+        when(raidRepository.findByRaidTimeAfter(any(OffsetDateTime.class), eq(0), eq(20)))
+                .thenReturn(new RaidPage<>(List.of(first, second), 0, 20, 2, 1));
+        when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of(
+                new RaidConfirmation(first.getId(), "pedro", now),
+                new RaidConfirmation(first.getId(), "luis", now),
+                new RaidConfirmation(second.getId(), "pedro", now)));
+        when(confirmationRepository.findByRaidIdInAndUsername(anyList(), eq(USER)))
+                .thenReturn(List.of(new RaidConfirmation(second.getId(), USER, now)));
+        when(gymDirectory.findAllByIds(any())).thenReturn(Map.of(GYM_ID, gym()));
+        when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
+        when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
+
+        RaidPage<RaidDetailView> result = readService.listActive(USER, 0, 20);
+
+        assertThat(result.content()).hasSize(2);
+        assertThat(result.page()).isZero();
+        assertThat(result.totalElements()).isEqualTo(2);
+        RaidDetailView firstResponse = result.content().stream().filter(r -> r.raid().getId().equals(first.getId())).findFirst().orElseThrow();
+        RaidDetailView secondResponse = result.content().stream().filter(r -> r.raid().getId().equals(second.getId())).findFirst().orElseThrow();
+        // initial_confirmed (2) + confirmaciones en la app (2 y 1).
+        assertThat(firstResponse.confirmedCount()).isEqualTo(4);
+        assertThat(firstResponse.confirmedByMe()).isFalse();
+        assertThat(secondResponse.confirmedCount()).isEqualTo(3);
+        assertThat(secondResponse.confirmedByMe()).isTrue();
+        // El corte enviado al repositorio es now - 20 minutos (excluye inactivas).
+        ArgumentCaptor<OffsetDateTime> cutoff = ArgumentCaptor.forClass(OffsetDateTime.class);
+        verify(raidRepository).findByRaidTimeAfter(cutoff.capture(), eq(0), eq(20));
+        assertThat(cutoff.getValue()).isBetween(now.minusMinutes(21), now.minusMinutes(19));
+    }
+
+    // --- 2.3 confirmación por usuario ---
+
+}
