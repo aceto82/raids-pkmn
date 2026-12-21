@@ -46,7 +46,9 @@ describe('RaidsComponent', () => {
     listRaidsRequest: (
       page: number,
       size: number,
-    ) => { url: string; params: Record<string, number> };
+      city?: string,
+    ) => { url: string; params: Record<string, string | number> };
+    listCitiesRequest: () => { url: string };
     confirmAttendance: jasmine.Spy;
     unconfirmAttendance: jasmine.Spy;
     deleteRaid: jasmine.Spy;
@@ -62,11 +64,20 @@ describe('RaidsComponent', () => {
   const listRequests = () =>
     httpMock.match((request) => request.method === 'GET' && request.url.endsWith('/api/v1/raids'));
 
+  /** Resuelve la petición de ciudades pendiente, si la hay (las canceladas al destruir no). */
+  const flushCities = () => {
+    httpMock
+      .match((request) => request.url.endsWith('/api/v1/gyms/cities'))
+      .filter((request) => !request.cancelled)
+      .forEach((request) => request.flush(['Barrancabermeja', 'Bucaramanga']));
+  };
+
   /**
    * Refresca el ciclo de cambios y drena los microtasks: el recurso materializa su
    * petición y entrega la respuesta ya resuelta de forma asíncrona.
    */
   const settle = async () => {
+    flushCities();
     fixture.detectChanges();
     await Promise.resolve();
     fixture.detectChanges();
@@ -96,10 +107,14 @@ describe('RaidsComponent', () => {
     raidsServiceMock = {
       // El listado lo consume `httpResource` con HttpClient: el mock solo aporta el
       // descriptor de petición y la respuesta se resuelve con HttpTestingController.
-      listRaidsRequest: (page: number, size: number) => ({
-        url: '/api/v1/raids',
-        params: { page, size },
-      }),
+      listRaidsRequest: (page: number, size: number, city?: string) => {
+        const params: Record<string, string | number> = { page, size };
+        if (city) {
+          params['city'] = city;
+        }
+        return { url: '/api/v1/raids', params };
+      },
+      listCitiesRequest: () => ({ url: '/api/v1/gyms/cities' }),
       confirmAttendance: jasmine
         .createSpy('confirmAttendance')
         .and.returnValue(of({ ...raid, confirmedCount: 3, confirmedByMe: true })),
@@ -140,9 +155,9 @@ describe('RaidsComponent', () => {
     expect(text).toContain('Av. Siempreviva 742');
     expect(text).toContain('Nivel 5');
     expect(text).toContain('3:30 PM');
-    expect(text).toContain('2 confirmados');
-    // Badges del jefe oscuro y tipos con sus etiquetas en español.
-    expect(text).toContain('Oscuro');
+    expect(text).toContain('2 de 20');
+    // Badges del jefe oscuro (icono "Osc", tooltip "Oscuro") y tipos con sus etiquetas en español.
+    expect(text).toContain('Osc');
     expect(text).toContain('Psíquico');
     expect(text).toContain('Lucha');
   });
@@ -222,8 +237,8 @@ describe('RaidsComponent', () => {
     events.next({ type: 'raid_attendance_changed', data: { raidId: 'raid-1', confirmedCount: 9 } });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain(
-      '9 confirmados',
+    expect(fixture.nativeElement.querySelector('.progress-count')?.textContent).toContain(
+      '9 de 20',
     );
   });
 
@@ -319,12 +334,14 @@ describe('RaidsComponent', () => {
     fixture.detectChanges();
 
     expect(raidsServiceMock.confirmAttendance).toHaveBeenCalledWith('raid-1');
-    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain(
-      '3 confirmados',
+    expect(fixture.nativeElement.querySelector('.progress-count')?.textContent).toContain(
+      '3 de 20',
     );
-    expect(fixture.nativeElement.querySelector('.confirm-button')?.textContent).toContain(
-      'Quitar confirmación',
-    );
+    expect(
+      (fixture.nativeElement.querySelector('.confirm-button') as HTMLElement | null)?.getAttribute(
+        'aria-label',
+      ),
+    ).toBe('Quitar confirmación');
   });
 
   it('quitar confirmación decrementa el conteo y el botón vuelve a confirmar', async () => {
@@ -337,12 +354,14 @@ describe('RaidsComponent', () => {
     fixture.detectChanges();
 
     expect(raidsServiceMock.unconfirmAttendance).toHaveBeenCalledWith('raid-1');
-    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain(
-      '2 confirmados',
+    expect(fixture.nativeElement.querySelector('.progress-count')?.textContent).toContain(
+      '2 de 20',
     );
-    expect(fixture.nativeElement.querySelector('.confirm-button')?.textContent).toContain(
-      'Confirmar asistencia',
-    );
+    expect(
+      (fixture.nativeElement.querySelector('.confirm-button') as HTMLElement | null)?.getAttribute(
+        'aria-label',
+      ),
+    ).toBe('Confirmar asistencia');
   });
 
   it('revierte la confirmación optimista y avisa si el servidor falla', async () => {
@@ -352,12 +371,14 @@ describe('RaidsComponent', () => {
     (fixture.nativeElement.querySelector('.confirm-button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.raid-count')?.textContent).toContain(
-      '2 confirmados',
+    expect(fixture.nativeElement.querySelector('.progress-count')?.textContent).toContain(
+      '2 de 20',
     );
-    expect(fixture.nativeElement.querySelector('.confirm-button')?.textContent).toContain(
-      'Confirmar asistencia',
-    );
+    expect(
+      (fixture.nativeElement.querySelector('.confirm-button') as HTMLElement | null)?.getAttribute(
+        'aria-label',
+      ),
+    ).toBe('Confirmar asistencia');
     expect(snackBarOpen).toHaveBeenCalled();
   });
 
@@ -386,6 +407,93 @@ describe('RaidsComponent', () => {
 
     // La suscripción al stream se cancela en ngOnDestroy: ningún evento sobrevive.
     expect(fixture.componentInstance.raids()[0].confirmedCount).toBe(2);
+  });
+
+  it('ciudad: al elegir una ciudad consulta con city y resetea la página', async () => {
+    await create([], 3);
+    fixture.componentInstance.gotoPage(1);
+    await settle();
+    listRequests().forEach((request) =>
+      request.flush({
+        content: [],
+        totalPages: 3,
+        totalElements: 0,
+        pageNumber: 1,
+        pageSize: 8,
+      }),
+    );
+    fixture.componentInstance.onCityChange('Barrancabermeja');
+    await settle();
+
+    expect(fixture.componentInstance.city()).toBe('Barrancabermeja');
+    expect(fixture.componentInstance.page()).toBe(0);
+    const [request] = listRequests();
+    expect(request.request.params.get('city')).toBe('Barrancabermeja');
+    expect(request.request.params.get('page')).toBe('0');
+    request.flush({ content: [], totalPages: 1, totalElements: 0, pageNumber: 0, pageSize: 8 });
+    await settle();
+  });
+
+  it('ciudad: raid_created de otra ciudad no aparece al recargar con el filtro activo', async () => {
+    await create();
+    fixture.componentInstance.onCityChange('Barrancabermeja');
+    await settle();
+    listRequests().forEach((request) =>
+      request.flush({
+        content: [raid],
+        totalPages: 1,
+        totalElements: 1,
+        pageNumber: 0,
+        pageSize: 8,
+      }),
+    );
+    await settle();
+
+    events.next({
+      type: 'raid_created',
+      data: { ...raid, id: 'raid-2', gym: { ...gym, city: 'Bucaramanga' } },
+    });
+    await settle();
+
+    // La recarga reaplica el filtro: la petición lleva city y solo vuelve la página filtrada.
+    const [request] = listRequests();
+    expect(request.request.params.get('city')).toBe('Barrancabermeja');
+    request.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
+    await settle();
+    expect(fixture.componentInstance.raids().map((item) => item.id)).toEqual(['raid-1']);
+  });
+
+  it('ciudad: raid_created de la ciudad filtrada actualiza la lista sin recargar la pantalla', async () => {
+    await create();
+    fixture.componentInstance.onCityChange('Barrancabermeja');
+    await settle();
+    listRequests().forEach((request) =>
+      request.flush({
+        content: [raid],
+        totalPages: 1,
+        totalElements: 1,
+        pageNumber: 0,
+        pageSize: 8,
+      }),
+    );
+    await settle();
+
+    const matching = { ...raid, id: 'raid-2', gym: { ...gym, city: 'Barrancabermeja' } };
+    events.next({ type: 'raid_created', data: matching });
+    await settle();
+
+    // La recarga reaplica el filtro y la nueva raid de la ciudad activa aparece.
+    const [request] = listRequests();
+    expect(request.request.params.get('city')).toBe('Barrancabermeja');
+    request.flush({
+      content: [raid, matching],
+      totalPages: 1,
+      totalElements: 2,
+      pageNumber: 0,
+      pageSize: 8,
+    });
+    await settle();
+    expect(fixture.componentInstance.raids().map((item) => item.id)).toEqual(['raid-1', 'raid-2']);
   });
 
   it('el clic en la tarjeta abre el modal de mapa con la raid', async () => {

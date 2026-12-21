@@ -11,6 +11,8 @@ import {
 import { Subscription, fromEvent } from 'rxjs';
 import { httpResource } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import type { Raid, RaidPage, RaidRealtimeEvent } from '@features/raids/models/raid';
@@ -52,7 +54,13 @@ const PAGE_SIZE = 8;
   selector: 'app-raids',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PagerComponent, RaidCardComponent, ListStateComponent],
+  imports: [
+    PagerComponent,
+    RaidCardComponent,
+    ListStateComponent,
+    MatFormFieldModule,
+    MatSelectModule,
+  ],
   templateUrl: './raids.component.html',
   styleUrl: './raids.component.scss',
 })
@@ -71,14 +79,29 @@ export class RaidsComponent implements OnInit, OnDestroy {
   readonly raids = this.raidListStore.entities;
   /** Página visible del listado paginado en servidor (0-based). */
   readonly page = signal(0);
+  /** Ciudad activa en el filtro; cadena vacía = sin filtro. */
+  readonly city = signal('');
   readonly totalPages = signal(0);
 
+  /** Ciudades del catálogo para el selector de filtro (change add-city-catalog-and-filters). */
+  private readonly citiesResource = httpResource<string[]>(() =>
+    this.raidsService.listCitiesRequest(),
+  );
+
+  // En error, `value()` lanzaría: se devuelve vacío y `citiesError` avisa.
+  readonly cities = computed<string[]>(() =>
+    this.citiesResource.status() === 'error' ? [] : (this.citiesResource.value() ?? []),
+  );
+
+  readonly citiesError = computed(() => this.citiesResource.status() === 'error');
+
   /**
-   * Petición del listado paginado: se rehace solo cuando cambia la página y se puede
-   * relanzar con `reload()` (resync del stream SSE y refresco ligero por temporizador).
+   * Petición del listado paginado: se rehace solo cuando cambian página o ciudad y se
+   * puede relanzar con `reload()` (resync del stream SSE y refresco ligero por
+   * temporizador). Al recargar, `raid_created` reaplica el filtro activo.
    */
   private readonly listResource = httpResource<RaidPage>(() =>
-    this.raidsService.listRaidsRequest(this.page(), PAGE_SIZE),
+    this.raidsService.listRaidsRequest(this.page(), PAGE_SIZE, this.city() || undefined),
   );
 
   readonly loading = computed(
@@ -155,6 +178,15 @@ export class RaidsComponent implements OnInit, OnDestroy {
     }
     this.reload();
     this.startRefreshTimer();
+  }
+
+  /**
+   * Filtra por ciudad: resetea a la página 0 y consulta al instante con el filtro
+   * activo (requisito "Cambio de ciudad reinicia la paginación").
+   */
+  onCityChange(city: string): void {
+    this.city.set(city);
+    this.page.set(0);
   }
 
   /** Navega a otra página (restringida al rango válido) y recarga. */

@@ -35,6 +35,13 @@ describe('GymsListStore', () => {
     expect(store.page()).toBe(0);
   });
 
+  it('setCity guarda la ciudad y resetea la página a 0', () => {
+    store.setPage(3);
+    store.setCity('Barrancabermeja');
+    expect(store.city()).toBe('Barrancabermeja');
+    expect(store.page()).toBe(0);
+  });
+
   it('setPage guarda la página actual', () => {
     store.setPage(2);
     expect(store.page()).toBe(2);

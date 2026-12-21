@@ -6,6 +6,24 @@
     </p>
   </header>
 
+  <mat-form-field appearance="outline">
+    <mat-label>Ciudad</mat-label>
+    <mat-select
+      id="raid-city"
+      [value]="city()"
+      (selectionChange)="onCityChange($event.value)"
+      aria-label="Filtrar por ciudad"
+    >
+      <mat-option value="">Todas las ciudades</mat-option>
+      @for (cityName of cities(); track cityName) {
+        <mat-option [value]="cityName">{{ cityName }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  @if (citiesError()) {
+    <p class="cities-error" role="alert">No se pudieron cargar las ciudades.</p>
+  }
+
   @if (loading()) {
     <app-list-state variant="loading" />
   } @else if (error()) {

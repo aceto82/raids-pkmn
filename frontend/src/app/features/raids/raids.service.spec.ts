@@ -76,6 +76,18 @@ describe('RaidsService', () => {
     expect(params.get('size')).toBe('8');
   });
 
+  it('listRaidsRequest incluye la ciudad cuando se proporciona', () => {
+    const descriptor = service.listRaidsRequest(0, 8, 'Barrancabermeja');
+
+    expect((descriptor.params as HttpParams).get('city')).toBe('Barrancabermeja');
+  });
+
+  it('listCitiesRequest describe el GET /api/v1/gyms/cities', () => {
+    const descriptor = service.listCitiesRequest();
+
+    expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/gyms/cities`);
+  });
+
   it('createRaid envía el cuerpo a POST /api/v1/raids', () => {
     let result: Raid | undefined;
     service.createRaid(request).subscribe((created) => (result = created));

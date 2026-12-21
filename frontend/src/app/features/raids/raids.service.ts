@@ -20,9 +20,20 @@ export class RaidsService {
    * de petición para que `RaidsComponent` lo lea con `httpResource()` (change
    * migrate-async-state-to-resource).
    */
-  listRaidsRequest(page: number, size: number): HttpResourceRequest {
-    const params = new HttpParams().set('page', page).set('size', size);
+  listRaidsRequest(page: number, size: number, city?: string): HttpResourceRequest {
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (city) {
+      params = params.set('city', city);
+    }
     return { url: `${this.baseUrl}/api/v1/raids`, params };
+  }
+
+  /**
+   * Ciudades distintas del catálogo de gimnasios, ordenadas alfabéticamente
+   * (change add-city-catalog-and-filters).
+   */
+  listCitiesRequest(): HttpResourceRequest {
+    return { url: `${this.baseUrl}/api/v1/gyms/cities` };
   }
 
   /**

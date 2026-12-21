@@ -36,6 +36,13 @@ describe('GymsService', () => {
     expect((descriptor.params as HttpParams).get('city')).toBe('Barrancabermeja');
   });
 
+  it('listCitiesRequest describe el GET /api/v1/gyms/cities', () => {
+    const descriptor = service.listCitiesRequest();
+
+    expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/gyms/cities`);
+    expect(descriptor.params).toBeUndefined();
+  });
+
   it('listGymsRequest combina paginación, búsqueda y ciudad', () => {
     const descriptor = service.listGymsRequest(2, 20, 'norte', 'Springfield');
     const params = descriptor.params as HttpParams;

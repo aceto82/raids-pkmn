@@ -29,13 +29,22 @@ describe('GymsComponent', () => {
   };
 
   /** Peticiones del listado capturadas (se retiran de las pendientes al extraerlas). */
-  const listRequests = () => httpMock.match((request) => request.url.includes('/api/v1/gyms'));
+  const listRequests = () => httpMock.match((request) => request.url.endsWith('/api/v1/gyms'));
+
+  /** Resuelve la petición de ciudades pendiente, si la hay (las canceladas al destruir no). */
+  const flushCities = () => {
+    httpMock
+      .match((request) => request.url.endsWith('/api/v1/gyms/cities'))
+      .filter((request) => !request.cancelled)
+      .forEach((request) => request.flush(['Barrancabermeja', 'Bucaramanga']));
+  };
 
   /**
    * Refresca el ciclo de cambios y drena los microtasks: el recurso materializa su
    * petición y entrega la respuesta ya resuelta de forma asíncrona.
    */
   const settle = async (fixture: { detectChanges: () => void }) => {
+    flushCities();
     fixture.detectChanges();
     await Promise.resolve();
     fixture.detectChanges();
@@ -62,6 +71,8 @@ describe('GymsComponent', () => {
   });
 
   afterEach(() => {
+    // Resuelve la petición de ciudades si el test no pasó por `settle`.
+    flushCities();
     // Las peticiones canceladas al destruir el componente no se pueden resolver.
     httpMock.verify({ ignoreCancelled: true });
   });
@@ -195,6 +206,7 @@ describe('GymsComponent', () => {
     store.setScroll(480);
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
+    flushCities();
     // afterNextRender se resuelve tras el render; whenStable drena las tareas pendientes.
     await fixture.whenStable();
     expect(scrollToSpy.calls.count()).toBe(1);
@@ -208,6 +220,7 @@ describe('GymsComponent', () => {
     store.setResults([gym], 0, 5);
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
+    flushCities();
     await fixture.whenStable();
 
     const input = fixture.nativeElement.querySelector('#gym-search') as HTMLInputElement;
@@ -221,5 +234,41 @@ describe('GymsComponent', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k' }));
     fixture.detectChanges();
     expect(document.activeElement).not.toBe(input);
+  });
+
+  it('ciudad: carga el catálogo y al elegir una ciudad consulta con city y resetea la página', async () => {
+    store.setResults([gym], 2, 5);
+    const fixture = TestBed.createComponent(GymsComponent);
+    fixture.detectChanges();
+    flushCities();
+    await settle(fixture);
+
+    expect(fixture.componentInstance.cities()).toEqual(['Barrancabermeja', 'Bucaramanga']);
+
+    fixture.componentInstance.onCityChange('Barrancabermeja');
+    await settle(fixture);
+
+    expect(store.city()).toBe('Barrancabermeja');
+    expect(store.page()).toBe(0);
+    const [request] = listRequests();
+    expect(request.request.params.get('city')).toBe('Barrancabermeja');
+    expect(request.request.params.get('page')).toBe('0');
+    request.flush(pageResponse);
+    await settle(fixture);
+  });
+
+  it('ciudad: fallo al cargar el catálogo se informa en lugar de un selector vacío', async () => {
+    store.setResults([gym], 0, 5);
+    const fixture = TestBed.createComponent(GymsComponent);
+    fixture.detectChanges();
+    httpMock
+      .match((request) => request.url.endsWith('/api/v1/gyms/cities'))
+      .forEach((request) =>
+        request.flush(new Error('boom'), { status: 500, statusText: 'Server Error' }),
+      );
+    await settle(fixture);
+
+    expect(fixture.componentInstance.citiesError()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.cities-error')).not.toBeNull();
   });
 });

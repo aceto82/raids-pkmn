@@ -17,9 +17,34 @@
   opacity: 0.75;
   font-size: 0.95rem;
 }
-.search-field {
-  width: 100%;
+/* Buscador y filtro de ciudad en la misma fila: el buscador crece y el
+   selector de ciudad ocupa un ancho fijo; en pantallas angostas se apilan. */
+.gyms-toolbar {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
   margin-bottom: 20px;
+}
+.search-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.city-field {
+  flex: 0 1 260px;
+  min-width: 0;
+}
+.cities-error {
+  margin: 0 0 20px;
+  color: var(--mat-sys-error);
+}
+@media (max-width: 640px) {
+  .gyms-toolbar {
+    flex-direction: column;
+  }
+  .city-field {
+    flex-basis: auto;
+    width: 100%;
+  }
 }
 
 /* Badge de atajo del nodo Raycast: 20x20, radio 4px, fondo semitransparente

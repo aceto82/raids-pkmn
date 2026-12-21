@@ -15,6 +15,7 @@ import { HttpResourceRequest, httpResource } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 
 import type { Gym, GymPageResponse } from '@features/gyms/models/gym';
@@ -48,6 +49,7 @@ function isMacPlatform(): boolean {
  */
 interface GymsQuery {
   search: string;
+  city: string;
   page: number;
 }
 
@@ -62,6 +64,7 @@ interface GymsQuery {
   imports: [
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
     GymCardComponent,
     ListStateComponent,
     PagerComponent,
@@ -108,6 +111,7 @@ export class GymsComponent {
 
   /** Estado del listado conservado en el store entre navegaciones (change restore-gyms-list-state). */
   readonly search = this.store.search;
+  readonly city = this.store.city;
   readonly page = this.store.page;
   readonly gyms = this.store.gyms;
   readonly totalPages = this.store.totalPages;
@@ -118,7 +122,9 @@ export class GymsComponent {
    * (decisión D3, requisito "restaurar sin re-disparar el fetch").
    */
   private readonly query = signal<GymsQuery | null>(
-    this.store.hasCache() ? null : { search: this.store.search(), page: this.store.page() },
+    this.store.hasCache()
+      ? null
+      : { search: this.store.search(), city: this.store.city(), page: this.store.page() },
   );
 
   /** Términos de búsqueda tecleados, antes de aplicar el debounce. */
@@ -138,8 +144,21 @@ export class GymsComponent {
       query.page,
       GymsComponent.PAGE_SIZE,
       query.search.trim() || undefined,
+      query.city || undefined,
     );
   });
+
+  /** Ciudades del catálogo para el selector de filtro (change add-city-catalog-and-filters). */
+  private readonly citiesResource = httpResource<string[]>(() =>
+    this.gymsService.listCitiesRequest(),
+  );
+
+  // En error, `value()` lanzaría: se devuelve vacío y `citiesError` avisa.
+  readonly cities = computed<string[]>(() =>
+    this.citiesResource.status() === 'error' ? [] : (this.citiesResource.value() ?? []),
+  );
+
+  readonly citiesError = computed(() => this.citiesResource.status() === 'error');
 
   /** Listado paginado; se cancela solo al destruir el componente. */
   private readonly listResource = httpResource<GymPageResponse>(() => this.listRequest());
@@ -167,7 +186,7 @@ export class GymsComponent {
         distinctUntilChanged(),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((term) => this.query.set({ search: term, page: 0 }));
+      .subscribe((term) => this.query.set({ search: term, city: this.store.city(), page: 0 }));
 
     // La respuesta fresca del servidor reemplaza el estado conservado. La página se lee
     // de la propia respuesta (`pageNumber`) para no depender de la señal local.
@@ -206,8 +225,17 @@ export class GymsComponent {
    */
   gotoPage(page: number): void {
     this.store.setPage(page);
-    // La paginación no se debatea: se consulta al instante con la búsqueda activa.
-    this.query.set({ search: this.store.search(), page });
+    // La paginación no se debatea: se consulta al instante con la búsqueda y ciudad activas.
+    this.query.set({ search: this.store.search(), city: this.store.city(), page });
+  }
+
+  /**
+   * Filtra por ciudad: resetea a la página 0 y consulta al instante con la
+   * búsqueda activa (requisito "Cambio de ciudad reinicia la paginación").
+   */
+  onCityChange(city: string): void {
+    this.store.setCity(city);
+    this.query.set({ search: this.store.search(), city, page: 0 });
   }
 
   /**
