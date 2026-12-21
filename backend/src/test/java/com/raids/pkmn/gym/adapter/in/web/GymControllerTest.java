@@ -1,4 +1,4 @@
-package com.raids.pkmn.gym.web;
+package com.raids.pkmn.gym.adapter.in.web;
 
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;

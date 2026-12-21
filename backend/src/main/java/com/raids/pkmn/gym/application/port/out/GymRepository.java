@@ -1,0 +1,38 @@
+package com.raids.pkmn.gym.application.port.out;
+
+import java.util.Collection;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.raids.pkmn.gym.application.GymPage;
+import com.raids.pkmn.gym.domain.Gym;
+
+/**
+ * Puerto de salida del feature {@code gym} hacia la persistencia: modela la
+ * capacidad que el caso de uso necesita (consultas de solo lectura sobre el
+ * catálogo precargado), sin conocer Spring Data ni JPA. Devuelve el agregado
+ * {@link Gym} y {@link GymPage} propios. Implementado por
+ * {@link com.raids.pkmn.gym.adapter.out.persistence.GymRepositoryAdapter}.
+ */
+public interface GymRepository {
+
+    /**
+     * Gimnasios paginados, con filtrado opcional por ciudad (coincidencia exacta)
+     * y búsqueda opcional de texto sobre nombre y dirección (case-insensitive).
+     * Ambos filtros son combinables.
+     */
+    GymPage<Gym> search(String city, String search, int page, int size);
+
+    /** Gimnasio con el identificador dado, si existe. */
+    Optional<Gym> findById(UUID id);
+
+    /**
+     * Gimnasios con los identificadores dados, indexados por su id. Los ids
+     * inexistentes simplemente no aparecen en el mapa.
+     */
+    Map<UUID, Gym> findAllByIds(Collection<UUID> ids);
+
+    /** Indica si existe un gimnasio con el identificador dado. */
+    boolean exists(UUID id);
+}

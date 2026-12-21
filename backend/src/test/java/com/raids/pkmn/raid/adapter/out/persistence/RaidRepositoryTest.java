@@ -15,8 +15,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.TestPropertySource;
 
-import com.raids.pkmn.gym.entity.Gym;
-import com.raids.pkmn.gym.repository.GymJpaRepository;
+import com.raids.pkmn.gym.domain.Gym;
+import com.raids.pkmn.gym.adapter.out.persistence.GymJpaRepository;
 import com.raids.pkmn.level.entity.Level;
 import com.raids.pkmn.level.repository.LevelJpaRepository;
 import com.raids.pkmn.raid.domain.Raid;

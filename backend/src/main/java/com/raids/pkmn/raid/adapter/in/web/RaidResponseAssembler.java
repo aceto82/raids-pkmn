@@ -1,7 +1,7 @@
 package com.raids.pkmn.raid.adapter.in.web;
 
-import com.raids.pkmn.gym.model.GpsCoordinates;
-import com.raids.pkmn.gym.response.GymResponse;
+import com.raids.pkmn.gym.domain.GpsCoordinates;
+import com.raids.pkmn.gym.adapter.in.web.GymResponse;
 import com.raids.pkmn.level.response.LevelResponse;
 import com.raids.pkmn.raid.application.RaidDetailView;
 import com.raids.pkmn.raid.application.port.out.GymView;

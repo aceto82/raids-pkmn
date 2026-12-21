@@ -14,45 +14,46 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.raids.pkmn.gym.entity.Gym;
-import com.raids.pkmn.gym.repository.GymJpaRepository;
-import com.raids.pkmn.raid.application.port.out.GymView;
+import com.raids.pkmn.gym.application.GymReadService;
+import com.raids.pkmn.gym.application.GymView;
+import com.raids.pkmn.gym.domain.GpsCoordinates;
 
 /**
  * Tests unitarios de {@link GymDirectoryAdapter} (change decouple-raid-service,
- * nivel N2): delegación en el repositorio JPA y mapeo entidad {@code Gym} →
- * {@link GymView} campo a campo.
+ * nivel N2): delegación en {@link GymReadService} y mapeo de la {@code GymView}
+ * de {@code gym} a la {@link GymView} de {@code raid} campo a campo.
  */
 @ExtendWith(MockitoExtension.class)
 class GymDirectoryAdapterTest {
 
     @Mock
-    private GymJpaRepository gymRepository;
+    private GymReadService gymReadService;
 
     @InjectMocks
     private GymDirectoryAdapter adapter;
 
-    private Gym gym(UUID id, String name) {
-        return new Gym(id, name, "Calle 10", "Barrancabermeja", 7.06, -73.85);
+    private GymView gym(UUID id, String name) {
+        return new GymView(id, name, "Calle 10", "Barrancabermeja",
+                new GpsCoordinates(7.06, -73.85));
     }
 
     @Test
-    void existsDelegatesToRepository() {
+    void existsDelegatesToReadService() {
         UUID id = UUID.randomUUID();
-        when(gymRepository.existsById(id)).thenReturn(true);
+        when(gymReadService.exists(id)).thenReturn(true);
 
         assertThat(adapter.exists(id)).isTrue();
     }
 
     @Test
-    void findByIdMapsEntityToViewFieldByField() {
+    void findByIdMapsViewToViewFieldByField() {
         UUID id = UUID.randomUUID();
-        when(gymRepository.findById(id)).thenReturn(Optional.of(gym(id, "Gym Centro")));
+        when(gymReadService.findById(id)).thenReturn(Optional.of(gym(id, "Gym Centro")));
 
-        Optional<GymView> result = adapter.findById(id);
+        Optional<com.raids.pkmn.raid.application.port.out.GymView> result = adapter.findById(id);
 
         assertThat(result).isPresent();
-        GymView view = result.get();
+        com.raids.pkmn.raid.application.port.out.GymView view = result.get();
         assertThat(view.id()).isEqualTo(id);
         assertThat(view.name()).isEqualTo("Gym Centro");
         assertThat(view.address()).isEqualTo("Calle 10");
@@ -64,7 +65,7 @@ class GymDirectoryAdapterTest {
     @Test
     void findByIdReturnsEmptyWhenMissing() {
         UUID missing = UUID.randomUUID();
-        when(gymRepository.findById(missing)).thenReturn(Optional.empty());
+        when(gymReadService.findById(missing)).thenReturn(Optional.empty());
 
         assertThat(adapter.findById(missing)).isEmpty();
     }
@@ -74,10 +75,11 @@ class GymDirectoryAdapterTest {
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
         UUID missing = UUID.randomUUID();
-        when(gymRepository.findAllById(List.of(first, second, missing)))
-                .thenReturn(List.of(gym(first, "Gym A"), gym(second, "Gym B")));
+        when(gymReadService.findAllByIds(List.of(first, second, missing)))
+                .thenReturn(Map.of(first, gym(first, "Gym A"), second, gym(second, "Gym B")));
 
-        Map<UUID, GymView> result = adapter.findAllByIds(List.of(first, second, missing));
+        Map<UUID, com.raids.pkmn.raid.application.port.out.GymView> result =
+                adapter.findAllByIds(List.of(first, second, missing));
 
         assertThat(result).containsOnlyKeys(first, second);
         assertThat(result.get(first).name()).isEqualTo("Gym A");

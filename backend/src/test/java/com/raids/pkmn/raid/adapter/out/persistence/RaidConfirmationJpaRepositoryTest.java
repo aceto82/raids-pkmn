@@ -14,7 +14,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 
-import com.raids.pkmn.gym.repository.GymJpaRepository;
+import com.raids.pkmn.gym.adapter.out.persistence.GymJpaRepository;
 import com.raids.pkmn.level.repository.LevelJpaRepository;
 import com.raids.pkmn.raid.domain.Raid;
 
