@@ -392,7 +392,7 @@ El sistema SHALL exponer una pantalla `/raids`, accesible desde la navegación p
 - **THEN** existe un enlace de navegación que lleva a la pantalla de raids
 
 ### Requirement: Confirmar y quitar asistencia desde la tarjeta
-El sistema SHALL incluir en cada tarjeta de raid un botón que permita al usuario autenticado confirmar su asistencia y, una vez confirmado, quitarla. El botón SHALL mostrarse solo con su icono y expresar su acción en texto accesible (tooltip y etiqueta accesible), indicando la acción disponible según el estado. La cantidad de confirmados SHALL mostrarse como una barra de progreso de ancho completo, con el icono de grupo a la izquierda y el botón de confirmar a la derecha, con máximo 20 y color de relleno del primer tipo del jefe; el valor numérico SHALL exponerse solo a asistencias técnicas, sin texto visible del conteo. La hora de la raid SHALL seguir visible en la tarjeta. La cantidad de confirmados mostrada SHALL actualizarse en tiempo real cuando otros usuarios confirmen o quiten asistencia, sin requerir recargar la pantalla.
+El sistema SHALL incluir en cada tarjeta de raid un botón que permita al usuario autenticado confirmar su asistencia y, una vez confirmado, quitarla. El botón SHALL mostrarse solo con su icono y expresar su acción en texto accesible (tooltip y etiqueta accesible), indicando la acción disponible según el estado. La cantidad de confirmados SHALL mostrarse como una barra de progreso de ancho completo en la primera fila del pie de la tarjeta, con el icono de grupo a la izquierda y el botón de confirmar a la derecha, con máximo 20 y color de relleno del color primario del tema; debajo de la barra SHALL mostrarse el conteo visible en formato `N de 20`, centrado bajo la barra, y el texto accesible completo SHALL seguir expuesto a asistencias técnicas. La hora de la raid SHALL seguir visible en la tarjeta. La cantidad de confirmados mostrada SHALL actualizarse en tiempo real cuando otros usuarios confirmen o quiten asistencia, sin requerir recargar la pantalla.
 
 #### Scenario: Confirmar asistencia desde la tarjeta
 - **WHEN** un usuario pulsa el botón de confirmar en la tarjeta de una raid
@@ -409,6 +409,21 @@ El sistema SHALL incluir en cada tarjeta de raid un botón que permita al usuari
 #### Scenario: Progreso de confirmados por encima del máximo
 - **WHEN** la cantidad de confirmados supera el máximo de 20
 - **THEN** la barra se muestra llena sin desbordar la tarjeta
+
+#### Scenario: Conteo visible debajo de la barra
+- **WHEN** una tarjeta muestra la cantidad de confirmados
+- **THEN** el conteo se muestra centrado debajo de la barra en formato `N de 20`
+
+### Requirement: Icono del gimnasio con el color del equipo
+La tarjeta de raid SHALL mostrar el icono del gimnasio con el color del equipo según el color del gimnasio de la raid: amarillo, azul o rojo para los equipos correspondientes, y un tono neutro cuando el color es blanco. El icono SHALL mostrarse dentro de un contenedor con fondo de botón normal que ocupe las dos filas de texto del gimnasio (nombre y dirección), con el glifo centrado en el contenedor.
+
+#### Scenario: Icono con el color del equipo
+- **WHEN** una tarjeta muestra una raid con color de gimnasio amarillo, azul o rojo
+- **THEN** el icono del gimnasio se muestra con el color correspondiente al equipo
+
+#### Scenario: Icono neutro para color blanco
+- **WHEN** una tarjeta muestra una raid con color de gimnasio blanco
+- **THEN** el icono del gimnasio se muestra con un tono neutro visible sobre la tarjeta
 
 ### Requirement: Modal de mapa al seleccionar una raid
 El sistema SHALL abrir un modal con un mapa centrado en las coordenadas del gimnasio de la raid cuando el usuario haga clic en la tarjeta de la raid. El mapa SHALL usar el mismo mecanismo de incrustación de OpenStreetMap que el formulario. El clic en el botón de confirmar o en el botón de copiar NO SHALL abrir el modal.
