@@ -126,10 +126,8 @@
     transform: scale(1);
   }
 }
-.boss-empty {
-  opacity: 0.7;
-  margin: 0;
-}
+/* Placeholder sin jefe: espejo de la card con jefe, con el panel neutro
+   (fondo `var(--rp-surface-strong)` vía `panelColor()`) y el icono centrado. */
 .boss-empty-icon {
   font-size: 40px;
   width: 40px;
@@ -166,25 +164,4 @@
 .form-actions button {
   border-radius: var(--rp-radius-sm);
   padding: 0 24px;
-}
-
-/* Sección de texto generado: fondo elevado y fuente monoespaciada (D5). */
-.generated {
-  margin-top: 24px;
-}
-.generated h2 {
-  font-size: 1.2rem;
-  margin: 0 0 8px;
-}
-.generated pre {
-  background: var(--rp-surface);
-  border: 1px solid var(--rp-outline);
-  border-radius: var(--rp-radius-md);
-  box-shadow: var(--rp-elevation-1);
-  padding: 16px;
-  white-space: pre-wrap;
-  overflow-x: auto;
-  font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.9rem;
-  line-height: 1.5;
 }
