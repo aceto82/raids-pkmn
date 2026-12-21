@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { RaidCardComponent } from './raid-card.component';
 import type { Gym } from '@features/gyms/models/gym';
@@ -35,6 +37,8 @@ describe('RaidCardComponent', () => {
   };
 
   let fixture: ComponentFixture<RaidCardComponent>;
+  let clipboardCopy: jasmine.Spy;
+  let snackBarOpen: jasmine.Spy;
 
   function create(overrides: Partial<Raid> = {}): ComponentFixture<RaidCardComponent> {
     const created = TestBed.createComponent(RaidCardComponent);
@@ -45,9 +49,15 @@ describe('RaidCardComponent', () => {
   }
 
   beforeEach(() => {
+    clipboardCopy = jasmine.createSpy('copy');
+    snackBarOpen = jasmine.createSpy('open');
     TestBed.configureTestingModule({
       imports: [RaidCardComponent],
-      providers: [provideNoopAnimations()],
+      providers: [
+        provideNoopAnimations(),
+        { provide: Clipboard, useValue: { copy: clipboardCopy } },
+        { provide: MatSnackBar, useValue: { open: snackBarOpen } },
+      ],
     });
   });
 
@@ -55,7 +65,7 @@ describe('RaidCardComponent', () => {
     fixture?.destroy();
   });
 
-  it('muestra jefe, gimnasio, hora y confirmados', () => {
+  it('muestra jefe, gimnasio, hora y la barra de progreso de confirmados', () => {
     create();
 
     const text = fixture.nativeElement.textContent as string;
@@ -63,7 +73,26 @@ describe('RaidCardComponent', () => {
     expect(text).toContain('Gimnasio Norte');
     expect(text).toContain('Av. Siempreviva 742');
     expect(text).toContain('3:30 PM');
-    expect(text).toContain('2 confirmados');
+    expect(text).not.toContain('2 confirmados');
+
+    const track = fixture.nativeElement.querySelector('.progress-track') as HTMLElement;
+    expect(track.getAttribute('role')).toBe('progressbar');
+    expect(track.getAttribute('aria-valuenow')).toBe('2');
+    expect(track.getAttribute('aria-valuemax')).toBe('20');
+    expect(track.getAttribute('aria-valuetext')).toBe('2 de 20 confirmados');
+    const fill = fixture.nativeElement.querySelector('.progress-fill') as HTMLElement;
+    expect(fill.style.width).toBe('10%');
+    // El navegador normaliza el hex del primer tipo (psychic, #FA7179) a rgb.
+    expect(fill.style.background).toBe('rgb(250, 113, 121)');
+  });
+
+  it('llena la barra al 100% cuando los confirmados superan el máximo', () => {
+    create({ confirmedCount: 25 });
+
+    const fill = fixture.nativeElement.querySelector('.progress-fill') as HTMLElement;
+    expect(fill.style.width).toBe('100%');
+    const track = fixture.nativeElement.querySelector('.progress-track') as HTMLElement;
+    expect(track.getAttribute('aria-valuenow')).toBe('25');
   });
 
   it('muestra los chips de nivel y ronda', () => {
@@ -84,19 +113,25 @@ describe('RaidCardComponent', () => {
     expect(labels).toEqual(['Psíquico', 'Lucha']);
   });
 
-  it('muestra el badge Oscuro y oculta Shiny/clima cuando no aplican', () => {
+  it('muestra el badge Osc abreviado y oculta Shiny/clima cuando no aplican', () => {
     create();
 
-    expect(fixture.nativeElement.textContent).toContain('Oscuro');
+    expect(fixture.nativeElement.textContent).toContain('Osc');
+    expect(fixture.nativeElement.textContent).not.toContain('Oscuro');
     expect(fixture.nativeElement.querySelector('.badge-shiny')).toBeNull();
     expect(fixture.nativeElement.querySelector('.badge-weather')).toBeNull();
   });
 
-  it('muestra los badges Shiny y de clima cuando aplican', () => {
+  it('muestra los badges Shiny y de clima solo con icono y texto accesible', () => {
     create({ bossShiny: true, weatherBoosted: true });
 
-    expect(fixture.nativeElement.querySelector('.badge-shiny')?.textContent).toContain('Shiny');
-    expect(fixture.nativeElement.textContent).toContain('Potenciado por el clima');
+    const shiny = fixture.nativeElement.querySelector('.badge-shiny') as HTMLElement;
+    expect(shiny.textContent?.trim()).toBe('✨');
+    expect(shiny.getAttribute('aria-label')).toBe('Shiny');
+    const weather = fixture.nativeElement.querySelector('.badge-weather') as HTMLElement;
+    expect(weather.textContent?.trim()).toBe('');
+    expect(weather.getAttribute('aria-label')).toBe('Potenciado por el clima');
+    expect(weather.querySelector('.badge-icon')).not.toBeNull();
   });
 
   it('usa el chip neutro "Nivel" cuando la raid no trae nivel', () => {
@@ -201,12 +236,44 @@ describe('RaidCardComponent', () => {
     expect(opened.length).toBe(1);
   });
 
-  it('refleja el estado confirmado del botón', () => {
+  it('refleja el estado confirmado del botón solo con icono', () => {
     create({ confirmedByMe: true, confirmedCount: 3 });
 
     const button = fixture.nativeElement.querySelector('.confirm-button') as HTMLButtonElement;
-    expect(button.textContent).toContain('Quitar confirmación');
+    expect(button.textContent).not.toContain('Quitar confirmación');
+    expect(button.getAttribute('aria-label')).toBe('Quitar confirmación');
     expect(button.getAttribute('aria-pressed')).toBe('true');
     expect(button.classList.contains('confirmed')).toBeTrue();
+  });
+
+  it('copia el texto formateado de la raid y muestra un aviso', () => {
+    create();
+
+    (fixture.nativeElement.querySelector('.copy-button') as HTMLButtonElement).click();
+
+    expect(clipboardCopy).toHaveBeenCalledOnceWith(
+      '*RAID POKEMON GO BARRANCABERMEJA*\nNivel: Nivel 5\nJefe: Mewtwo oscuro\nLugar: Av. Siempreviva 742\nGimnasio: Gimnasio Norte 💛\nHora: 3:30 PM\nCoordenadas: 7.06, -73.85\nRonda: 1\nConfirmados: 2\nConfirma tu asistencia',
+    );
+    expect(snackBarOpen).toHaveBeenCalled();
+  });
+
+  it('copia sin línea de nivel cuando la raid no trae nivel', () => {
+    create({ level: null });
+
+    (fixture.nativeElement.querySelector('.copy-button') as HTMLButtonElement).click();
+
+    const copied = clipboardCopy.calls.mostRecent().args[0] as string;
+    expect(copied).not.toContain('Nivel:');
+    expect(copied).toContain('Jefe: Mewtwo oscuro');
+  });
+
+  it('no abre el modal de mapa al copiar', () => {
+    create();
+    const opened: Raid[] = [];
+    fixture.componentInstance.openMap.subscribe((r) => opened.push(r));
+
+    (fixture.nativeElement.querySelector('.copy-button') as HTMLButtonElement).click();
+
+    expect(opened.length).toBe(0);
   });
 });
