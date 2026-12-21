@@ -24,7 +24,7 @@
               },
               {
                 "glob": "**/*.svg",
-                "input": "src/app/assets",
+                "input": "src/assets",
                 "output": "assets"
               }
             ],
@@ -92,7 +92,7 @@
               },
               {
                 "glob": "**/*.svg",
-                "input": "src/app/assets",
+                "input": "src/assets",
                 "output": "assets"
               }
             ],
