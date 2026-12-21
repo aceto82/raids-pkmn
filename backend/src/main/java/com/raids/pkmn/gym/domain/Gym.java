@@ -1,4 +1,4 @@
-package com.raids.pkmn.gym.entity;
+package com.raids.pkmn.gym.domain;
 
 import java.util.UUID;
 

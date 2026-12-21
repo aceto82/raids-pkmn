@@ -4,7 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
-import com.raids.pkmn.gym.response.GymResponse;
+import com.raids.pkmn.gym.adapter.in.web.GymResponse;
 import com.raids.pkmn.level.response.LevelResponse;
 import com.raids.pkmn.raid.domain.Raid;
 

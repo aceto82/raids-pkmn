@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-import com.raids.pkmn.gym.exception.GymNotFoundException;
+import com.raids.pkmn.gym.domain.exception.GymNotFoundException;
 import com.raids.pkmn.pokemon.domain.exception.PokemonNotFoundException;
 import com.raids.pkmn.raid.domain.exception.InvalidRaidScheduleException;
 import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;

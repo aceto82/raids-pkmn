@@ -1,4 +1,4 @@
-package com.raids.pkmn.gym.exception;
+package com.raids.pkmn.gym.domain.exception;
 
 import java.util.UUID;
 

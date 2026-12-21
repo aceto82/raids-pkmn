@@ -1,4 +1,4 @@
-package com.raids.pkmn.gym.repository;
+package com.raids.pkmn.gym.adapter.out.persistence;
 
 import java.util.UUID;
 
@@ -7,7 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-import com.raids.pkmn.gym.entity.Gym;
+import com.raids.pkmn.gym.domain.Gym;
 
 /**
  * Repositorio Spring Data de gimnasios (change migrate-gyms-to-postgres).

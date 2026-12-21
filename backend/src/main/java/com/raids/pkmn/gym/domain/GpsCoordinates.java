@@ -1,4 +1,4 @@
-package com.raids.pkmn.gym.model;
+package com.raids.pkmn.gym.domain;
 
 /**
  * Coordenadas GPS de un gimnasio.
