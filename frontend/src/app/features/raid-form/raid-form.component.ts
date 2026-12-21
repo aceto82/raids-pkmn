@@ -12,7 +12,6 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -26,11 +25,10 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Gym } from '@features/gyms/models/gym';
 import type { Level } from '@features/levels/models/level';
 import type { Pokemon } from '@features/pokemons/models/pokemon';
-import type { GymColor, RaidFormData } from '@features/raid-form/models/raid-form';
+import type { GymColor } from '@features/raid-form/models/raid-form';
 import { POKEMON_TYPE_COLORS, typeIconUrl } from '@shared/utils/pokemon-type-colors';
 import { GymSelectionService } from '@features/gyms/gym-selection.service';
 import { LevelService } from '@features/levels/level.service';
-import { FormatService } from '@features/raid-form/format.service';
 import { buildOsmEmbedUrl } from '@shared/utils/osm';
 import { RaidsService } from '@features/raids/raids.service';
 import { RaidCreateRequest, toIsoWithOffset } from '@features/raids/models/raid';
@@ -99,21 +97,19 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
   styleUrl: './raid-form.component.scss',
 })
 /**
- * Formulario de la raid: muestra el gimnasio seleccionado con su mapa, permite
- * rellenar los datos de la incursión, generar el texto formateado y copiarlo.
+ * Formulario de la raid: muestra el gimnasio seleccionado con su mapa y permite
+ * rellenar los datos de la incursión para crear la raid.
  */
 export class RaidFormComponent {
   private readonly fb = inject(FormBuilder);
   private readonly gymSelection = inject(GymSelectionService);
   private readonly levelService = inject(LevelService);
-  private readonly formatService = inject(FormatService);
-  private readonly clipboard = inject(Clipboard);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
   private readonly raidsService = inject(RaidsService);
   private readonly sanitizer = inject(DomSanitizer);
-  /** Evita doble envío mientras la publicación está en vuelo. */
-  readonly publishing = signal(false);
+  /** Evita doble envío mientras la creación está en vuelo. */
+  readonly creating = signal(false);
 
   bossShinyControl = new FormControl(false);
   /**
@@ -135,7 +131,6 @@ export class RaidFormComponent {
     Validators.max(6),
     onlyNumeric,
   ]);
-  mapUrlControl = new FormControl(false);
   timeControl = new FormControl('', [Validators.required, Validators.pattern(TIME_FORMAT)]);
   confirmedControl = new FormControl(1, [
     Validators.required,
@@ -151,7 +146,6 @@ export class RaidFormComponent {
     gymColor: this.gymColorControl,
     weatherBoosted: this.weatherControl,
     round: this.roundControl,
-    mapUrl: this.mapUrlControl,
     time: this.timeControl,
     confirmed: this.confirmedControl,
   });
@@ -177,7 +171,6 @@ export class RaidFormComponent {
   /** Fallo en la carga del catálogo de niveles (`undefined` mientras carga o si ok). */
   readonly levelsLoadError = computed(() => this.levelsResource.error());
   pokemon = signal<Pokemon | null>(null);
-  generatedText = signal('');
 
   /**
    * URL del mapa centrado en las coordenadas del gimnasio.
@@ -247,7 +240,7 @@ export class RaidFormComponent {
 
   /**
    * La señal `pokemon` es la única fuente de verdad del jefe: `bossId` y
-   * `bossName` se derivan de ella al generar y publicar; no hay controles
+   * `bossName` se derivan de ella al crear la raid; no hay controles
    * paralelos que sincronizar a mano.
    */
   onPokemonSelected(pokemon: Pokemon | null): void {
@@ -255,63 +248,30 @@ export class RaidFormComponent {
   }
 
   /**
-   * Genera el texto formateado, lo copia al portapapeles y muestra un aviso.
+   * Envío del formulario: si es inválido, marca todos los campos como tocados
+   * para que los errores de validación sean visibles junto a cada campo; si es
+   * válido, crea la raid.
    */
-  generate(): void {
-    // La validez se comprueba primero: cualquier campo inválido (nivel, color,
-    // hora…) se marca como tocado para que el error sea visible junto al campo.
+  onSubmit(): void {
     if (!this.form.valid) {
-      // Formulario inválido: se marcan todos los campos como tocados para que los
-      // errores de validación sean visibles junto a cada campo (el requisito
-      // "Formulario de la raid" exige mostrar el error; change
-      // harden-frontend-open-findings, design D5).
       this.form.markAllAsTouched();
       return;
     }
-    const gym = this.gym();
-    const boss = this.pokemon();
-    const gymColor = this.gymColorControl.value;
-    if (!gym || !boss || !gymColor) {
-      return;
-    }
-    const level = this.levels().find((n) => n.id === this.levelIdControl.value);
-    if (!level) {
-      return;
-    }
-
-    const data: RaidFormData = {
-      bossId: boss.id,
-      bossName: capitalizeName(boss.name),
-      bossTypes: boss.types,
-      bossShiny: this.bossShinyControl.value ?? false,
-      bossDark: this.bossDarkControl.value ?? false,
-      levelId: this.levelIdControl.value ?? '',
-      gymColor,
-      weatherBoosted: this.weatherControl.value ?? false,
-      round: Number(this.roundControl.value || 0),
-      mapUrl: this.mapUrlControl.value ?? false,
-      time: this.timeControl.value ?? '',
-      confirmed: Number(this.confirmedControl.value || 0),
-    };
-
-    const text = this.formatService.buildFormat(data, gym, level);
-    this.generatedText.set(text);
-    this.clipboard.copy(text);
-    this.snackBar.open('Texto copiado al portapapeles', 'Cerrar', { duration: 5000 });
+    this.createRaid();
   }
 
   /**
-   * Publica la raid en el backend y navega a la pantalla de raids. La hora del
+   * Crea la raid en el backend y navega a la pantalla de raids. La hora del
    * formulario (HH:MM local) se combina con la fecha de hoy y se envía en
    * ISO-8601 con el offset del cliente; el backend la valida contra su reloj
    * (ventana [ahora, ahora+3h]). Si el backend la rechaza, se muestra el error
    * y se permanece en el formulario.
    */
-  publish(): void {
+  createRaid(): void {
     const gym = this.gym();
     const boss = this.pokemon();
     const gymColor = this.gymColorControl.value;
-    if (!gym || !boss || !gymColor || !this.form.valid || this.publishing()) {
+    if (!gym || !boss || !gymColor || !this.form.valid || this.creating()) {
       return;
     }
     const level = this.levels().find((n) => n.id === this.levelIdControl.value);
@@ -347,12 +307,12 @@ export class RaidFormComponent {
       initialConfirmed: Number(this.confirmedControl.value ?? 1),
       raidTime: toIsoWithOffset(raidDateTime),
     };
-    this.publishing.set(true);
+    this.creating.set(true);
     // `finalize` garantiza el reset también cuando la navegación posterior al éxito
     // lanza: sin él el botón quedaría bloqueado indefinidamente.
     this.raidsService
       .createRaid(request)
-      .pipe(finalize(() => this.publishing.set(false)))
+      .pipe(finalize(() => this.creating.set(false)))
       .subscribe({
         next: () => this.router.navigate(['/raids']),
         error: (e: unknown) => {

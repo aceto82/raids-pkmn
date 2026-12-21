@@ -20,7 +20,7 @@
     ></iframe>
   </div>
 
-  <form [formGroup]="form" class="raid-form">
+  <form [formGroup]="form" class="raid-form" (ngSubmit)="onSubmit()">
     <app-pokemon-search (selectedPokemon)="onPokemonSelected($event)"></app-pokemon-search>
 
     <div class="boss-card" [style.--rp-boss-tint]="firstTypeColor()">
@@ -48,8 +48,13 @@
           }
         </div>
       } @else {
-        <mat-icon class="boss-empty-icon" aria-hidden="true">pest_control</mat-icon>
-        <p class="boss-empty">Selecciona un jefe de incursión.</p>
+        <div class="boss-info">
+          <span class="boss-number">N°---</span>
+          <h3 class="boss-name">Selecciona un jefe de incursión.</h3>
+        </div>
+        <div class="boss-panel" [style.background]="panelColor()">
+          <mat-icon class="boss-empty-icon" aria-hidden="true">pest_control</mat-icon>
+        </div>
       }
     </div>
 
@@ -139,8 +144,6 @@
           <mat-error>Solo se permiten números</mat-error>
         }
       </mat-form-field>
-
-      <mat-checkbox [formControl]="mapUrlControl">URL mapa</mat-checkbox>
     </div>
 
     <div class="form-actions">
@@ -148,27 +151,11 @@
         mat-flat-button
         color="primary"
         type="submit"
-        (click)="generate()"
-        [disabled]="!form.valid || !pokemon()"
+        class="create-button"
+        [disabled]="!form.valid || !pokemon() || creating()"
       >
-        Generar formato
-      </button>
-      <button
-        mat-stroked-button
-        class="publish-button"
-        type="button"
-        (click)="publish()"
-        [disabled]="!form.valid || !pokemon() || publishing()"
-      >
-        {{ publishing() ? 'Publicando…' : 'Publicar raid' }}
+        {{ creating() ? 'Creando…' : 'Crear raid' }}
       </button>
     </div>
   </form>
-
-  @if (generatedText()) {
-    <div class="generated">
-      <h2>Texto generado</h2>
-      <pre>{{ generatedText() }}</pre>
-    </div>
-  }
 </div>
