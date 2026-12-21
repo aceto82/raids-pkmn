@@ -1,4 +1,4 @@
-package com.raids.pkmn.level.entity;
+package com.raids.pkmn.level.domain;
 
 import java.util.UUID;
 
