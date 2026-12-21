@@ -40,7 +40,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 
 import tools.jackson.databind.ObjectMapper;
 import com.raids.pkmn.gym.adapter.out.persistence.GymJpaRepository;
-import com.raids.pkmn.level.repository.LevelJpaRepository;
+import com.raids.pkmn.level.adapter.out.persistence.LevelJpaRepository;
 import com.raids.pkmn.raid.domain.Raid;
 import com.raids.pkmn.raid.adapter.out.persistence.RaidConfirmationJpaRepository;
 import com.raids.pkmn.raid.adapter.out.persistence.RaidJpaRepository;

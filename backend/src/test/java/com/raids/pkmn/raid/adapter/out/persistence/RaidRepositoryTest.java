@@ -17,8 +17,8 @@ import org.springframework.test.context.TestPropertySource;
 
 import com.raids.pkmn.gym.domain.Gym;
 import com.raids.pkmn.gym.adapter.out.persistence.GymJpaRepository;
-import com.raids.pkmn.level.entity.Level;
-import com.raids.pkmn.level.repository.LevelJpaRepository;
+import com.raids.pkmn.level.domain.Level;
+import com.raids.pkmn.level.adapter.out.persistence.LevelJpaRepository;
 import com.raids.pkmn.raid.domain.Raid;
 import com.raids.pkmn.raid.domain.RaidConfirmation;
 

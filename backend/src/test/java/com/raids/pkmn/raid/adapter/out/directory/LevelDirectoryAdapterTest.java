@@ -14,8 +14,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.raids.pkmn.level.entity.Level;
-import com.raids.pkmn.level.repository.LevelJpaRepository;
+import com.raids.pkmn.level.domain.Level;
+import com.raids.pkmn.level.adapter.out.persistence.LevelJpaRepository;
 import com.raids.pkmn.raid.application.port.out.LevelView;
 
 /**

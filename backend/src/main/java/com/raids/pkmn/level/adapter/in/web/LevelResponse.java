@@ -1,8 +1,6 @@
-package com.raids.pkmn.level.response;
+package com.raids.pkmn.level.adapter.in.web;
 
 import java.util.UUID;
-
-import com.raids.pkmn.level.entity.Level;
 
 /**
  * Respuesta JSON de un nivel de incursión. Los nombres de los campos están en
@@ -10,8 +8,4 @@ import com.raids.pkmn.level.entity.Level;
  * la persistencia conserva los nombres físicos en español.
  */
 public record LevelResponse(UUID id, String description, String icon, String status) {
-
-    public static LevelResponse from(Level level) {
-        return new LevelResponse(level.getId(), level.getDescription(), level.getIcon(), level.getStatus());
-    }
 }

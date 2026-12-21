@@ -1,4 +1,4 @@
-package com.raids.pkmn.level.web;
+package com.raids.pkmn.level.adapter.in.web;
 
 import java.util.List;
 
@@ -6,8 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.raids.pkmn.level.response.LevelResponse;
-import com.raids.pkmn.level.service.LevelService;
+import com.raids.pkmn.level.application.LevelReadService;
 
 /**
  * API REST de consulta de niveles de incursión.
@@ -16,10 +15,10 @@ import com.raids.pkmn.level.service.LevelService;
 @RequestMapping("/api/v1/levels")
 public class LevelController {
 
-    private final LevelService levelService;
+    private final LevelReadService levelReadService;
 
-    public LevelController(LevelService levelService) {
-        this.levelService = levelService;
+    public LevelController(LevelReadService levelReadService) {
+        this.levelReadService = levelReadService;
     }
 
     /**
@@ -27,6 +26,6 @@ public class LevelController {
      */
     @GetMapping
     public List<LevelResponse> listLevels() {
-        return levelService.getLevels().stream().map(LevelResponse::from).toList();
+        return levelReadService.getLevels().stream().map(LevelResponseAssembler::toResponse).toList();
     }
 }
