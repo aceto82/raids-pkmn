@@ -33,7 +33,20 @@
   flex: 0 1 260px;
   min-width: 0;
 }
-.cities-error {
+
+/* Toggle "Cerca de mí" + selector de radio (change add-geolocation-distance-filter). */
+.nearby-field {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.radius-field {
+  width: 130px;
+}
+.cities-error,
+.nearby-warning {
   margin: 0 0 20px;
   color: var(--mat-sys-error);
 }
@@ -44,6 +57,9 @@
   .city-field {
     flex-basis: auto;
     width: 100%;
+  }
+  .nearby-field {
+    flex-basis: auto;
   }
 }
 

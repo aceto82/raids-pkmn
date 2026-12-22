@@ -11,6 +11,7 @@ import {
 import { Subscription, fromEvent } from 'rxjs';
 import { httpResource } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -19,6 +20,9 @@ import type { Raid, RaidPage, RaidRealtimeEvent } from '@features/raids/models/r
 import { RaidsService } from '@features/raids/raids.service';
 import { RaidRealtimeService } from '@core/realtime/raid-realtime.service';
 import { RaidListStore } from '@features/raids/raid-list.store';
+import { LocationStore, RADIUS_OPTIONS_KM } from '@core/geolocation/location.store';
+import type { NearbyFilter } from '@core/geolocation/geolocation.service';
+import { haversineKm } from '@shared/utils/geo-distance';
 import { RaidMapModalComponent, RaidMapModalData } from './raid-map-modal.component';
 import { RaidCardComponent } from './raid-card/raid-card.component';
 import { ListStateComponent } from '@shared/ui/list-state/list-state.component';
@@ -58,6 +62,7 @@ const PAGE_SIZE = 8;
     PagerComponent,
     RaidCardComponent,
     ListStateComponent,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatSelectModule,
   ],
@@ -96,12 +101,68 @@ export class RaidsComponent implements OnInit, OnDestroy {
   readonly citiesError = computed(() => this.citiesResource.status() === 'error');
 
   /**
-   * Petición del listado paginado: se rehace solo cuando cambian página o ciudad y se
-   * puede relanzar con `reload()` (resync del stream SSE y refresco ligero por
-   * temporizador). Al recargar, `raid_created` reaplica el filtro activo.
+   * Estado de ubicación compartido con el listado de gimnasios (change
+   * add-geolocation-distance-filter): posición, radio y permiso del filtro
+   * "Cerca de mí".
+   */
+  private readonly location = inject(LocationStore);
+
+  /** El filtro de cercanía está activo (posición obtenida). */
+  readonly nearbyActive = this.location.enabled;
+  /** Radio activo del filtro de cercanía en km. */
+  readonly radiusKm = this.location.radiusKm;
+  /** Radios elegibles del selector (la lista blanca del backend). */
+  readonly radiusOptions = RADIUS_OPTIONS_KM;
+
+  /**
+   * El toggle queda deshabilitado cuando la geolocalización no está disponible
+   * o el permiso fue denegado (requisitos "Permiso denegado" y "Geolocalización
+   * no disponible"); el resto del listado sigue funcionando.
+   */
+  readonly nearbyBlocked = computed(
+    () => !this.location.available() || this.location.permission() === 'denied',
+  );
+
+  /** Aviso mostrado cuando el filtro de cercanía no puede usarse; `null` si no aplica. */
+  readonly nearbyWarning = computed<string | null>(() => {
+    if (!this.location.available()) {
+      return 'La geolocalización no está disponible en este contexto.';
+    }
+    if (this.location.permission() === 'denied') {
+      return 'No pudimos obtener tu ubicación. Revisa los permisos de ubicación del navegador para usar «Cerca de mí».';
+    }
+    return null;
+  });
+
+  /**
+   * Filtro de cercanía que viaja en la petición: `null` si el filtro no está
+   * activo o aún no hay posición.
+   */
+  private currentNearby(): NearbyFilter | null {
+    const position = this.location.position();
+    if (!this.location.enabled() || position === null) {
+      return null;
+    }
+    return {
+      lat: position.latitude,
+      lng: position.longitude,
+      radiusKm: this.location.radiusKm(),
+    };
+  }
+
+  /**
+   * Petición del listado paginado: se rehace solo cuando cambian página, ciudad
+   * o el filtro de cercanía y se puede relanzar con `reload()` (resync del
+   * stream SSE y refresco ligero por temporizador). Al recargar, `raid_created`
+   * reaplica el filtro activo.
    */
   private readonly listResource = httpResource<RaidPage>(() =>
-    this.raidsService.listRaidsRequest(this.page(), PAGE_SIZE, this.city() || undefined),
+    this.raidsService.listRaidsRequest(
+      this.page(),
+      PAGE_SIZE,
+      this.city() || undefined,
+      this.currentNearby() ?? undefined,
+    ),
   );
 
   readonly loading = computed(
@@ -189,6 +250,63 @@ export class RaidsComponent implements OnInit, OnDestroy {
     this.page.set(0);
   }
 
+  /**
+   * Activa o desactiva el filtro "Cerca de mí" (change add-geolocation-distance-filter).
+   * Al activarse pide la ubicación al navegador; si el permiso es denegado o la
+   * ubicación no está disponible, el store marca el estado y el toggle queda
+   * deshabilitado con aviso. Los dos filtros son excluyentes: activar la
+   * cercanía limpia la ciudad y el selector se deshabilita mientras el filtro
+   * está activo. El recurso del listado reacciona solo a las señales de
+   * ubicación, así que no hace falta un `reload()` explícito.
+   *
+   * @returns `true` si el filtro quedó activo tras la intención del usuario.
+   */
+  async onNearbyToggle(checked: boolean): Promise<boolean> {
+    if (checked) {
+      const activated = await this.location.activate();
+      if (!activated) {
+        return false;
+      }
+      this.city.set('');
+      this.page.set(0);
+      return true;
+    }
+    this.location.deactivate();
+    this.page.set(0);
+    return false;
+  }
+
+  /**
+   * Cambia el radio del filtro de cercanía: resetea la paginación a la página 0
+   * (requisito "Cambiar el radio reinicia la paginación").
+   */
+  onRadiusChange(radiusKm: number): void {
+    this.location.setRadius(radiusKm);
+    this.page.set(0);
+  }
+
+  /**
+   * Si la raid llega dentro del radio del filtro de cercanía activo.
+   *
+   * Con el filtro inactivo todo entra. Con el filtro activo, el cliente descarta
+   * los eventos SSE cuyo gimnasio supere el radio (design
+   * add-geolocation-distance-filter, decisión 7), igual que con el filtro por
+   * ciudad: la raid no aparece en la lista visible.
+   */
+  private isWithinActiveRadius(raid: Raid): boolean {
+    const position = this.location.position();
+    if (!this.location.enabled() || position === null) {
+      return true;
+    }
+    const distance = haversineKm(
+      position.latitude,
+      position.longitude,
+      raid.gym.coordinates.latitude,
+      raid.gym.coordinates.longitude,
+    );
+    return distance <= this.location.radiusKm();
+  }
+
   /** Navega a otra página (restringida al rango válido) y recarga. */
   gotoPage(target: number): void {
     const next = Math.max(0, Math.min(target, this.totalPages() - 1));
@@ -202,6 +320,11 @@ export class RaidsComponent implements OnInit, OnDestroy {
   private onRealtimeEvent(event: RaidRealtimeEvent): void {
     switch (event.type) {
       case 'raid_created': {
+        // Con el filtro de cercanía activo, las raids fuera del radio se descartan
+        // en el cliente (design decisión 7): no recargan ni aparecen en la lista.
+        if (!this.isWithinActiveRadius(event.data)) {
+          break;
+        }
         // Con paginación en servidor la raid nueva puede caer en cualquier
         // página: se recarga la página visible en vez de insertarla a mano.
         this.reload();

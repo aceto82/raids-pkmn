@@ -10,6 +10,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { POKEMON_TYPE_COLORS } from '@shared/utils/pokemon-type-colors';
+import { formatDistanceKm } from '@shared/utils/geo-distance';
 import type { Raid } from '@features/raids/models/raid';
 import { TypePillComponent } from '@shared/ui/type-pill/type-pill.component';
 import { FormatService } from '@features/raid-form/format.service';
@@ -143,6 +144,17 @@ export const MAX_CONFIRMED = 20;
             <mat-icon class="meta-icon" aria-hidden="true">schedule</mat-icon>
             {{ raid().raidTime | date: 'h:mm a' }}
           </span>
+          <!-- Distancia al punto del filtro de cercanía (change
+               add-geolocation-distance-filter): solo existe cuando el filtro
+               está activo; sin él la tarjeta mantiene su presentación actual.
+               Reutiliza la clase meta-item existente para no crecer el budget
+               de estilos del componente. -->
+          @if (distanceLabel(); as distance) {
+            <span class="meta-item meta-distance" matTooltip="Distancia a tu ubicación">
+              <mat-icon class="meta-icon" aria-hidden="true">near_me</mat-icon>
+              {{ distance }}
+            </span>
+          }
           <div class="raid-footer-actions">
             <button
               mat-icon-button
@@ -438,6 +450,15 @@ export class RaidCardComponent {
 
   /** Color del icono del gimnasio según el equipo (`gymColor`). */
   readonly gymColorHex = computed(() => GYM_COLORS[this.raid().gymColor]);
+
+  /**
+   * Etiqueta de distancia con 1 decimal y contexto (p. ej. "3,2 km"); vacía
+   * cuando la raid no trae `distanceKm` (filtro de cercanía inactivo).
+   */
+  readonly distanceLabel = computed(() => {
+    const distanceKm = this.raid().distanceKm;
+    return distanceKm === null || distanceKm === undefined ? '' : formatDistanceKm(distanceKm);
+  });
 
   private firstType(): string {
     return this.raid().bossTypes[0] ?? '';

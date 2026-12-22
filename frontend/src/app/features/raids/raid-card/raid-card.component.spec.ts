@@ -309,4 +309,24 @@ describe('RaidCardComponent', () => {
 
     expect(opened.length).toBe(0);
   });
+
+  // --- distancia del filtro de cercanía (change add-geolocation-distance-filter) ---
+
+  it('muestra la distancia con 1 decimal cuando el filtro de cercanía está activo', () => {
+    create({ distanceKm: 3.24 });
+
+    expect(fixture.nativeElement.querySelector('.meta-distance')?.textContent).toContain('3,2 km');
+  });
+
+  it('no muestra distancia cuando la respuesta no trae distanceKm', () => {
+    create();
+
+    expect(fixture.nativeElement.querySelector('.meta-distance')).toBeNull();
+  });
+
+  it('no muestra distancia cuando distanceKm es null', () => {
+    create({ distanceKm: null });
+
+    expect(fixture.nativeElement.querySelector('.meta-distance')).toBeNull();
+  });
 });
