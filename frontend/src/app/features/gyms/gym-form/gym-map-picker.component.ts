@@ -85,7 +85,11 @@ export class GymMapPickerComponent {
     );
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      attribution: '© OpenStreetMap contributors',
+      // Atribución obligatoria de los datos ODbL de OpenStreetMap (el control
+      // de atribución de Leaflet está activo por defecto y además añade su
+      // propio crédito a Leaflet).
+      attribution:
+        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(this.map);
     this.marker = L.marker([initial.latitude, initial.longitude], {
       draggable: true,
