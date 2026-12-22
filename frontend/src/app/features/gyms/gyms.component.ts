@@ -17,6 +17,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 
 import type { Gym, GymPageResponse } from '@features/gyms/models/gym';
@@ -26,6 +27,7 @@ import { GymsListStore } from '@features/gyms/gyms-list.store';
 import { LocationStore, RADIUS_OPTIONS_KM } from '@core/geolocation/location.store';
 import type { NearbyFilter } from '@core/geolocation/geolocation.service';
 import { GymCardComponent } from './gym-card/gym-card.component';
+import { NearbyGymsMapComponent } from './nearby-gyms-map/nearby-gyms-map.component';
 import { ListStateComponent } from '@shared/ui/list-state/list-state.component';
 import { PagerComponent } from '@shared/ui/pager/pager.component';
 
@@ -71,7 +73,9 @@ interface GymsQuery {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatSlideToggleModule,
     GymCardComponent,
+    NearbyGymsMapComponent,
     ListStateComponent,
     PagerComponent,
   ],
@@ -131,6 +135,10 @@ export class GymsComponent {
 
   /** El filtro de cercanía está activo (posición obtenida). */
   readonly nearbyActive = this.location.enabled;
+  /** Posición del usuario para el mapa de cercanía. */
+  readonly userPosition = this.location.position;
+  /** Visibilidad del mapa de cercanía: abierto por defecto y solo de presentación. */
+  readonly mapVisible = signal(true);
   /** Radio activo del filtro de cercanía en km. */
   readonly radiusKm = this.location.radiusKm;
   /** Radios elegibles del selector (la lista blanca del backend). */
@@ -356,6 +364,11 @@ export class GymsComponent {
       nearby: null,
     });
     return false;
+  }
+
+  /** Oculta o muestra el mapa de cercanía sin tocar el filtro de cercanía. */
+  onMapToggle(checked: boolean): void {
+    this.mapVisible.set(checked);
   }
 
   /**

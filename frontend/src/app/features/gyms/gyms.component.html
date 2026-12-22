@@ -79,6 +79,24 @@
     <p class="nearby-warning" role="alert">{{ warning }}</p>
   }
 
+  <!-- Mapa de cercanía (change add-nearby-gyms-map): solo con el filtro activo;
+       el toggle oculta/muestra el mapa sin desactivar el filtro. -->
+  @if (nearbyActive()) {
+    <div class="map-toolbar">
+      <mat-slide-toggle
+        id="gym-map-toggle"
+        [checked]="mapVisible()"
+        (change)="onMapToggle($event.checked)"
+        aria-label="Mostrar u ocultar el mapa de gimnasios cercanos"
+      >
+        Mapa de gimnasios cercanos
+      </mat-slide-toggle>
+    </div>
+    @if (mapVisible()) {
+      <app-nearby-gyms-map [userPosition]="userPosition()" [gyms]="gyms()" />
+    }
+  }
+
   @if (loading()) {
     <app-list-state variant="loading" />
   } @else if (error()) {
