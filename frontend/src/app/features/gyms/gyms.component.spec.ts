@@ -413,6 +413,58 @@ describe('GymsComponent', () => {
     await settle(fixture);
   });
 
+  it('mapa: sin filtro de cercanía no hay mapa ni toggle', async () => {
+    const fixture = await createWithFirstPage();
+
+    expect(fixture.nativeElement.querySelector('#gym-map-toggle')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-nearby-gyms-map')).toBeNull();
+  });
+
+  it('mapa: al activar la cercanía muestra el mapa abierto y el toggle', async () => {
+    const fixture = await createWithFirstPage();
+    await fixture.componentInstance.onNearbyToggle(true);
+    await settle(fixture);
+    listRequests()[0].flush(pageResponse);
+    await settle(fixture);
+
+    expect(fixture.componentInstance.mapVisible()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('#gym-map-toggle')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-nearby-gyms-map')).not.toBeNull();
+  });
+
+  it('mapa: ocultar con el toggle no desactiva el filtro y mostrar lo restaura', async () => {
+    const fixture = await createWithFirstPage();
+    await fixture.componentInstance.onNearbyToggle(true);
+    await settle(fixture);
+    listRequests()[0].flush(pageResponse);
+    await settle(fixture);
+
+    fixture.componentInstance.onMapToggle(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-nearby-gyms-map')).toBeNull();
+    expect(fixture.componentInstance.nearbyActive()).toBeTrue();
+
+    fixture.componentInstance.onMapToggle(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-nearby-gyms-map')).not.toBeNull();
+  });
+
+  it('mapa: desactivar la cercanía oculta el mapa y su toggle', async () => {
+    const fixture = await createWithFirstPage();
+    await fixture.componentInstance.onNearbyToggle(true);
+    await settle(fixture);
+    listRequests()[0].flush(pageResponse);
+    await settle(fixture);
+
+    await fixture.componentInstance.onNearbyToggle(false);
+    await settle(fixture);
+    listRequests()[0].flush(pageResponse);
+    await settle(fixture);
+
+    expect(fixture.nativeElement.querySelector('#gym-map-toggle')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-nearby-gyms-map')).toBeNull();
+  });
+
   it('cercanía: la distancia del filtro activo se muestra en las tarjetas', async () => {
     const fixture = await createWithFirstPage();
     await fixture.componentInstance.onNearbyToggle(true);
