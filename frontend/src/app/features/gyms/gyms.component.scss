@@ -50,6 +50,14 @@
   margin: 0 0 20px;
   color: var(--mat-sys-error);
 }
+/* Toggle de visibilidad del mapa de cercanía (change add-nearby-gyms-map). */
+.map-toolbar {
+  margin-bottom: 12px;
+}
+app-nearby-gyms-map {
+  display: block;
+  margin-bottom: 20px;
+}
 @media (max-width: 640px) {
   .gyms-toolbar {
     flex-direction: column;
