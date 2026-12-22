@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatCardModule } from '@angular/material/card';
 import { MatRippleModule } from '@angular/material/core';
@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import type { Gym } from '@features/gyms/models/gym';
+import { formatDistanceKm } from '@shared/utils/geo-distance';
 
 /**
  * Tarjeta de gimnasio del listado inicial (variante B del diseño Raycast
@@ -34,6 +35,15 @@ import type { Gym } from '@features/gyms/models/gym';
       </div>
       <p class="gym-desc">{{ gym().address }}</p>
       <div class="gym-meta">
+        <!-- Distancia al punto del filtro de cercanía (change
+             add-geolocation-distance-filter): solo existe cuando el filtro está
+             activo; sin él la tarjeta mantiene su presentación actual. -->
+        @if (distanceLabel(); as distance) {
+          <span class="meta-item meta-distance">
+            <mat-icon class="meta-icon" aria-hidden="true">near_me</mat-icon>
+            {{ distance }}
+          </span>
+        }
         <span class="meta-item">
           <mat-icon class="meta-icon" aria-hidden="true">location_city</mat-icon>
           {{ gym().city }}
@@ -181,6 +191,15 @@ export class GymCardComponent {
 
   /** El usuario quiere seleccionar este gimnasio (tarjeta o botón "Seleccionar"). */
   readonly selected = output<Gym>();
+
+  /**
+   * Etiqueta de distancia con 1 decimal y contexto (p. ej. "3,2 km"); vacía
+   * cuando la raid no trae `distanceKm` (filtro de cercanía inactivo).
+   */
+  readonly distanceLabel = computed(() => {
+    const distanceKm = this.gym().distanceKm;
+    return distanceKm === null || distanceKm === undefined ? '' : formatDistanceKm(distanceKm);
+  });
 
   /**
    * Copia las coordenadas del gimnasio al portapapeles.

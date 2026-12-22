@@ -82,6 +82,32 @@ describe('RaidsService', () => {
     expect((descriptor.params as HttpParams).get('city')).toBe('Barrancabermeja');
   });
 
+  it('listRaidsRequest incluye lat, lng y radiusKm cuando hay filtro de cercanía', () => {
+    const descriptor = service.listRaidsRequest(0, 8, undefined, {
+      lat: 7.06,
+      lng: -73.85,
+      radiusKm: 40,
+    });
+    const params = descriptor.params as HttpParams;
+
+    expect(params.get('lat')).toBe('7.06');
+    expect(params.get('lng')).toBe('-73.85');
+    expect(params.get('radiusKm')).toBe('40');
+  });
+
+  it('listRaidsRequest omite la ciudad cuando el filtro de cercanía está activo', () => {
+    const descriptor = service.listRaidsRequest(2, 8, 'Barrancabermeja', {
+      lat: 7.06,
+      lng: -73.85,
+      radiusKm: 25,
+    });
+    const params = descriptor.params as HttpParams;
+
+    expect(params.has('city')).toBeFalse();
+    expect(params.get('page')).toBe('2');
+    expect(params.get('radiusKm')).toBe('25');
+  });
+
   it('listCitiesRequest describe el GET /api/v1/gyms/cities', () => {
     const descriptor = service.listCitiesRequest();
 

@@ -52,4 +52,44 @@ describe('GymsService', () => {
     expect(params.get('search')).toBe('norte');
     expect(params.get('city')).toBe('Springfield');
   });
+
+  it('listGymsRequest incluye lat, lng y radiusKm cuando hay filtro de cercanía', () => {
+    const descriptor = service.listGymsRequest(0, 8, undefined, undefined, {
+      lat: 7.06,
+      lng: -73.85,
+      radiusKm: 40,
+    });
+    const params = descriptor.params as HttpParams;
+
+    expect(params.get('lat')).toBe('7.06');
+    expect(params.get('lng')).toBe('-73.85');
+    expect(params.get('radiusKm')).toBe('40');
+  });
+
+  it('listGymsRequest omite la ciudad cuando el filtro de cercanía está activo', () => {
+    const descriptor = service.listGymsRequest(0, 8, undefined, 'Barrancabermeja', {
+      lat: 7.06,
+      lng: -73.85,
+      radiusKm: 10,
+    });
+    const params = descriptor.params as HttpParams;
+
+    expect(params.has('city')).toBeFalse();
+    expect(params.get('radiusKm')).toBe('10');
+  });
+
+  it('listGymsRequest combina búsqueda, paginación y filtro de cercanía', () => {
+    const descriptor = service.listGymsRequest(1, 4, 'centro', undefined, {
+      lat: 7.06,
+      lng: -73.85,
+      radiusKm: 25,
+    });
+    const params = descriptor.params as HttpParams;
+
+    expect(params.get('page')).toBe('1');
+    expect(params.get('size')).toBe('4');
+    expect(params.get('search')).toBe('centro');
+    expect(params.get('lat')).toBe('7.06');
+    expect(params.get('radiusKm')).toBe('25');
+  });
 });

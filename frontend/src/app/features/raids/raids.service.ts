@@ -3,6 +3,7 @@ import { HttpClient, HttpParams, HttpResourceRequest } from '@angular/common/htt
 import { Observable } from 'rxjs';
 
 import { environment } from '@env/environment';
+import type { NearbyFilter } from '@core/geolocation/geolocation.service';
 import type { Raid, RaidCreateRequest } from '@features/raids/models/raid';
 
 /**
@@ -18,11 +19,22 @@ export class RaidsService {
    * Raids activas (hora establecida + 20 minutos posterior a ahora) paginadas
    * en servidor (change unify-naming-and-harden-raids). Se expone como descriptor
    * de petición para que `RaidsComponent` lo lea con `httpResource()` (change
-   * migrate-async-state-to-resource).
+   * migrate-async-state-to-resource). El filtro de cercanía es excluyente con la
+   * ciudad: cuando está activo, `city` se omite (change add-geolocation-distance-filter).
    */
-  listRaidsRequest(page: number, size: number, city?: string): HttpResourceRequest {
+  listRaidsRequest(
+    page: number,
+    size: number,
+    city?: string,
+    nearby?: NearbyFilter,
+  ): HttpResourceRequest {
     let params = new HttpParams().set('page', page).set('size', size);
-    if (city) {
+    if (nearby) {
+      params = params
+        .set('lat', nearby.lat)
+        .set('lng', nearby.lng)
+        .set('radiusKm', nearby.radiusKm);
+    } else if (city) {
       params = params.set('city', city);
     }
     return { url: `${this.baseUrl}/api/v1/raids`, params };

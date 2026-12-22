@@ -31,6 +31,12 @@ export interface Raid {
   canDelete: boolean;
   /** preferred_username de quien publicó la raid. */
   createdBy: string;
+  /**
+   * Distancia al punto del filtro de cercanía en km, con 1 decimal
+   * (change add-geolocation-distance-filter). Presente solo cuando el filtro
+   * de distancia está activo; ausente en el resto de consultas.
+   */
+  distanceKm?: number | null;
 }
 
 /**

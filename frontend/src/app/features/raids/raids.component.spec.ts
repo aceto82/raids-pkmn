@@ -10,8 +10,29 @@ import { RaidsComponent } from './raids.component';
 import { RaidMapModalComponent } from './raid-map-modal.component';
 import { RaidsService } from '@features/raids/raids.service';
 import { RaidRealtimeService } from '@core/realtime/raid-realtime.service';
+import { LocationStore } from '@core/geolocation/location.store';
+import {
+  GeolocationService,
+  type GeoPosition,
+  type NearbyFilter,
+} from '@core/geolocation/geolocation.service';
 import type { Gym } from '@features/gyms/models/gym';
 import { Raid, RaidPage, RaidRealtimeEvent, toIsoWithOffset } from '@features/raids/models/raid';
+
+/** Falso servicio de geolocalización configurable por test. */
+class GeolocationServiceStub extends GeolocationService {
+  supported = true;
+  position: GeoPosition = { latitude: 7.06, longitude: -73.85 };
+  error: unknown = null;
+
+  override isSupported(): boolean {
+    return this.supported;
+  }
+
+  override getCurrentPosition(): Promise<GeoPosition> {
+    return this.error === null ? Promise.resolve(this.position) : Promise.reject(this.error);
+  }
+}
 
 describe('RaidsComponent', () => {
   const gym: Gym = {
@@ -47,6 +68,7 @@ describe('RaidsComponent', () => {
       page: number,
       size: number,
       city?: string,
+      nearby?: NearbyFilter,
     ) => { url: string; params: Record<string, string | number> };
     listCitiesRequest: () => { url: string };
     confirmAttendance: jasmine.Spy;
@@ -59,6 +81,8 @@ describe('RaidsComponent', () => {
   let snackBarOpen: jasmine.Spy;
   let httpMock: HttpTestingController;
   let fixture: ComponentFixture<RaidsComponent>;
+  let geolocation: GeolocationServiceStub;
+  let locationStore: InstanceType<typeof LocationStore>;
 
   /** Peticiones del listado pendientes (se retiran de la cola al extraerlas). */
   const listRequests = () =>
@@ -102,14 +126,19 @@ describe('RaidsComponent', () => {
   beforeEach(() => {
     events = new Subject<RaidRealtimeEvent>();
     resync = new Subject<void>();
+    geolocation = new GeolocationServiceStub();
     // Retornos por defecto para que cualquier clic en confirmar/quitar tenga
     // una respuesta; los tests que necesiten otro comportamiento la sobreescriben.
     raidsServiceMock = {
       // El listado lo consume `httpResource` con HttpClient: el mock solo aporta el
       // descriptor de petición y la respuesta se resuelve con HttpTestingController.
-      listRaidsRequest: (page: number, size: number, city?: string) => {
+      listRaidsRequest: (page: number, size: number, city?: string, nearby?: NearbyFilter) => {
         const params: Record<string, string | number> = { page, size };
-        if (city) {
+        if (nearby) {
+          params['lat'] = nearby.lat;
+          params['lng'] = nearby.lng;
+          params['radiusKm'] = nearby.radiusKm;
+        } else if (city) {
           params['city'] = city;
         }
         return { url: '/api/v1/raids', params };
@@ -134,10 +163,14 @@ describe('RaidsComponent', () => {
         { provide: RaidRealtimeService, useValue: { events, resync } },
         { provide: MatDialog, useValue: { open: dialogOpen } },
         { provide: MatSnackBar, useValue: { open: snackBarOpen } },
+        // El store de ubicación inyecta el servicio: se falsa para no depender
+        // del navegador en los tests del filtro de cercanía.
+        { provide: GeolocationService, useValue: geolocation },
         provideNoopAnimations(),
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
+    locationStore = TestBed.inject(LocationStore);
   });
 
   afterEach(() => {
@@ -505,5 +538,193 @@ describe('RaidsComponent', () => {
       RaidMapModalComponent,
       jasmine.objectContaining({ data: { raid } }),
     );
+  });
+
+  // --- filtro de cercanía (change add-geolocation-distance-filter) ---
+
+  it('cercanía: al activar consulta con lat, lng y radiusKm y deshabilita la ciudad', async () => {
+    await create();
+
+    const activated = await fixture.componentInstance.onNearbyToggle(true);
+    await settle();
+
+    expect(activated).toBeTrue();
+    expect(fixture.componentInstance.nearbyActive()).toBeTrue();
+    expect(fixture.componentInstance.page()).toBe(0);
+    const [request] = listRequests();
+    expect(request.request.params.get('lat')).toBe('7.06');
+    expect(request.request.params.get('lng')).toBe('-73.85');
+    expect(request.request.params.get('radiusKm')).toBe('40');
+    expect(request.request.params.has('city')).toBeFalse();
+    const cityField = fixture.nativeElement.querySelector('#raid-city');
+    expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeTrue();
+    request.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
+    await settle();
+  });
+
+  it('cercanía: cambiar el radio resetea la paginación y consulta de nuevo', async () => {
+    await create();
+    await fixture.componentInstance.onNearbyToggle(true);
+    await settle();
+    listRequests()[0].flush({
+      content: [raid],
+      totalPages: 3,
+      totalElements: 17,
+      pageNumber: 0,
+      pageSize: 8,
+    });
+    await settle();
+
+    fixture.componentInstance.gotoPage(1);
+    await settle();
+    listRequests()[0].flush({
+      content: [raid],
+      totalPages: 3,
+      totalElements: 17,
+      pageNumber: 1,
+      pageSize: 8,
+    });
+    await settle();
+    expect(fixture.componentInstance.page()).toBe(1);
+
+    fixture.componentInstance.onRadiusChange(10);
+    await settle();
+
+    expect(fixture.componentInstance.page()).toBe(0);
+    const [request] = listRequests();
+    expect(request.request.params.get('radiusKm')).toBe('10');
+    expect(request.request.params.get('page')).toBe('0');
+    request.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
+    await settle();
+  });
+
+  it('cercanía: permiso denegado muestra aviso, deshabilita el control y mantiene el listado', async () => {
+    geolocation.error = { code: 1 };
+    await create();
+
+    const activated = await fixture.componentInstance.onNearbyToggle(true);
+    await settle();
+
+    expect(activated).toBeFalse();
+    expect(fixture.componentInstance.nearbyActive()).toBeFalse();
+    expect(fixture.componentInstance.nearbyWarning()).toContain('No pudimos obtener tu ubicación');
+    expect(fixture.nativeElement.querySelector('.nearby-warning')).not.toBeNull();
+    const toggle = fixture.nativeElement.querySelector('#raid-nearby input') as HTMLInputElement;
+    expect(toggle.disabled).toBeTrue();
+    // Sin petición con parámetros de ubicación: el listado sin filtro se mantiene.
+    expect(listRequests().length).toBe(0);
+    expect(fixture.componentInstance.raids().map((item) => item.id)).toEqual(['raid-1']);
+  });
+
+  it('cercanía: geolocalización no disponible deshabilita el control sin intentarlo', async () => {
+    geolocation.supported = false;
+    const getPosition = spyOn(geolocation, 'getCurrentPosition').and.callThrough();
+
+    await create();
+
+    expect(fixture.componentInstance.nearbyBlocked()).toBeTrue();
+    expect(fixture.componentInstance.nearbyWarning()).toBe(
+      'La geolocalización no está disponible en este contexto.',
+    );
+    const toggle = fixture.nativeElement.querySelector('#raid-nearby input') as HTMLInputElement;
+    expect(toggle.disabled).toBeTrue();
+
+    const activated = await fixture.componentInstance.onNearbyToggle(true);
+    expect(activated).toBeFalse();
+    expect(getPosition).not.toHaveBeenCalled();
+  });
+
+  it('cercanía: al desactivar vuelve al listado sin filtro y habilita la ciudad', async () => {
+    await create();
+    await fixture.componentInstance.onNearbyToggle(true);
+    await settle();
+    listRequests()[0].flush({
+      content: [raid],
+      totalPages: 1,
+      totalElements: 1,
+      pageNumber: 0,
+      pageSize: 8,
+    });
+    await settle();
+
+    await fixture.componentInstance.onNearbyToggle(false);
+    await settle();
+
+    expect(fixture.componentInstance.nearbyActive()).toBeFalse();
+    expect(fixture.componentInstance.page()).toBe(0);
+    const [request] = listRequests();
+    expect(request.request.params.has('lat')).toBeFalse();
+    expect(request.request.params.has('lng')).toBeFalse();
+    expect(request.request.params.has('radiusKm')).toBeFalse();
+    const cityField = fixture.nativeElement.querySelector('#raid-city');
+    expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeFalse();
+    request.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
+    await settle();
+  });
+
+  it('cercanía: raid SSE dentro del radio recarga; fuera del radio se descarta', async () => {
+    await create();
+    locationStore.setRadius(25);
+    await fixture.componentInstance.onNearbyToggle(true);
+    await settle();
+    listRequests()[0].flush({
+      content: [raid],
+      totalPages: 1,
+      totalElements: 1,
+      pageNumber: 0,
+      pageSize: 8,
+    });
+    await settle();
+
+    // Gimnasio a ~65 km del punto del filtro: fuera del radio de 25 km.
+    const farRaid: Raid = {
+      ...raid,
+      id: 'raid-far',
+      gym: { ...gym, coordinates: { latitude: 7.5, longitude: -74.3 } },
+    };
+    events.next({ type: 'raid_created', data: farRaid });
+    await settle();
+    expect(listRequests().length).toBe(0);
+
+    // Gimnasio a ~1,4 km del punto del filtro: dentro del radio.
+    const nearRaid: Raid = {
+      ...raid,
+      id: 'raid-near',
+      gym: { ...gym, coordinates: { latitude: 7.07, longitude: -73.86 } },
+    };
+    events.next({ type: 'raid_created', data: nearRaid });
+    await settle();
+
+    const [request] = listRequests();
+    expect(request.request.params.get('radiusKm')).toBe('25');
+    request.flush({
+      content: [raid, nearRaid],
+      totalPages: 1,
+      totalElements: 2,
+      pageNumber: 0,
+      pageSize: 8,
+    });
+    await settle();
+    expect(fixture.componentInstance.raids().map((item) => item.id)).toEqual([
+      'raid-1',
+      'raid-near',
+    ]);
+  });
+
+  it('cercanía: la distancia del filtro activo se muestra en la tarjeta', async () => {
+    await create();
+    await fixture.componentInstance.onNearbyToggle(true);
+    await settle();
+    const [request] = listRequests();
+    request.flush({
+      content: [{ ...raid, distanceKm: 1.5 }],
+      totalPages: 1,
+      totalElements: 1,
+      pageNumber: 0,
+      pageSize: 8,
+    });
+    await settle();
+
+    expect(fixture.nativeElement.querySelector('.meta-distance')?.textContent).toContain('1,5 km');
   });
 });

@@ -30,6 +30,7 @@
       <mat-select
         id="gym-city"
         [value]="city()"
+        [disabled]="nearbyActive()"
         (selectionChange)="onCityChange($event.value)"
         aria-label="Filtrar por ciudad"
       >
@@ -39,9 +40,43 @@
         }
       </mat-select>
     </mat-form-field>
+
+    <!-- Filtro "Cerca de mí" (change add-geolocation-distance-filter): toggle con
+         selector de radio; excluyente con la ciudad y deshabilitado cuando el
+         permiso de ubicación fue denegado o la geolocalización no está disponible. -->
+    <div class="nearby-field">
+      <mat-checkbox
+        id="gym-nearby"
+        [checked]="nearbyActive()"
+        [disabled]="nearbyBlocked()"
+        (change)="onNearbyToggle($event.checked)"
+        labelPosition="before"
+        aria-label="Filtrar gimnasios cerca de mí"
+      >
+        Cerca de mí
+      </mat-checkbox>
+      @if (nearbyActive()) {
+        <mat-form-field class="radius-field" appearance="outline">
+          <mat-label>Radio</mat-label>
+          <mat-select
+            id="gym-radius"
+            [value]="radiusKm()"
+            (selectionChange)="onRadiusChange($event.value)"
+            aria-label="Radio de búsqueda en kilómetros"
+          >
+            @for (km of radiusOptions; track km) {
+              <mat-option [value]="km">{{ km }} km</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+    </div>
   </div>
   @if (citiesError()) {
     <p class="cities-error" role="alert">No se pudieron cargar las ciudades.</p>
+  }
+  @if (nearbyWarning(); as warning) {
+    <p class="nearby-warning" role="alert">{{ warning }}</p>
   }
 
   @if (loading()) {

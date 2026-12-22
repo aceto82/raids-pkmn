@@ -13,6 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpResourceRequest, httpResource } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -22,6 +23,8 @@ import type { Gym, GymPageResponse } from '@features/gyms/models/gym';
 import { GymsService } from '@features/gyms/gyms.service';
 import { GymSelectionService } from '@features/gyms/gym-selection.service';
 import { GymsListStore } from '@features/gyms/gyms-list.store';
+import { LocationStore, RADIUS_OPTIONS_KM } from '@core/geolocation/location.store';
+import type { NearbyFilter } from '@core/geolocation/geolocation.service';
 import { GymCardComponent } from './gym-card/gym-card.component';
 import { ListStateComponent } from '@shared/ui/list-state/list-state.component';
 import { PagerComponent } from '@shared/ui/pager/pager.component';
@@ -51,6 +54,8 @@ interface GymsQuery {
   search: string;
   city: string;
   page: number;
+  /** Filtro de cercanía activo; `null` sin filtro (change add-geolocation-distance-filter). */
+  nearby: NearbyFilter | null;
 }
 
 /**
@@ -62,6 +67,7 @@ interface GymsQuery {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -109,6 +115,13 @@ export class GymsComponent {
   private readonly store = inject(GymsListStore);
   private readonly destroyRef = inject(DestroyRef);
 
+  /**
+   * Estado de ubicación compartido con el listado de raids (change
+   * add-geolocation-distance-filter): posición, radio y permiso del filtro
+   * "Cerca de mí".
+   */
+  private readonly location = inject(LocationStore);
+
   /** Estado del listado conservado en el store entre navegaciones (change restore-gyms-list-state). */
   readonly search = this.store.search;
   readonly city = this.store.city;
@@ -116,15 +129,65 @@ export class GymsComponent {
   readonly gyms = this.store.gyms;
   readonly totalPages = this.store.totalPages;
 
+  /** El filtro de cercanía está activo (posición obtenida). */
+  readonly nearbyActive = this.location.enabled;
+  /** Radio activo del filtro de cercanía en km. */
+  readonly radiusKm = this.location.radiusKm;
+  /** Radios elegibles del selector (la lista blanca del backend). */
+  readonly radiusOptions = RADIUS_OPTIONS_KM;
+
+  /**
+   * El toggle queda deshabilitado cuando la geolocalización no está disponible
+   * o el permiso fue denegado (requisitos "Permiso denegado" y "Geolocalización
+   * no disponible"); el resto del listado sigue funcionando.
+   */
+  readonly nearbyBlocked = computed(
+    () => !this.location.available() || this.location.permission() === 'denied',
+  );
+
+  /** Aviso mostrado cuando el filtro de cercanía no puede usarse; `null` si no aplica. */
+  readonly nearbyWarning = computed<string | null>(() => {
+    if (!this.location.available()) {
+      return 'La geolocalización no está disponible en este contexto.';
+    }
+    if (this.location.permission() === 'denied') {
+      return 'No pudimos obtener tu ubicación. Revisa los permisos de ubicación del navegador para usar «Cerca de mí».';
+    }
+    return null;
+  });
+
+  /**
+   * Filtro de cercanía que viaja en la petición: `null` si el filtro no está
+   * activo o aún no hay posición.
+   */
+  private currentNearby(): NearbyFilter | null {
+    const position = this.location.position();
+    if (!this.location.enabled() || position === null) {
+      return null;
+    }
+    return {
+      lat: position.latitude,
+      lng: position.longitude,
+      radiusKm: this.location.radiusKm(),
+    };
+  }
+
   /**
    * Consulta que dispara el fetch. `null` mientras se restaura la vista conservada:
    * la request condicional devuelve `undefined` y no hay fetch en el restore
-   * (decisión D3, requisito "restaurar sin re-disparar el fetch").
+   * (decisión D3, requisito "restaurar sin re-disparar el fetch"). La cache no se
+   * restaura si el filtro de cercanía está activo: la lista conservada pudo
+   * guardarse sin él y el toggle mostraría un estado inconsistente.
    */
   private readonly query = signal<GymsQuery | null>(
-    this.store.hasCache()
+    this.store.hasCache() && this.currentNearby() === null
       ? null
-      : { search: this.store.search(), city: this.store.city(), page: this.store.page() },
+      : {
+          search: this.store.search(),
+          city: this.store.city(),
+          page: this.store.page(),
+          nearby: this.currentNearby(),
+        },
   );
 
   /** Términos de búsqueda tecleados, antes de aplicar el debounce. */
@@ -145,6 +208,7 @@ export class GymsComponent {
       GymsComponent.PAGE_SIZE,
       query.search.trim() || undefined,
       query.city || undefined,
+      query.nearby ?? undefined,
     );
   });
 
@@ -168,12 +232,15 @@ export class GymsComponent {
 
   readonly error = computed(() => this.listResource.status() === 'error');
 
-  /** Mensaje del estado vacío, sensible al término de búsqueda activo. */
-  readonly emptyMessage = computed(() =>
-    this.search()
+  /** Mensaje del estado vacío, sensible al filtro de cercanía y a la búsqueda. */
+  readonly emptyMessage = computed(() => {
+    if (this.nearbyActive()) {
+      return 'No hay gimnasios dentro del radio seleccionado.';
+    }
+    return this.search()
       ? `No hay gimnasios que coincidan con «${this.search()}».`
-      : 'No hay gimnasios disponibles.',
-  );
+      : 'No hay gimnasios disponibles.';
+  });
 
   constructor() {
     // Debounce del término de búsqueda sin `setTimeout` manual: la suscripción muere
@@ -186,7 +253,14 @@ export class GymsComponent {
         distinctUntilChanged(),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((term) => this.query.set({ search: term, city: this.store.city(), page: 0 }));
+      .subscribe((term) =>
+        this.query.set({
+          search: term,
+          city: this.store.city(),
+          page: 0,
+          nearby: this.currentNearby(),
+        }),
+      );
 
     // La respuesta fresca del servidor reemplaza el estado conservado. La página se lee
     // de la propia respuesta (`pageNumber`) para no depender de la señal local.
@@ -225,8 +299,13 @@ export class GymsComponent {
    */
   gotoPage(page: number): void {
     this.store.setPage(page);
-    // La paginación no se debatea: se consulta al instante con la búsqueda y ciudad activas.
-    this.query.set({ search: this.store.search(), city: this.store.city(), page });
+    // La paginación no se debatea: se consulta al instante con los filtros activos.
+    this.query.set({
+      search: this.store.search(),
+      city: this.store.city(),
+      page,
+      nearby: this.currentNearby(),
+    });
   }
 
   /**
@@ -235,7 +314,64 @@ export class GymsComponent {
    */
   onCityChange(city: string): void {
     this.store.setCity(city);
-    this.query.set({ search: this.store.search(), city, page: 0 });
+    this.query.set({
+      search: this.store.search(),
+      city,
+      page: 0,
+      nearby: this.currentNearby(),
+    });
+  }
+
+  /**
+   * Activa o desactiva el filtro "Cerca de mí" (change add-geolocation-distance-filter).
+   * Al activarse pide la ubicación al navegador; si el permiso es denegado o la
+   * ubicación no está disponible, el store marca el estado y el toggle queda
+   * deshabilitado con aviso. Los dos filtros son excluyentes: activar la
+   * cercanía limpia la ciudad y viceversa el selector se deshabilita.
+   *
+   * @returns `true` si el filtro quedó activo tras la intención del usuario.
+   */
+  async onNearbyToggle(checked: boolean): Promise<boolean> {
+    if (checked) {
+      const activated = await this.location.activate();
+      if (!activated) {
+        return false;
+      }
+      this.store.setCity('');
+      this.store.setPage(0);
+      this.query.set({
+        search: this.store.search(),
+        city: '',
+        page: 0,
+        nearby: this.currentNearby(),
+      });
+      return true;
+    }
+    this.location.deactivate();
+    this.store.setPage(0);
+    this.query.set({
+      search: this.store.search(),
+      city: this.store.city(),
+      page: 0,
+      nearby: null,
+    });
+    return false;
+  }
+
+  /**
+   * Cambia el radio del filtro de cercanía: resetea la paginación a la página 0
+   * y consulta de nuevo con el nuevo radio (requisito "Cambiar el radio reinicia
+   * la paginación").
+   */
+  onRadiusChange(radiusKm: number): void {
+    this.location.setRadius(radiusKm);
+    this.store.setPage(0);
+    this.query.set({
+      search: this.store.search(),
+      city: this.store.city(),
+      page: 0,
+      nearby: this.currentNearby(),
+    });
   }
 
   /**

@@ -85,4 +85,26 @@ describe('GymCardComponent', () => {
     );
     expect(fixture.nativeElement.textContent).toContain('Shelbyville');
   });
+
+  // --- distancia del filtro de cercanía (change add-geolocation-distance-filter) ---
+
+  it('muestra la distancia con 1 decimal cuando el filtro de cercanía está activo', () => {
+    const fixture = createComponent({ ...gym, distanceKm: 3.2 });
+
+    const distance = fixture.nativeElement.querySelector('.meta-distance');
+    expect(distance?.textContent?.trim()).toContain('3,2 km');
+  });
+
+  it('no muestra distancia cuando la respuesta no trae distanceKm', () => {
+    const fixture = createComponent(gym);
+
+    expect(fixture.nativeElement.querySelector('.meta-distance')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain(' km');
+  });
+
+  it('no muestra distancia cuando distanceKm es null', () => {
+    const fixture = createComponent({ ...gym, distanceKm: null });
+
+    expect(fixture.nativeElement.querySelector('.meta-distance')).toBeNull();
+  });
 });
