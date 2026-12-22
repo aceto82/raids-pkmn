@@ -95,6 +95,8 @@ public class KeycloakSecurityConfig {
                         .permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
+                        .userInfoEndpoint(userInfo -> userInfo
+                                .oidcUserService(new KeycloakOidcUserService()))
                         .redirectionEndpoint(redirection -> redirection.baseUri(CALLBACK_PATH))
                         .successHandler(oauth2SuccessHandler)
                         .failureHandler(new AuthenticationEntryPointFailureHandler(

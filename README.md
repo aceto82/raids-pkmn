@@ -12,6 +12,7 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 | Backend — API REST de raids (publicar, listar activas, confirmar asistencia, borrar, stream SSE) | ✅ Implementado y con tests |
 | Frontend — selección de gimnasio, formulario de raid, generación del texto y copiado al portapapeles | ✅ Implementado |
 | Frontend — listado de raids en tiempo real (SSE) con confirmación de asistencia | ✅ Implementado |
+| Creación y moderación de gimnasios (cuota diaria, estados, panel de administración por rol) | ✅ Implementado |
 | Autenticación con Keycloak (sesión de servidor, single sign-out) y tema claro/oscuro | ✅ Implementado |
 | CI de backend y frontend (GitHub Actions) | ✅ Implementado |
 | Pruebas E2E del flujo completo | ✅ Implementado con Playwright (ver [Pruebas end-to-end](#pruebas-end-to-end)) |
@@ -20,8 +21,18 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 ## Stack
 
 - **Backend:** Java 21, Spring Boot 4.1.1, Maven (wrapper `mvnw`). Gimnasios, niveles y raids persistidos en PostgreSQL (Spring Data JPA + Flyway); el catálogo Pokémon vive en memoria con refresco asíncrono desde PokeAPI. Autenticación OAuth 2.0 / OpenID Connect contra Keycloak.
-- **Frontend:** Angular 22 (zoneless, componentes standalone, signals y `httpResource`), gestionado con pnpm.
+- **Frontend:** Angular 22 (zoneless, componentes standalone, signals y `httpResource`), gestionado con pnpm. El formulario de gimnasio usa Leaflet con tiles de OpenStreetMap para elegir la ubicación y geocodificación inversa (Nominatim) para rellenar dirección y ciudad.
 - **Infraestructura de desarrollo:** PostgreSQL 18 y Keycloak 26.8 vía Docker Compose.
+
+## Diseño
+
+El lenguaje visual del frontend no es original: parte de referencias de Figma consultadas durante el desarrollo, reinterpretadas y adaptadas a la app (no son copias pixel-perfect). Las fuentes utilizadas fueron:
+
+- **Fractal Glassmorphism** (header con blur y gradientes) y las páginas web de **Raycast** (estructura de navegación, buscador, grillas de tarjetas y formulario oscuro): base del tema oscuro y de componentes como el buscador de gimnasios, el paginador y el login de Keycloak.
+- **Card de extensión de Raycast** (nodo `3003:974`): estructura de las tarjetas de gimnasio.
+- **Diseño de Pokédex de la comunidad** (nodo `679-12481`) y la lámina `tipos.svg` (`docs/`): card del jefe de raid, pills de tipos con sus iconos y etiquetas en español.
+
+Las decisiones de adaptación (qué partes se tomaron y qué se omitió, por ejemplo el icono de favorito de la card del jefe) están documentadas en los cambios archivados de `openspec/changes/archive/`.
 
 ## Estructura del repositorio
 
@@ -51,14 +62,14 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 
 ### Servicios de desarrollo
 
-El stack de desarrollo son solo las dependencias externas (la app se arranca a mano con las secciones siguientes):
+El stack de desarrollo es solo las dependencias externas (la app se arranca a mano con las secciones siguientes):
 
 ```bash
 cp .env.example .env   # la primera vez: rellena los valores reales (.env está en .gitignore)
 docker compose up -d   # Keycloak (puerto 8181), PostgreSQL de Keycloak y PostgreSQL de la app (puerto 5434)
 ```
 
-Al arrancar, Flyway aplica las migraciones de `backend/src/main/resources/db/migration` (esquema + catálogo sembrado desde `docs/Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja y 8 niveles). Las tablas de catálogo (gimnasios y niveles) son de solo lectura para la aplicación; las raids son el único dato de escritura (publicación, confirmaciones y borrado vía API). Un job programado elimina las raids cuya hora ocurrió hace más de 24 horas (retención).
+Al arrancar, Flyway aplica las migraciones de `backend/src/main/resources/db/migration` (esquema + catálogo sembrado desde `docs/Gimnasios.xlsx`: 94 gimnasios —87 de Barrancabermeja y 7 del área metropolitana de Bucaramanga— y 8 niveles). Gimnasios y niveles se siembran con las migraciones, pero los gimnasios son escribibles vía API: los usuarios crean gimnasios en estado `PENDIENTE` y un administrador los aprueba (moderación). Las raids son el principal dato de escritura (publicación, confirmaciones y borrado vía API). Un job horario elimina las raids cuya hora ocurrió hace más de 24 horas (retención).
 
 ### Backend
 
@@ -150,7 +161,14 @@ Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin ses
 | Método | Ruta | Descripción |
 |--------|------|-------------|
 | `GET` | `/gyms` | Lista paginada de gimnasios |
-| `GET` | `/gyms/{id}` | Detalle de un gimnasio por UUID |
+| `GET` | `/gyms/cities` | Ciudades del catálogo de gimnasios |
+| `GET` | `/gyms/{id}` | Detalle de un gimnasio por UUID (solo `ACTIVO`) |
+| `POST` | `/gyms` | Crea un gimnasio en estado `PENDIENTE` (cuota diaria de 20 por usuario) |
+| `GET` | `/gyms/mine` | Gimnasios creados por el usuario actual, en cualquier estado |
+| `GET` | `/gyms/admin` | Gimnasios por estado (solo administradores) |
+| `PUT` | `/gyms/{id}` | Edita un gimnasio (solo administradores) |
+| `PUT` | `/gyms/{id}/status` | Cambia el estado de un gimnasio (solo administradores) |
+| `GET` | `/me` | Identidad y roles de la sesión actual |
 | `GET` | `/pokemons` | Búsqueda paginada de Pokémon por nombre (filtros `search`, `page`, `size`) |
 | `GET` | `/pokemons/{id}` | Detalle de un Pokémon (con tipos y sprites) |
 | `GET` | `/levels` | Lista de niveles de raid activos (incluye MEGA y ELITE) |
@@ -178,6 +196,7 @@ Todos los errores devuelven el mismo cuerpo JSON:
 | `403` | Acceso denegado (p. ej. eliminar una raid ajena) |
 | `404` | Recurso inexistente (gimnasio, Pokémon, raid o raid ya expirada) |
 | `409` | Conflicto de estado: límite de 20 raids activas por usuario alcanzado al publicar |
+| `429` | Límite diario de creación de gimnasios alcanzado (20 por día por usuario) |
 | `500` | Error interno inesperado (mensaje genérico; el detalle se registra en los logs del servidor) |
 
 ### Paginación
@@ -191,9 +210,12 @@ Todos los errores devuelven el mismo cuerpo JSON:
 | `city` | texto | — | Filtra por ciudad (coincidencia exacta) |
 | `search` | texto | — | Búsqueda parcial (sin distinguir mayúsculas) por nombre o dirección |
 | `page` | entero | `0` | Número de página (base 0) |
+| `lat` | decimal | — | Latitud del punto de cercanía (junto con `lng` y `radiusKm`) |
+| `lng` | decimal | — | Longitud del punto de cercanía (junto con `lat` y `radiusKm`) |
+| `radiusKm` | entero | — | Radio de cercanía en km: solo `10`, `25`, `40` o `55` (junto con `lat` y `lng`) |
 | `size` | entero | `20` | Tamaño de página |
 
-Los filtros `city` y `search` son opcionales y combinables. Respuesta `200`:
+Los filtros `city` y `search` son opcionales y combinables. El filtro de cercanía (`lat`, `lng` y `radiusKm`) se envía todo o nada: con él activo se ignora `city`, los resultados se ordenan por cercanía y cada gimnasio incluye `distanceKm`. Respuesta `200`:
 
 ```bash
 curl 'http://localhost:8080/api/v1/gyms?city=Barrancabermeja'
@@ -207,7 +229,10 @@ curl 'http://localhost:8080/api/v1/gyms?city=Barrancabermeja'
       "name": "A M D I S",
       "address": "Calle 54 con Cra 36 (Barrio 1ro de mayo)",
       "city": "Barrancabermeja",
-      "coordinates": { "latitude": 7.06396, "longitude": -73.83995 }
+      "coordinates": { "latitude": 7.06396, "longitude": -73.83995 },
+      "status": "ACTIVO",
+      "createdBy": null,
+      "createdAt": null
     }
   ],
   "totalPages": 5,
@@ -219,7 +244,7 @@ curl 'http://localhost:8080/api/v1/gyms?city=Barrancabermeja'
 
 ### `GET /gyms/{id}`
 
-Devuelve el detalle de un gimnasio por su UUID o `404` si no existe:
+Devuelve el detalle de un gimnasio por su UUID, solo si está `ACTIVO` (los `PENDIENTE` e `INACTIVO` responden `404`), o `404` si no existe:
 
 ```bash
 curl 'http://localhost:8080/api/v1/gyms/00000000-0000-0000-0000-000000000000'
@@ -228,6 +253,14 @@ curl 'http://localhost:8080/api/v1/gyms/00000000-0000-0000-0000-000000000000'
 ```json
 { "status": 404, "message": "No se encontró el gimnasio con id 00000000-0000-0000-0000-000000000000" }
 ```
+
+### Creación y moderación de gimnasios
+
+`POST /gyms` crea un gimnasio en estado `PENDIENTE` (invisible en el catálogo público hasta su aprobación) y responde `201 Created`. Cuerpo: `name` y `address` (obligatorios, máx. 255 caracteres), `city` (obligatoria, máx. 100) y `latitude`/`longitude` (dentro de `[-90, 90]`/`[-180, 180]`). La cuota es de 20 gimnasios por día por usuario (zona `America/Bogota`): al superarla responde `429`.
+
+`GET /gyms/mine` lista los gimnasios creados por el usuario actual, en cualquier estado. `GET /gyms/cities` devuelve las ciudades del catálogo.
+
+La moderación es exclusiva de administradores (`ROLE_admin`): `GET /gyms/admin` lista los gimnasios (opcionalmente filtrados por `status`: `PENDIENTE`, `ACTIVO` o `INACTIVO`), `PUT /gyms/{id}` edita sus campos (mismo cuerpo que la creación) y `PUT /gyms/{id}/status` cambia su estado con `{ "status": "ACTIVO" }`. Sin el rol, responden `403`.
 
 ### `GET /pokemons`
 
@@ -305,8 +338,14 @@ Lista las raids **activas**: las cuya hora establecida es futura o ocurrió hace
 
 | Parámetro | Tipo | Por defecto | Descripción |
 |-----------|------|-------------|-------------|
+| `city` | texto | — | Filtra por ciudad (coincidencia exacta) |
+| `lat` | decimal | — | Latitud del punto de cercanía (junto con `lng` y `radiusKm`) |
+| `lng` | decimal | — | Longitud del punto de cercanía (junto con `lat` y `radiusKm`) |
+| `radiusKm` | entero | — | Radio de cercanía en km: solo `10`, `25`, `40` o `55` (junto con `lat` y `lng`) |
 | `page` | entero | `0` | Número de página (base 0) |
 | `size` | entero | `20` | Tamaño de página (se recorta a `100`) |
+
+Con el filtro de cercanía activo se ignora `city`, las raids se ordenan por cercanía al gimnasio y cada una incluye `distanceKm`:
 
 ```bash
 curl 'http://localhost:8080/api/v1/raids?page=0&size=20'
@@ -417,9 +456,9 @@ Stream **SSE** (`text/event-stream`) que difunde en tiempo real los eventos de r
 
 ## Datos de la aplicación
 
-Gimnasios y niveles viven en PostgreSQL (`db-raids`, BD `db_raids`) y se siembran con las migraciones Flyway generadas desde `docs/Gimnasios.xlsx`: 87 gimnasios de Barrancabermeja y 8 niveles (la API solo expone los activos). Los IDs son UUID estables (generados con uuid5 a partir del nombre, mismos entre entornos).
+Gimnasios y niveles viven en PostgreSQL (`db-raids`, BD `db_raids`) y se siembran con las migraciones Flyway generadas desde `docs/Gimnasios.xlsx`: 94 gimnasios (87 de Barrancabermeja y 7 del área metropolitana de Bucaramanga) y 8 niveles (la API pública solo expone los activos). Los gimnasios creados por usuarios nacen `PENDIENTE` y solo se vuelven visibles tras la aprobación de un administrador. Los IDs son UUID estables (generados con uuid5 a partir del nombre, mismos entre entornos).
 
-Las raids convocadas y sus confirmaciones se persisten en la misma base de datos (migración `V3`), con una retención de 24 horas: un job programado las elimina una hora después de cumplirse ese plazo.
+Las raids convocadas y sus confirmaciones se persisten en la misma base de datos (migración `V3`), con una retención de 24 horas: un job horario las elimina cuando su hora ocurrió hace más de 24 horas (la primera ejecución, una hora después del arranque).
 
 El catálogo Pokémon (`pokemons.json`, 1351 entradas con tipos y sprites) se carga en memoria al arrancar desde el snapshot empaquetado y se refresca de forma asíncrona desde PokeAPI tras el arranque; si la API externa falla, se conserva el snapshot. El refresco se puede desactivar con `pokemon.api.refresh-on-startup=false` (los tests lo hacen así para ser herméticos).
 
@@ -429,10 +468,10 @@ Backend:
 
 ```bash
 cd backend
-./mvnw test     # 159 tests: endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids
+./mvnw test     # 247 tests: endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids
 ```
 
-Los tests de integración `@SpringBootTest` (controladores y configuración de seguridad) usan un PostgreSQL efímero vía Testcontainers (imagen `postgres:18.0`, la misma del stack de desarrollo): Flyway aplica las migraciones V1–V4 en cada arranque y siembra el catálogo que los tests verifican. La suite no necesita ninguna base de datos preconfigurada — el único prerrequisito es tener Docker disponible.
+Los tests de integración `@SpringBootTest` (controladores y configuración de seguridad) usan un PostgreSQL efímero vía Testcontainers (imagen `postgres:18.0`, la misma del stack de desarrollo): Flyway aplica las migraciones V1–V6 en cada arranque y siembra el catálogo que los tests verifican. La suite no necesita ninguna base de datos preconfigurada — el único prerrequisito es tener Docker disponible.
 
 Los tests de seguridad levantan un servidor OIDC simulado, por lo que no necesitan un Keycloak real ni variables de entorno.
 
@@ -444,7 +483,7 @@ cd frontend
 CHROME_BIN=/usr/bin/chromium pnpm exec ng test --watch=false --browsers=ChromeHeadlessNoSandbox
 ```
 
-235 tests: cubren los interceptores (autenticación y credenciales), la guarda de selección de gimnasio, el servicio de tiempo real (SSE), los servicios HTTP y de formato, los stores del listado de raids y de gimnasios, los componentes de página (gimnasios, formulario, raids), el header, la raíz de la aplicación, las rutas y los componentes compartidos (pager, estado de lista, píldora de tipo, tarjetas de raid/gimnasio y modal de mapa).
+321 tests: cubren los interceptores (autenticación y credenciales), la guarda de selección de gimnasio, el servicio de tiempo real (SSE), los servicios HTTP y de formato, los stores del listado de raids y de gimnasios, los componentes de página (gimnasios, formulario, raids, panel de administración y mis gimnasios), la geolocalización y el filtro por cercanía, el header, la raíz de la aplicación, las rutas y los componentes compartidos (pager, estado de lista, píldora de tipo, tarjetas de raid/gimnasio y modal de mapa).
 
 ## Pruebas end-to-end
 
@@ -457,6 +496,8 @@ La suite E2E (`e2e/`) ejercita la aplicación completa contra el stack de desarr
 | `raid-lifecycle.spec.ts` | Publicar → aparecer en `/raids` → confirmar → quitar confirmación → borrar como creador |
 | `realtime.spec.ts` | Un usuario ve, sin recargar, la raid que publica el otro (stream SSE) |
 | `permissions.spec.ts` | El secundario ve la raid del principal pero no puede borrarla: sin control en la UI y 403 por API |
+| `gym-moderation.spec.ts` | Un usuario crea un gimnasio y un administrador lo aprueba; elegir ubicación con clic en el mapa |
+| `nearby-filter.spec.ts` | Filtro de cercanía en gimnasios y raids: radio, orden por cercanía, distancias y permiso denegado |
 
 ### Prerrequisitos
 
@@ -517,7 +558,7 @@ GitHub Actions ejecuta en cada push a `main` y en cada pull request (con cancela
 ## Documentación
 
 - `AGENTS.md` — stack, convenciones y reglas para agentes.
-- `openspec/specs/` — especificaciones vivas: `project-structure`, `local-development`, `backend-api-security`, `backend-observability`, `backend-testing`, `api-error-handling`, `gym-service`, `niveles-service`, `pokemon-service`, `raid-service`, `keycloak-docker-compose`, `frontend` y `frontend-ci`.
+- `openspec/specs/` — especificaciones vivas: `project-structure`, `local-development`, `backend-api-security`, `backend-observability`, `backend-testing`, `api-error-handling`, `gym-service`, `niveles-service`, `pokemon-service`, `raid-service`, `keycloak-docker-compose`, `frontend`, `frontend-ci` y `e2e-testing`.
 - `openspec/changes/archive/` — historial de cambios ya implementados.
 - `revisiones/` — informes de revisión del proyecto.
 

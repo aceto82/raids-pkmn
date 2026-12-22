@@ -1,7 +1,8 @@
 // Provisioning de identidades E2E sobre la Admin REST de Keycloak.
 //
-// Crea (o actualiza) los dos usuarios de prueba y fija el secret del cliente del
-// backend, todo a partir de variables de entorno. Los secretos NUNCA se versionan:
+// Crea (o actualiza) los dos usuarios de prueba, fija el secret del cliente del
+// backend y el loginTheme del realm, todo a partir de variables de entorno. Los
+// secretos NUNCA se versionan:
 // se leen de process.env o de e2e/.env.e2e (gitignoreado, ver .env.e2e.example).
 //
 // Uso:
@@ -28,6 +29,11 @@ const DEFAULTS = {
   KEYCLOAK_ADMIN: "admin",
   KEYCLOAK_CLIENT_ID: "raids-pkmn-backend",
 };
+
+// Login theme personalizado (keycloak-themes/raids-pkmn): oculta el título del
+// realm en la página de login. El export del realm ya lo declara para el primer
+// arranque; este script lo fija también sobre datos existentes (ver paso 1b).
+const LOGIN_THEME = "raids-pkmn";
 
 // Variables obligatorias: sin ellas el provisioning no puede ejecutarse.
 const REQUIRED = [
@@ -86,6 +92,10 @@ function resolveConfig(env) {
       { username: env.E2E_PRIMARY_USERNAME, password: env.E2E_PRIMARY_PASSWORD },
       { username: env.E2E_SECONDARY_USERNAME, password: env.E2E_SECONDARY_PASSWORD },
     ],
+    // Usuario administrador E2E (opcional): solo si se definen sus variables.
+    adminUser: env.E2E_ADMIN_USERNAME && env.E2E_ADMIN_PASSWORD
+      ? { username: env.E2E_ADMIN_USERNAME, password: env.E2E_ADMIN_PASSWORD }
+      : null,
   };
 }
 
@@ -141,7 +151,27 @@ async function provisionKeycloak(env = loadEnv()) {
     );
   }
 
-  // 2. Fijar el secret del cliente del backend (el export no lo contiene).
+  // 1b. Fijar el loginTheme del realm. El --import-realm no reaplica cambios
+  // sobre datos existentes, así que este paso cubre bases ya creadas. Se lee la
+  // representación actual y se reenvía completa, cambiando solo loginTheme.
+  const realmRep = await admin(`/admin/realms/${encodeURIComponent(config.realm)}`).then((r) =>
+    r.json(),
+  );
+  if (realmRep.loginTheme !== LOGIN_THEME) {
+    await admin(`/admin/realms/${encodeURIComponent(config.realm)}`, {
+      method: "PUT",
+      body: { ...realmRep, loginTheme: LOGIN_THEME },
+    });
+    console.log(`✓ loginTheme '${LOGIN_THEME}' fijado en el realm '${config.realm}'.`);
+  }
+
+  // 2. Roles de realm admin/user (idempotente; el export ya los declara, esto
+  // cubre bases ya creadas). La asignación de 'admin' es explícita, nunca por defecto.
+  for (const roleName of ["admin", "user"]) {
+    await ensureRealmRole(admin, config.realm, roleName);
+  }
+
+  // 3. Fijar el secret del cliente del backend (el export no lo contiene).
   const clients = await admin(
     `/admin/realms/${encodeURIComponent(config.realm)}/clients?clientId=${encodeURIComponent(config.clientId)}`,
   ).then((r) => r.json());
@@ -158,7 +188,8 @@ async function provisionKeycloak(env = loadEnv()) {
   });
   console.log(`✓ Secret del cliente '${config.clientId}' fijado.`);
 
-  // 3. Crear o actualizar los usuarios de prueba (idempotente).
+  // 4. Crear o actualizar los usuarios de prueba (idempotente).
+  const provisioned = [];
   for (const user of config.users) {
     const found = await admin(
       `/admin/realms/${encodeURIComponent(config.realm)}/users?username=${encodeURIComponent(user.username)}`,
@@ -187,9 +218,65 @@ async function provisionKeycloak(env = loadEnv()) {
       body: { type: "password", value: user.password, temporary: false },
     });
     console.log(`✓ Usuario '${user.username}' ${existing ? "actualizado" : "creado"} con contraseña.`);
+    provisioned.push({ username: user.username, userId, isAdmin: false });
+  }
+  if (config.adminUser) {
+    const userId = await upsertUser(admin, config, config.adminUser);
+    provisioned.push({ username: config.adminUser.username, userId, isAdmin: true });
+  }
+  // Asignar roles: 'admin' solo al usuario administrador dedicado; 'user' al resto.
+  for (const entry of provisioned) {
+    await assignRealmRole(admin, config.realm, entry.userId, entry.isAdmin ? "admin" : "user");
   }
 
   console.log("Provisioning E2E completado.");
+}
+
+/** Crea el rol de realm si no existe (409 = ya existe, se ignora). */
+async function ensureRealmRole(admin, realm, roleName) {
+  const existing = await admin(`/admin/realms/${encodeURIComponent(realm)}/roles/${encodeURIComponent(roleName)}`)
+    .then((r) => r.json())
+    .catch(() => null);
+  if (!existing) {
+    await admin(`/admin/realms/${encodeURIComponent(realm)}/roles`, {
+      method: "POST",
+      body: { name: roleName },
+    }).catch(() => {});
+  }
+}
+
+/** Asigna un rol de realm a un usuario (idempotente: reasignar es no-op en Keycloak). */
+async function assignRealmRole(admin, realm, userId, roleName) {
+  const role = await admin(`/admin/realms/${encodeURIComponent(realm)}/roles/${encodeURIComponent(roleName)}`)
+    .then((r) => r.json());
+  await admin(`/admin/realms/${encodeURIComponent(realm)}/users/${userId}/role-mappings/realm`, {
+    method: "POST",
+    body: [{ id: role.id, name: role.name }],
+  });
+}
+
+/** Crea o actualiza un usuario de prueba (misma lógica que el bucle principal). */
+async function upsertUser(admin, config, user) {
+  const found = await admin(
+    `/admin/realms/${encodeURIComponent(config.realm)}/users?username=${encodeURIComponent(user.username)}`,
+  ).then((r) => r.json());
+  const existing = found.find((u) => u.username === user.username);
+  let userId;
+  if (existing) {
+    userId = existing.id;
+  } else {
+    userId = await createUser(admin, config.realm, {
+      username: user.username,
+      enabled: true,
+      ...deriveProfile(user.username),
+    });
+  }
+  await admin(`/admin/realms/${encodeURIComponent(config.realm)}/users/${userId}/reset-password`, {
+    method: "PUT",
+    body: { type: "password", value: user.password, temporary: false },
+  });
+  console.log(`✓ Usuario '${user.username}' ${existing ? "actualizado" : "creado"} con contraseña.`);
+  return userId;
 }
 
 /**

@@ -18,13 +18,14 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-import com.raids.pkmn.gym.exception.GymNotFoundException;
-import com.raids.pkmn.pokemon.exception.PokemonNotFoundException;
-import com.raids.pkmn.raid.exception.InvalidRaidScheduleException;
-import com.raids.pkmn.raid.exception.RaidLimitExceededException;
-import com.raids.pkmn.raid.exception.RaidNotFoundException;
-import com.raids.pkmn.raid.exception.UnknownGymException;
-import com.raids.pkmn.raid.exception.UnknownLevelException;
+import com.raids.pkmn.gym.domain.exception.GymDailyLimitExceededException;
+import com.raids.pkmn.gym.domain.exception.GymNotFoundException;
+import com.raids.pkmn.pokemon.domain.exception.PokemonNotFoundException;
+import com.raids.pkmn.raid.domain.exception.InvalidRaidScheduleException;
+import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;
+import com.raids.pkmn.raid.domain.exception.RaidNotFoundException;
+import com.raids.pkmn.raid.domain.exception.UnknownGymException;
+import com.raids.pkmn.raid.domain.exception.UnknownLevelException;
 import com.raids.pkmn.shared.response.ErrorResponse;
 
 /**
@@ -120,6 +121,13 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(HttpStatus.CONFLICT.value(), ex.getMessage()));
     }
 
+    /** Límite diario de creación de gimnasios alcanzado: 429. */
+    @ExceptionHandler(GymDailyLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handleGymDailyLimitExceeded(GymDailyLimitExceededException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(new ErrorResponse(HttpStatus.TOO_MANY_REQUESTS.value(), ex.getMessage()));
+    }
+
     /**
      * Acceso denegado: 403 con el mensaje real de la excepción (controlado por la
      * aplicación y no sensible, p. ej. "Solo el creador de la raid puede
@@ -136,6 +144,13 @@ public class GlobalExceptionHandler {
     /** Validaciones de negocio de raids (horario y referencias inexistentes): 400. */
     @ExceptionHandler({InvalidRaidScheduleException.class, UnknownGymException.class, UnknownLevelException.class})
     public ResponseEntity<ErrorResponse> handleInvalidRaidRequest(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
+    }
+
+    /** Parámetros de consulta inválidos del filtro de cercanía: 400 con mensaje descriptivo. */
+    @ExceptionHandler(InvalidQueryParameterException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidQueryParameter(InvalidQueryParameterException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
     }

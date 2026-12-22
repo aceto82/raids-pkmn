@@ -1,0 +1,94 @@
+<mat-toolbar class="app-header">
+  <div class="brand" routerLink="/" title="Ir al inicio">
+    <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="Raids PKMN">
+      <defs>
+        <linearGradient id="rp-logo-gradient" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#8b5cf6" />
+          <stop offset="1" stop-color="#611dd0" />
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="14" fill="url(#rp-logo-gradient)" />
+      <text
+        x="32"
+        y="43"
+        font-family="Inter, Roboto, Arial, sans-serif"
+        font-size="28"
+        font-weight="700"
+        fill="#ffffff"
+        text-anchor="middle"
+      >
+        RP
+      </text>
+    </svg>
+    <span class="brand-name">Raids PKMN</span>
+  </div>
+  <div class="header-actions">
+    @if (realtimeService.isOffline()) {
+      <span
+        class="connection-offline"
+        role="status"
+        matTooltip="Actualizaciones en tiempo real interrumpidas. Reintentando la conexión…"
+        aria-label="Actualizaciones en tiempo real interrumpidas; se está reintentando la conexión"
+      >
+        <mat-icon>wifi_off</mat-icon>
+      </span>
+    }
+    <button mat-icon-button routerLink="/" matTooltip="Inicio" aria-label="Inicio">
+      <mat-icon>home</mat-icon>
+    </button>
+    @if (currentUser.user()) {
+      <button
+        mat-icon-button
+        routerLink="/nuevo"
+        matTooltip="Crear gimnasio"
+        aria-label="Crear gimnasio"
+      >
+        <mat-icon>add_location_alt</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        routerLink="/mios"
+        matTooltip="Mis gimnasios"
+        aria-label="Mis gimnasios"
+      >
+        <mat-icon>list_alt</mat-icon>
+      </button>
+    }
+    @if (currentUser.isAdmin()) {
+      <button
+        mat-icon-button
+        routerLink="/admin"
+        matTooltip="Administrar gimnasios"
+        aria-label="Administrar gimnasios"
+      >
+        <mat-icon>admin_panel_settings</mat-icon>
+      </button>
+    }
+    <button
+      mat-icon-button
+      routerLink="/raids"
+      matTooltip="Raids convocadas"
+      aria-label="Raids convocadas"
+    >
+      <mat-icon>emoji_events</mat-icon>
+    </button>
+    <button
+      mat-icon-button
+      (click)="themeService.toggle()"
+      [matTooltip]="
+        themeService.theme() === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
+      "
+      aria-label="Cambiar tema"
+    >
+      <mat-icon>{{ themeService.theme() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
+    </button>
+    <button
+      mat-icon-button
+      (click)="logout()"
+      matTooltip="Cerrar sesión"
+      aria-label="Cerrar sesión"
+    >
+      <mat-icon>logout</mat-icon>
+    </button>
+  </div>
+</mat-toolbar>

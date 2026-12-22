@@ -59,6 +59,8 @@ html:root {
 
 html[data-theme='dark'] {
   // Paleta oscuro: base negro casi puro con superposiciones blanco-alpha.
+  --rp-accent: #a87af3;
+  --rp-accent-bright: #6934e5;
   --rp-bg: #05010d;
   --rp-bg-2: #070316;
   --rp-surface: rgba(255, 255, 255, 0.05);

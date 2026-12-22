@@ -1,0 +1,70 @@
+.raids-page {
+  max-width: var(--rp-page-max-width);
+  margin: 0 auto;
+  padding: var(--rp-page-padding);
+}
+.page-header {
+  margin-bottom: 20px;
+}
+.page-header h1 {
+  margin: 0 0 4px;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+.page-subtitle {
+  margin: 0;
+  opacity: 0.75;
+  font-size: 0.95rem;
+}
+
+/* Barra de filtros (ciudad + "Cerca de mí"), mismo patrón que el listado de
+ gimnasios (change add-geolocation-distance-filter). */
+.raids-toolbar {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.city-field {
+  flex: 0 1 260px;
+  min-width: 0;
+}
+.nearby-field {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.radius-field {
+  width: 130px;
+}
+.cities-error,
+.nearby-warning {
+  margin: 0 0 20px;
+  color: var(--mat-sys-error);
+}
+
+/* Cuadrícula responsiva: una columna en pantallas estrechas, varias en
+ anchas (mismo patrón que la lista de gimnasios). */
+.raid-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .raids-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .city-field {
+    flex-basis: auto;
+    width: 100%;
+  }
+  .nearby-field {
+    flex-basis: auto;
+  }
+}
