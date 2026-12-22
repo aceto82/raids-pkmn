@@ -1,9 +1,12 @@
 package com.raids.pkmn.security;
 
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -28,6 +31,15 @@ public class KeycloakOidcUserService implements OAuth2UserService<OidcUserReques
         OidcIdToken idToken = request.getIdToken();
         List<GrantedAuthority> authorities = new ArrayList<>();
         Object realmAccess = idToken.getClaims().get("realm_access");
+        if (realmAccess == null) {
+            // Keycloak no siempre incluye realm_access en el ID token (depende de
+            // mappers del cliente); el access token sí lo trae siempre. Se decodifica
+            // su payload sin verificar firma: proviene de la misma respuesta del
+            // endpoint de token ya validada por el flujo OIDC, y la identidad sigue
+            // anclada en el ID token.
+            realmAccess = decodeAccessTokenClaims(request.getAccessToken().getTokenValue())
+                    .get("realm_access");
+        }
         if (realmAccess instanceof Map<?, ?> realmAccessMap
                 && realmAccessMap.get("roles") instanceof Collection<?> roleNames) {
             for (Object role : roleNames) {
@@ -37,5 +49,19 @@ public class KeycloakOidcUserService implements OAuth2UserService<OidcUserReques
             }
         }
         return new DefaultOidcUser(authorities, idToken, "preferred_username");
+    }
+
+    /** Decodifica el payload (segundo segmento) de un JWT como mapa de claims. */
+    private Map<String, Object> decodeAccessTokenClaims(String tokenValue) {
+        try {
+            String[] parts = tokenValue.split("\\.");
+            if (parts.length != 3) {
+                return Map.of();
+            }
+            return new ObjectMapper().readValue(
+                    Base64.getUrlDecoder().decode(parts[1]), Map.class);
+        } catch (RuntimeException ex) {
+            return Map.of();
+        }
     }
 }

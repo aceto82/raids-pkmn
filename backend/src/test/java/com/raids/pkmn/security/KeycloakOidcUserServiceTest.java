@@ -47,6 +47,26 @@ class KeycloakOidcUserServiceTest {
     }
 
     @Test
+    void fallsBackToAccessTokenRealmAccessWhenIdTokenHasNone() {
+        String header = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{}".getBytes());
+        String payload = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+                "{\"realm_access\":{\"roles\":[\"admin\"]}}".getBytes());
+        OidcUserRequest request = request(Map.of("sub", "u3", "preferred_username", "admin1"));
+        // Reemplaza el access token plano por un JWT con realm_access.
+        OidcUserRequest withJwt = new OidcUserRequest(
+                request.getClientRegistration(),
+                new org.springframework.security.oauth2.core.OAuth2AccessToken(
+                        org.springframework.security.oauth2.core.OAuth2AccessToken.TokenType.BEARER,
+                        header + "." + payload + ".sig", Instant.now(), Instant.now().plusSeconds(300)),
+                request.getIdToken());
+
+        OidcUser user = service.loadUser(withJwt);
+
+        assertThat(user.getAuthorities()).map(a -> a.getAuthority()).containsExactly("ROLE_admin");
+    }
+
+    @Test
     void withoutRealmAccessYieldsNoAuthorities() {
         OidcUser user = service.loadUser(request(Map.of("sub", "u2", "preferred_username", "comun")));
 

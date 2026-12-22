@@ -118,7 +118,7 @@ public class GymController {
      * Gimnasios con el estado dado (administración). Con {@code /mine} antes que
      * {@code /{id}} no hay colisión: el segmento literal tiene prioridad.
      */
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_admin')")
     @GetMapping("/admin")
     public List<GymResponse> listByStatus(
             @RequestParam(name = "status", required = false) com.raids.pkmn.gym.domain.GymStatus status) {
@@ -130,7 +130,7 @@ public class GymController {
     }
 
     /** Cambia el estado de un gimnasio (administración). */
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_admin')")
     @PutMapping("/{id}/status")
     public GymResponse changeStatus(@PathVariable UUID id,
                                     @Valid @RequestBody ChangeGymStatusRequest request) {
@@ -139,7 +139,7 @@ public class GymController {
     }
 
     /** Edita los campos de un gimnasio (administración). */
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_admin')")
     @PutMapping("/{id}")
     public GymResponse updateGym(@PathVariable UUID id, @Valid @RequestBody UpdateGymRequest request) {
         return GymResponseAssembler.toResponse(gymWriteService.update(id, toCommand(request)));
