@@ -12,14 +12,15 @@ import org.springframework.stereotype.Service;
 import com.raids.pkmn.gym.application.port.out.GymRepository;
 import com.raids.pkmn.gym.domain.GpsCoordinates;
 import com.raids.pkmn.gym.domain.Gym;
+import com.raids.pkmn.gym.domain.GymStatus;
 import com.raids.pkmn.gym.domain.exception.GymNotFoundException;
 import com.raids.pkmn.shared.geo.GeoDistance;
 
 /**
  * Caso de uso de lectura de gimnasios: búsqueda paginada por ciudad y
- * búsqueda de texto, y consulta de detalle por UUID. El catálogo es solo de
- * lectura (sembrado por Flyway), por lo que no hay servicio de escritura ni
- * comandos. Traduce el dominio a views de aplicación; no conoce tipos de
+ * búsqueda de texto, y consulta de detalle por UUID. La lectura pública solo
+ * expone gimnasios {@code ACTIVO}; además provee vías por dueño y por
+ * administrador. Traduce el dominio a views de aplicación; no conoce tipos de
  * Spring Data, JPA ni web.
  */
 @Service
@@ -63,12 +64,30 @@ public class GymReadService {
     }
 
     /**
-     * Gimnasio por su UUID.
+     * Gimnasio por su UUID (solo {@code ACTIVO}).
      *
-     * @throws GymNotFoundException si no existe un gimnasio con ese UUID.
+     * @throws GymNotFoundException si no existe un gimnasio activo con ese UUID.
      */
     public GymView getGym(UUID id) {
         return findById(id).orElseThrow(() -> new GymNotFoundException(id));
+    }
+
+    /** Gimnasios creados por el usuario dado, en cualquier estado. */
+    public List<GymView> findByCreatedBy(String createdBy) {
+        return gymRepository.findByCreatedBy(createdBy).stream()
+                .map(GymReadService::toView).toList();
+    }
+
+    /** Gimnasio por su UUID, en cualquier estado (vía de administración). */
+    public GymView getGymForAdmin(UUID id) {
+        return gymRepository.findByIdForAdmin(id).map(GymReadService::toView)
+                .orElseThrow(() -> new GymNotFoundException(id));
+    }
+
+    /** Gimnasios con el estado dado (vía de administración). */
+    public List<GymView> findAllByStatus(GymStatus status) {
+        return gymRepository.findAllByStatus(status).stream()
+                .map(GymReadService::toView).toList();
     }
 
     /** Gimnasio por su UUID, si existe. */
@@ -102,7 +121,8 @@ public class GymReadService {
 
     private static GymView toView(Gym gym) {
         return new GymView(gym.getId(), gym.getName(), gym.getAddress(), gym.getCity(),
-                new GpsCoordinates(gym.getLatitude(), gym.getLongitude()), null);
+                new GpsCoordinates(gym.getLatitude(), gym.getLongitude()), null,
+                gym.getStatus(), gym.getCreatedBy(), gym.getCreatedAt());
     }
 
     /** Vista con la distancia Haversine al punto del filtro de cercanía (1 decimal). */
@@ -110,6 +130,6 @@ public class GymReadService {
         GymView view = toView(gym);
         double kilometers = GeoDistance.kilometersBetween(lat, lng, gym.getLatitude(), gym.getLongitude());
         return new GymView(view.id(), view.name(), view.address(), view.city(), view.coordinates(),
-                GeoDistance.roundToTenths(kilometers));
+                GeoDistance.roundToTenths(kilometers), view.status(), view.createdBy(), view.createdAt());
     }
 }

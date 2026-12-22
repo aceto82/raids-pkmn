@@ -24,6 +24,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import com.raids.pkmn.gym.application.GymPage;
 import com.raids.pkmn.gym.domain.Gym;
+import com.raids.pkmn.gym.domain.GymStatus;
 
 /**
  * Test unitario de {@link GymRepositoryAdapter}: dispatch de filtros al
@@ -51,7 +52,7 @@ class GymRepositoryAdapterTest {
     @Test
     void searchWithoutFiltersDelegatesToFindAllAndTranslatesPage() {
         Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
-        when(gymJpaRepository.findAll(PAGE)).thenReturn(expected);
+        when(gymJpaRepository.findByStatus(GymStatus.ACTIVO, PAGE)).thenReturn(expected);
 
         GymPage<Gym> result = adapter.search(null, null, 0, 20);
 
@@ -60,17 +61,17 @@ class GymRepositoryAdapterTest {
         assertThat(result.size()).isEqualTo(20);
         assertThat(result.totalElements()).isEqualTo(1);
         assertThat(result.totalPages()).isEqualTo(1);
-        verify(gymJpaRepository).findAll(PAGE);
+        verify(gymJpaRepository).findByStatus(GymStatus.ACTIVO, PAGE);
     }
 
     @Test
     void searchWithCityDelegatesToFindByCity() {
-        when(gymJpaRepository.findByCity("Barrancabermeja", PAGE)).thenReturn(new PageImpl<>(List.of(GYM)));
+        when(gymJpaRepository.findByCityAndStatus("Barrancabermeja", GymStatus.ACTIVO, PAGE)).thenReturn(new PageImpl<>(List.of(GYM)));
 
         GymPage<Gym> result = adapter.search("Barrancabermeja", null, 0, 20);
 
         assertThat(result.content()).containsExactly(GYM);
-        verify(gymJpaRepository).findByCity("Barrancabermeja", PAGE);
+        verify(gymJpaRepository).findByCityAndStatus("Barrancabermeja", GymStatus.ACTIVO, PAGE);
     }
 
     @Test
@@ -95,17 +96,17 @@ class GymRepositoryAdapterTest {
 
     @Test
     void searchWithBlankSearchTermAndCityFiltersOnlyByCity() {
-        when(gymJpaRepository.findByCity("Barrancabermeja", PAGE)).thenReturn(new PageImpl<>(List.of(GYM)));
+        when(gymJpaRepository.findByCityAndStatus("Barrancabermeja", GymStatus.ACTIVO, PAGE)).thenReturn(new PageImpl<>(List.of(GYM)));
 
         adapter.search("Barrancabermeja", "   ", 0, 20);
 
-        verify(gymJpaRepository).findByCity("Barrancabermeja", PAGE);
+        verify(gymJpaRepository).findByCityAndStatus("Barrancabermeja", GymStatus.ACTIVO, PAGE);
         verify(gymJpaRepository, never()).findAll(any(Specification.class), any(Pageable.class));
     }
 
     @Test
     void findByIdDelegatesToRepository() {
-        when(gymJpaRepository.findById(GYM_ID)).thenReturn(Optional.of(GYM));
+        when(gymJpaRepository.findByIdAndStatus(GYM_ID, GymStatus.ACTIVO)).thenReturn(Optional.of(GYM));
 
         assertThat(adapter.findById(GYM_ID)).contains(GYM);
     }
@@ -125,69 +126,82 @@ class GymRepositoryAdapterTest {
     }
 
     @Test
+    void findAllByIdsExcludesNonActiveGyms() {
+        UUID pendingId = java.util.UUID.randomUUID();
+        Gym pending = new Gym(pendingId, "Pendiente", "Calle 9", "Bucaramanga", 7.1, -73.1,
+                com.raids.pkmn.gym.domain.GymStatus.PENDIENTE, "usuario1",
+                java.time.OffsetDateTime.now());
+        when(gymJpaRepository.findAllById(List.of(GYM_ID, pendingId))).thenReturn(List.of(GYM, pending));
+
+        Map<UUID, Gym> result = adapter.findAllByIds(List.of(GYM_ID, pendingId));
+
+        assertThat(result).containsOnlyKeys(GYM_ID);
+    }
+
+    @Test
     void existsDelegatesToExistsById() {
-        when(gymJpaRepository.existsById(GYM_ID)).thenReturn(true);
+        when(gymJpaRepository.existsByIdAndStatus(GYM_ID, GymStatus.ACTIVO)).thenReturn(true);
 
         assertThat(adapter.exists(GYM_ID)).isTrue();
     }
 
     @Test
     void findCitiesDelegatesToRepository() {
-        when(gymJpaRepository.findCities()).thenReturn(List.of("Barrancabermeja", "Bucaramanga"));
+        when(gymJpaRepository.findCities(GymStatus.ACTIVO)).thenReturn(List.of("Barrancabermeja", "Bucaramanga"));
 
         assertThat(adapter.findCities()).containsExactly("Barrancabermeja", "Bucaramanga");
-        verify(gymJpaRepository).findCities();
+        verify(gymJpaRepository).findCities(GymStatus.ACTIVO);
     }
 
     @Test
     void findIdsByCityDelegatesToRepository() {
-        when(gymJpaRepository.findIdsByCity("Barrancabermeja")).thenReturn(List.of(GYM_ID));
+        when(gymJpaRepository.findIdsByCity("Barrancabermeja", GymStatus.ACTIVO)).thenReturn(List.of(GYM_ID));
 
         assertThat(adapter.findIdsByCity("Barrancabermeja")).containsExactly(GYM_ID);
-        verify(gymJpaRepository).findIdsByCity("Barrancabermeja");
+        verify(gymJpaRepository).findIdsByCity("Barrancabermeja", GymStatus.ACTIVO);
     }
 
     @Test
     void searchNearbyWithoutSearchDelegatesToSearchNearbyWithPagedRequest() {
         Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
-        when(gymJpaRepository.searchNearby(7.06, -73.85, 40, PAGE)).thenReturn(expected);
+        when(gymJpaRepository.searchNearby(7.06, -73.85, 40, GymStatus.ACTIVO, PAGE)).thenReturn(expected);
 
         GymPage<Gym> result = adapter.searchNearby(7.06, -73.85, 40, null, 0, 20);
 
         assertThat(result.content()).containsExactly(GYM);
         assertThat(result.totalElements()).isEqualTo(1);
-        verify(gymJpaRepository).searchNearby(7.06, -73.85, 40, PAGE);
+        verify(gymJpaRepository).searchNearby(7.06, -73.85, 40, GymStatus.ACTIVO, PAGE);
     }
 
     @Test
     void searchNearbyWithSearchTermDelegatesToLowercasedPatternQuery() {
         Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
-        when(gymJpaRepository.searchNearbyWithSearch(7.06, -73.85, 25, "%centro%", PAGE))
+        when(gymJpaRepository.searchNearbyWithSearch(7.06, -73.85, 25, "%centro%", GymStatus.ACTIVO, PAGE))
                 .thenReturn(expected);
 
         GymPage<Gym> result = adapter.searchNearby(7.06, -73.85, 25, "Centro", 0, 20);
 
         assertThat(result.content()).containsExactly(GYM);
-        verify(gymJpaRepository).searchNearbyWithSearch(7.06, -73.85, 25, "%centro%", PAGE);
+        verify(gymJpaRepository).searchNearbyWithSearch(7.06, -73.85, 25, "%centro%", GymStatus.ACTIVO, PAGE);
     }
 
     @Test
     void searchNearbyWithBlankSearchTermUsesPlainNearbyQuery() {
         Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
-        when(gymJpaRepository.searchNearby(7.06, -73.85, 40, PAGE)).thenReturn(expected);
+        when(gymJpaRepository.searchNearby(7.06, -73.85, 40, GymStatus.ACTIVO, PAGE)).thenReturn(expected);
 
         adapter.searchNearby(7.06, -73.85, 40, "   ", 0, 20);
 
-        verify(gymJpaRepository).searchNearby(7.06, -73.85, 40, PAGE);
+        verify(gymJpaRepository).searchNearby(7.06, -73.85, 40, GymStatus.ACTIVO, PAGE);
         verify(gymJpaRepository, never()).searchNearbyWithSearch(anyDouble(), anyDouble(),
-                org.mockito.ArgumentMatchers.anyInt(), any(), any());
+                org.mockito.ArgumentMatchers.anyInt(), any(), any(), any());
     }
 
     @Test
     void findIdsWithinRadiusDelegatesToRepository() {
-        when(gymJpaRepository.findIdsWithinRadius(7.06, -73.85, 40)).thenReturn(List.of(GYM_ID));
+        when(gymJpaRepository.findIdsWithinRadius(7.06, -73.85, 40, GymStatus.ACTIVO)).thenReturn(List.of(GYM_ID));
 
         assertThat(adapter.findIdsWithinRadius(7.06, -73.85, 40)).containsExactly(GYM_ID);
-        verify(gymJpaRepository).findIdsWithinRadius(7.06, -73.85, 40);
+        verify(gymJpaRepository).findIdsWithinRadius(7.06, -73.85, 40, GymStatus.ACTIVO);
     }
 }

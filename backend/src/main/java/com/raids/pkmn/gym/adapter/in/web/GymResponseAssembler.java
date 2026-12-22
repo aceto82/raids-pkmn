@@ -14,7 +14,7 @@ public final class GymResponseAssembler {
 
     public static GymResponse toResponse(GymView view) {
         return new GymResponse(view.id(), view.name(), view.address(), view.city(), view.coordinates(),
-                view.distanceKm());
+                view.distanceKm(), view.status(), view.createdBy(), view.createdAt());
     }
 
     public static GymPageResponse toPageResponse(GymPage<GymView> page) {

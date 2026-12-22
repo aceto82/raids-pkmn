@@ -1,8 +1,10 @@
 package com.raids.pkmn.gym.application;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import com.raids.pkmn.gym.domain.GpsCoordinates;
+import com.raids.pkmn.gym.domain.GymStatus;
 
 /**
  * Vista de aplicación de un gimnasio: única forma con la que el caso de uso
@@ -17,5 +19,8 @@ public record GymView(
         GpsCoordinates coordinates,
         /** Distancia en km (1 decimal) desde el punto del filtro de cercanía;
          *  {@code null} cuando la vista no proviene de una búsqueda por radio. */
-        Double distanceKm) {
+        Double distanceKm,
+        GymStatus status,
+        String createdBy,
+        OffsetDateTime createdAt) {
 }

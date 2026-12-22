@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 import com.raids.pkmn.gym.application.GymPage;
 import com.raids.pkmn.gym.application.port.out.GymRepository;
 import com.raids.pkmn.gym.domain.Gym;
+import com.raids.pkmn.gym.domain.GymStatus;
 
 /**
  * Adapter de {@link GymRepository} sobre el repositorio Spring Data
@@ -44,35 +45,36 @@ public class GymRepositoryAdapter implements GymRepository {
             return toPage(gymJpaRepository.findAll(specification(city, search), pageable));
         }
         if (hasCity) {
-            return toPage(gymJpaRepository.findByCity(city, pageable));
+            return toPage(gymJpaRepository.findByCityAndStatus(city, GymStatus.ACTIVO, pageable));
         }
-        return toPage(gymJpaRepository.findAll(pageable));
+        return toPage(gymJpaRepository.findByStatus(GymStatus.ACTIVO, pageable));
     }
 
     @Override
     public Optional<Gym> findById(UUID id) {
-        return gymJpaRepository.findById(id);
+        return gymJpaRepository.findByIdAndStatus(id, GymStatus.ACTIVO);
     }
 
     @Override
     public Map<UUID, Gym> findAllByIds(Collection<UUID> ids) {
         return gymJpaRepository.findAllById(ids).stream()
+                .filter(gym -> gym.getStatus() == GymStatus.ACTIVO)
                 .collect(Collectors.toMap(Gym::getId, gym -> gym));
     }
 
     @Override
     public boolean exists(UUID id) {
-        return gymJpaRepository.existsById(id);
+        return gymJpaRepository.existsByIdAndStatus(id, GymStatus.ACTIVO);
     }
 
     @Override
     public List<String> findCities() {
-        return gymJpaRepository.findCities();
+        return gymJpaRepository.findCities(GymStatus.ACTIVO);
     }
 
     @Override
     public List<UUID> findIdsByCity(String city) {
-        return gymJpaRepository.findIdsByCity(city);
+        return gymJpaRepository.findIdsByCity(city, GymStatus.ACTIVO);
     }
 
     @Override
@@ -81,14 +83,41 @@ public class GymRepositoryAdapter implements GymRepository {
         boolean hasSearch = search != null && !search.isBlank();
         Page<Gym> result = hasSearch
                 ? gymJpaRepository.searchNearbyWithSearch(lat, lng, radiusKm,
-                        "%" + search.toLowerCase() + "%", pageable)
-                : gymJpaRepository.searchNearby(lat, lng, radiusKm, pageable);
+                        "%" + search.toLowerCase() + "%", GymStatus.ACTIVO, pageable)
+                : gymJpaRepository.searchNearby(lat, lng, radiusKm, GymStatus.ACTIVO, pageable);
         return toPage(result);
     }
 
     @Override
     public List<UUID> findIdsWithinRadius(double lat, double lng, int radiusKm) {
-        return gymJpaRepository.findIdsWithinRadius(lat, lng, radiusKm);
+        return gymJpaRepository.findIdsWithinRadius(lat, lng, radiusKm, GymStatus.ACTIVO);
+    }
+
+    @Override
+    public List<Gym> findByCreatedBy(String createdBy) {
+        return gymJpaRepository.findByCreatedBy(createdBy);
+    }
+
+    @Override
+    public Optional<Gym> findByIdForAdmin(UUID id) {
+        return gymJpaRepository.findById(id);
+    }
+
+    @Override
+    public List<Gym> findAllByStatus(GymStatus status) {
+        return gymJpaRepository.findAllByStatus(status);
+    }
+
+    @Override
+    public Gym save(Gym gym) {
+        return gymJpaRepository.save(gym);
+    }
+
+    @Override
+    public long countByCreatedByAndCreatedAtBetween(String createdBy,
+                                                    java.time.OffsetDateTime from,
+                                                    java.time.OffsetDateTime to) {
+        return gymJpaRepository.countByCreatedByAndCreatedAtBetween(createdBy, from, to);
     }
 
     /**
@@ -97,6 +126,7 @@ public class GymRepositoryAdapter implements GymRepository {
     private Specification<Gym> specification(String city, String search) {
         return (root, query, cb) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("status"), GymStatus.ACTIVO));
             if (city != null && !city.isBlank()) {
                 predicates.add(cb.equal(root.get("city"), city));
             }

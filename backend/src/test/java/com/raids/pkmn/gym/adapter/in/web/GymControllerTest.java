@@ -3,6 +3,8 @@ package com.raids.pkmn.gym.adapter.in.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -71,7 +73,7 @@ class GymControllerTest {
         mockMvc.perform(get("/api/v1/gyms/cities").with(AUTHENTICATED))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
-                .andExpect(jsonPath("$").value(org.hamcrest.Matchers.contains("Barrancabermeja")));
+                .andExpect(jsonPath("$").value(org.hamcrest.Matchers.hasItem("Barrancabermeja")));
     }
 
     @Test
@@ -143,6 +145,68 @@ class GymControllerTest {
         mockMvc.perform(get("/api/v1/gyms").with(AUTHENTICATED))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].distanceKm").doesNotExist());
+    }
+
+    @Test
+    void createGymReturnsCreatedPendingAndAppearsInMine() throws Exception {
+        mockMvc.perform(post("/api/v1/gyms").with(AUTHENTICATED)
+                        .contentType("application/json")
+                        .content("{\"name\":\"Gym E2E\",\"address\":\"Calle 1\",\"city\":\"Barrancabermeja\",\"latitude\":7.1,\"longitude\":-73.1}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDIENTE"))
+                .andExpect(jsonPath("$.createdBy").value("test-user"));
+
+        mockMvc.perform(get("/api/v1/gyms/mine").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name=='Gym E2E')].status").value("PENDIENTE"));
+    }
+
+    @Test
+    void createGymWithInvalidBodyReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/v1/gyms").with(AUTHENTICATED)
+                        .contentType("application/json")
+                        .content("{\"name\":\"\",\"address\":\"Calle 1\",\"city\":\"Barrancabermeja\",\"latitude\":95,\"longitude\":-73.1}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void changeStatusAsNonAdminReturnsForbidden() throws Exception {
+        var created = mockMvc.perform(post("/api/v1/gyms").with(AUTHENTICATED)
+                        .contentType("application/json")
+                        .content("{\"name\":\"Gym Mod\",\"address\":\"Calle 2\",\"city\":\"Barrancabermeja\",\"latitude\":7.1,\"longitude\":-73.1}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = objectMapper.readTree(created).path("id").asText();
+
+        mockMvc.perform(put("/api/v1/gyms/" + id + "/status").with(AUTHENTICATED)
+                        .contentType("application/json")
+                        .content("{\"status\":\"ACTIVO\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void meReturnsUsernameAndRoles() throws Exception {
+        mockMvc.perform(get("/api/v1/me").with(SecurityMockMvcRequestPostProcessors.user("admin1").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("admin1"))
+                .andExpect(jsonPath("$.roles").value(org.hamcrest.Matchers.contains("ADMIN")));
+    }
+
+    @Test
+    void changeStatusAsAdminReturnsUpdatedStatus() throws Exception {
+        var created = mockMvc.perform(post("/api/v1/gyms").with(AUTHENTICATED)
+                        .contentType("application/json")
+                        .content("{\"name\":\"Gym Admin\",\"address\":\"Calle 3\",\"city\":\"Barrancabermeja\",\"latitude\":7.1,\"longitude\":-73.1}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = objectMapper.readTree(created).path("id").asText();
+
+        mockMvc.perform(put("/api/v1/gyms/" + id + "/status")
+                        .with(SecurityMockMvcRequestPostProcessors.user("admin1").roles("ADMIN"))
+                        .contentType("application/json")
+                        .content("{\"status\":\"ACTIVO\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVO"));
     }
 
     private List<Double> distanceValues(byte[] body) throws Exception {

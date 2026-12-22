@@ -34,8 +34,10 @@ public final class RaidResponseAssembler {
     }
 
     private static GymResponse gymResponse(GymView gym) {
+        // GymDirectory solo resuelve gimnasios ACTIVO: el estado es conocido.
         return gym == null ? null : new GymResponse(gym.id(), gym.name(), gym.address(), gym.city(),
-                new GpsCoordinates(gym.latitude(), gym.longitude()), null);
+                new GpsCoordinates(gym.latitude(), gym.longitude()), null,
+                com.raids.pkmn.gym.domain.GymStatus.ACTIVO, null, null);
     }
 
     private static LevelResponse levelResponse(LevelView level) {

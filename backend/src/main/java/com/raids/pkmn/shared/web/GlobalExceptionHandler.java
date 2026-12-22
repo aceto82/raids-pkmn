@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import com.raids.pkmn.gym.domain.exception.GymDailyLimitExceededException;
 import com.raids.pkmn.gym.domain.exception.GymNotFoundException;
 import com.raids.pkmn.pokemon.domain.exception.PokemonNotFoundException;
 import com.raids.pkmn.raid.domain.exception.InvalidRaidScheduleException;
@@ -118,6 +119,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleRaidLimitExceeded(RaidLimitExceededException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ErrorResponse(HttpStatus.CONFLICT.value(), ex.getMessage()));
+    }
+
+    /** Límite diario de creación de gimnasios alcanzado: 429. */
+    @ExceptionHandler(GymDailyLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handleGymDailyLimitExceeded(GymDailyLimitExceededException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(new ErrorResponse(HttpStatus.TOO_MANY_REQUESTS.value(), ex.getMessage()));
     }
 
     /**

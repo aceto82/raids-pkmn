@@ -2,6 +2,16 @@
   "realm": "raid-pkm-realm",
   "enabled": true,
   "loginTheme": "raids-pkmn",
+  "realmRoles": [
+    {
+      "name": "admin",
+      "description": "Administrador: modera gimnasios (aprobar, inactivar y editar)"
+    },
+    {
+      "name": "user",
+      "description": "Usuario común: crea gimnasios pendientes de moderación"
+    }
+  ],
   "clients": [
     {
       "clientId": "raids-pkmn-backend",

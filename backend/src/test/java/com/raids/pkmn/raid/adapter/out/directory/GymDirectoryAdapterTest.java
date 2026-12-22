@@ -35,7 +35,8 @@ class GymDirectoryAdapterTest {
 
     private GymView gym(UUID id, String name) {
         return new GymView(id, name, "Calle 10", "Barrancabermeja",
-                new GpsCoordinates(7.06, -73.85), null);
+                new GpsCoordinates(7.06, -73.85), null,
+                com.raids.pkmn.gym.domain.GymStatus.ACTIVO, null, null);
     }
 
     @Test
