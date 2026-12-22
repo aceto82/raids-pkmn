@@ -12,6 +12,7 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 | Backend — API REST de raids (publicar, listar activas, confirmar asistencia, borrar, stream SSE) | ✅ Implementado y con tests |
 | Frontend — selección de gimnasio, formulario de raid, generación del texto y copiado al portapapeles | ✅ Implementado |
 | Frontend — listado de raids en tiempo real (SSE) con confirmación de asistencia | ✅ Implementado |
+| Creación y moderación de gimnasios (cuota diaria, estados, panel de administración por rol) | ✅ Implementado |
 | Autenticación con Keycloak (sesión de servidor, single sign-out) y tema claro/oscuro | ✅ Implementado |
 | CI de backend y frontend (GitHub Actions) | ✅ Implementado |
 | Pruebas E2E del flujo completo | ✅ Implementado con Playwright (ver [Pruebas end-to-end](#pruebas-end-to-end)) |
@@ -20,7 +21,7 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 ## Stack
 
 - **Backend:** Java 21, Spring Boot 4.1.1, Maven (wrapper `mvnw`). Gimnasios, niveles y raids persistidos en PostgreSQL (Spring Data JPA + Flyway); el catálogo Pokémon vive en memoria con refresco asíncrono desde PokeAPI. Autenticación OAuth 2.0 / OpenID Connect contra Keycloak.
-- **Frontend:** Angular 22 (zoneless, componentes standalone, signals y `httpResource`), gestionado con pnpm.
+- **Frontend:** Angular 22 (zoneless, componentes standalone, signals y `httpResource`), gestionado con pnpm. El formulario de gimnasio usa Leaflet con tiles de OpenStreetMap para elegir la ubicación y geocodificación inversa (Nominatim) para rellenar dirección y ciudad.
 - **Infraestructura de desarrollo:** PostgreSQL 18 y Keycloak 26.8 vía Docker Compose.
 
 ## Diseño
