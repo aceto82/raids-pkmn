@@ -153,6 +153,42 @@ class GymReadServiceTest {
     }
 
     @Test
+    void findByCreatedByMapsViewsInAnyStatus() {
+        Gym pending = new Gym(java.util.UUID.randomUUID(), "Pendiente", "Calle 9", "Bucaramanga",
+                7.1, -73.1, com.raids.pkmn.gym.domain.GymStatus.PENDIENTE, "usuario1",
+                java.time.OffsetDateTime.now());
+        when(gymRepository.findByCreatedBy("usuario1")).thenReturn(List.of(pending));
+
+        var result = gymReadService.findByCreatedBy("usuario1");
+
+        assertThat(result).singleElement().satisfies(view -> {
+            assertThat(view.status()).isEqualTo(com.raids.pkmn.gym.domain.GymStatus.PENDIENTE);
+            assertThat(view.createdBy()).isEqualTo("usuario1");
+        });
+    }
+
+    @Test
+    void getGymForAdminReturnsNonActiveGym() {
+        Gym pending = new Gym(GYM_ID, "Pendiente", "Calle 9", "Bucaramanga", 7.1, -73.1,
+                com.raids.pkmn.gym.domain.GymStatus.PENDIENTE, "usuario1",
+                java.time.OffsetDateTime.now());
+        when(gymRepository.findByIdForAdmin(GYM_ID)).thenReturn(java.util.Optional.of(pending));
+
+        assertThat(gymReadService.getGymForAdmin(GYM_ID).status())
+                .isEqualTo(com.raids.pkmn.gym.domain.GymStatus.PENDIENTE);
+    }
+
+    @Test
+    void findAllByStatusDelegatesToPort() {
+        when(gymRepository.findAllByStatus(com.raids.pkmn.gym.domain.GymStatus.PENDIENTE))
+                .thenReturn(List.of());
+
+        assertThat(gymReadService.findAllByStatus(com.raids.pkmn.gym.domain.GymStatus.PENDIENTE))
+                .isEmpty();
+        verify(gymRepository).findAllByStatus(com.raids.pkmn.gym.domain.GymStatus.PENDIENTE);
+    }
+
+    @Test
     void findIdsWithinRadiusDelegatesToPort() {
         when(gymRepository.findIdsWithinRadius(7.0, -73.8, 40)).thenReturn(List.of(GYM_ID));
 
