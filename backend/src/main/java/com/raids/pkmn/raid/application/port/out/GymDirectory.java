@@ -31,4 +31,11 @@ public interface GymDirectory {
 
     /** Identificadores de los gimnasios de la ciudad dada (coincidencia exacta). */
     List<UUID> findIdsByCity(String city);
+
+    /**
+     * Identificadores de los gimnasios a distancia Haversine menor o igual a
+     * {@code radiusKm} km del punto {@code (lat, lng)} (filtro de cercanía de
+     * raids, change add-geolocation-distance-filter).
+     */
+    List<UUID> findIdsWithinRadius(double lat, double lng, int radiusKm);
 }

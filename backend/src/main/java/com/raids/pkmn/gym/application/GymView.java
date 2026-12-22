@@ -14,5 +14,8 @@ public record GymView(
         String name,
         String address,
         String city,
-        GpsCoordinates coordinates) {
+        GpsCoordinates coordinates,
+        /** Distancia en km (1 decimal) desde el punto del filtro de cercanía;
+         *  {@code null} cuando la vista no proviene de una búsqueda por radio. */
+        Double distanceKm) {
 }

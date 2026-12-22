@@ -45,6 +45,11 @@ public class GymDirectoryAdapter implements GymDirectory {
     }
 
     @Override
+    public List<UUID> findIdsWithinRadius(double lat, double lng, int radiusKm) {
+        return gymReadService.findIdsWithinRadius(lat, lng, radiusKm);
+    }
+
+    @Override
     public Map<UUID, GymView> findAllByIds(Collection<UUID> gymIds) {
         return gymReadService.findAllByIds(gymIds).entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> toView(entry.getValue())));

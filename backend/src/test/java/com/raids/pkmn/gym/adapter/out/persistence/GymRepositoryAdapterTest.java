@@ -2,6 +2,7 @@ package com.raids.pkmn.gym.adapter.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -144,5 +145,49 @@ class GymRepositoryAdapterTest {
 
         assertThat(adapter.findIdsByCity("Barrancabermeja")).containsExactly(GYM_ID);
         verify(gymJpaRepository).findIdsByCity("Barrancabermeja");
+    }
+
+    @Test
+    void searchNearbyWithoutSearchDelegatesToSearchNearbyWithPagedRequest() {
+        Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        when(gymJpaRepository.searchNearby(7.06, -73.85, 40, PAGE)).thenReturn(expected);
+
+        GymPage<Gym> result = adapter.searchNearby(7.06, -73.85, 40, null, 0, 20);
+
+        assertThat(result.content()).containsExactly(GYM);
+        assertThat(result.totalElements()).isEqualTo(1);
+        verify(gymJpaRepository).searchNearby(7.06, -73.85, 40, PAGE);
+    }
+
+    @Test
+    void searchNearbyWithSearchTermDelegatesToLowercasedPatternQuery() {
+        Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        when(gymJpaRepository.searchNearbyWithSearch(7.06, -73.85, 25, "%centro%", PAGE))
+                .thenReturn(expected);
+
+        GymPage<Gym> result = adapter.searchNearby(7.06, -73.85, 25, "Centro", 0, 20);
+
+        assertThat(result.content()).containsExactly(GYM);
+        verify(gymJpaRepository).searchNearbyWithSearch(7.06, -73.85, 25, "%centro%", PAGE);
+    }
+
+    @Test
+    void searchNearbyWithBlankSearchTermUsesPlainNearbyQuery() {
+        Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        when(gymJpaRepository.searchNearby(7.06, -73.85, 40, PAGE)).thenReturn(expected);
+
+        adapter.searchNearby(7.06, -73.85, 40, "   ", 0, 20);
+
+        verify(gymJpaRepository).searchNearby(7.06, -73.85, 40, PAGE);
+        verify(gymJpaRepository, never()).searchNearbyWithSearch(anyDouble(), anyDouble(),
+                org.mockito.ArgumentMatchers.anyInt(), any(), any());
+    }
+
+    @Test
+    void findIdsWithinRadiusDelegatesToRepository() {
+        when(gymJpaRepository.findIdsWithinRadius(7.06, -73.85, 40)).thenReturn(List.of(GYM_ID));
+
+        assertThat(adapter.findIdsWithinRadius(7.06, -73.85, 40)).containsExactly(GYM_ID);
+        verify(gymJpaRepository).findIdsWithinRadius(7.06, -73.85, 40);
     }
 }

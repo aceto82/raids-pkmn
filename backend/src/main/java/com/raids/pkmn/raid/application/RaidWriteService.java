@@ -202,7 +202,7 @@ public class RaidWriteService {
         int confirmedCount = (int) (raid.getInitialConfirmed() + confirmationRepository.countByRaidId(raid.getId()));
         boolean confirmedByMe = confirmationRepository.existsByRaidIdAndUsername(raid.getId(), username);
         return new RaidDetailView(raid, gym, level, pokemon, splitTypes(raid.getBossTypes()),
-                confirmedCount, confirmedByMe, raid.canBeDeletedBy(username));
+                confirmedCount, confirmedByMe, raid.canBeDeletedBy(username), null);
     }
 
     private List<String> splitTypes(String bossTypes) {

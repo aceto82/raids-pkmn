@@ -154,6 +154,6 @@ class RaidEventStreamRegistryTest {
                 OffsetDateTime.now().plusHours(1), OffsetDateTime.now());
         return new RaidDetailView(raid, null, null,
                 new PokemonView("https://sprite/front.png", "https://sprite/shiny.png"),
-                List.of("psychic", "fighting"), 2, false, true);
+                List.of("psychic", "fighting"), 2, false, true, null);
     }
 }

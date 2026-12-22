@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.raids.pkmn.gym.adapter.in.web.GymResponse;
 import com.raids.pkmn.level.adapter.in.web.LevelResponse;
 import com.raids.pkmn.raid.domain.Raid;
@@ -33,7 +34,10 @@ public record RaidResponse(
         int confirmedCount,
         boolean confirmedByMe,
         boolean canDelete,
-        String createdBy) {
+        String createdBy,
+        /** Distancia en km (1 decimal) desde el punto del filtro de cercanía al
+         *  gimnasio de la raid; {@code null} y omitida sin filtro activo. */
+        @JsonInclude(JsonInclude.Include.NON_NULL) Double distanceKm) {
 
     /**
      * Construye la respuesta a partir de la raid y sus datos dependientes ya
@@ -42,7 +46,7 @@ public record RaidResponse(
      */
     public static RaidResponse of(Raid raid, GymResponse gym, LevelResponse level, RaidSprites sprites,
                                   List<String> bossTypes, int confirmedCount,
-                                  boolean confirmedByMe, boolean canDelete) {
+                                  boolean confirmedByMe, boolean canDelete, Double distanceKm) {
         return new RaidResponse(
                 raid.getId(),
                 gym,
@@ -60,6 +64,7 @@ public record RaidResponse(
                 confirmedCount,
                 confirmedByMe,
                 canDelete,
-                raid.getCreatedBy());
+                raid.getCreatedBy(),
+                distanceKm);
     }
 }

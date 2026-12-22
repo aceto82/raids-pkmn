@@ -42,4 +42,14 @@ public interface GymRepository {
 
     /** Identificadores de los gimnasios de la ciudad dada (coincidencia exacta). */
     List<UUID> findIdsByCity(String city);
+
+    /**
+     * Gimnasios paginados a distancia Haversine menor o igual a {@code radiusKm}
+     * km del punto {@code (lat, lng)}, ordenados por cercanía. La búsqueda de
+     * texto opcional restringe además nombre y dirección (case-insensitive).
+     */
+    GymPage<Gym> searchNearby(double lat, double lng, int radiusKm, String search, int page, int size);
+
+    /** Identificadores de los gimnasios a distancia Haversine menor o igual a {@code radiusKm} km del punto. */
+    List<UUID> findIdsWithinRadius(double lat, double lng, int radiusKm);
 }

@@ -38,6 +38,12 @@ public interface RaidJpaRepository extends JpaRepository<Raid, UUID> {
                                              Pageable pageable);
 
     /**
+     * Raids activas de los gimnasios dados, sin paginar (el filtro de cercanía
+     * ordena por distancia y pagina en la aplicación).
+     */
+    List<Raid> findAllByRaidTimeAfterAndGymIdIn(OffsetDateTime cutoff, Collection<UUID> gymIds);
+
+    /**
      * Número de raids activas del usuario {@code createdBy} (hora establecida
      * posterior a {@code cutoff}), para el límite de publicación por usuario
      * (change unify-naming-and-harden-raids).

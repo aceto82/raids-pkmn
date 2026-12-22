@@ -65,6 +65,11 @@ public class RaidRepositoryAdapter implements RaidRepository {
     }
 
     @Override
+    public List<Raid> findAllByRaidTimeAfterAndGymIdIn(OffsetDateTime cutoff, Collection<UUID> gymIds) {
+        return raidJpaRepository.findAllByRaidTimeAfterAndGymIdIn(cutoff, gymIds);
+    }
+
+    @Override
     public long countByCreatedByAndRaidTimeAfter(String createdBy, OffsetDateTime cutoff) {
         return raidJpaRepository.countByCreatedByAndRaidTimeAfter(createdBy, cutoff);
     }

@@ -519,6 +519,70 @@ class RaidControllerTest {
         assertThat(content).doesNotContain("raid_created");
     }
 
+    // --- filtro de cercanía (change add-geolocation-distance-filter) ---
+
+    private com.raids.pkmn.gym.domain.Gym firstGym() {
+        return gymRepository.findAll().get(0);
+    }
+
+    @Test
+    void listActiveWithDistanceFilterReturnsRaidsWithDistanceKmSortedByProximity() throws Exception {
+        var gym = firstGym();
+        RaidResponse created = RaidResponseAssembler.toResponse(writeService.create(
+                toCommand(validRequest(OffsetDateTime.now().plusHours(1))), "owner"));
+
+        mockMvc.perform(get("/api/v1/raids?lat=" + gym.getLatitude()
+                        + "&lng=" + gym.getLongitude() + "&radiusKm=10")
+                        .with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(created.id().toString()))
+                .andExpect(jsonPath("$.content[0].distanceKm").value(0.0));
+    }
+
+    @Test
+    void listActiveWithDistanceFilterFarFromAnyGymReturnsEmptyPage() throws Exception {
+        saveRaidDirectly(OffsetDateTime.now().plusHours(1), "owner");
+
+        // Punto en el océano Pacífico: ningún gimnasio sembrado queda a 10 km.
+        mockMvc.perform(get("/api/v1/raids?lat=0&lng=-140&radiusKm=10")
+                        .with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void listActiveWithDisallowedRadiusReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/raids?lat=7.06396&lng=-73.83995&radiusKm=30")
+                        .with(AUTHENTICATED))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void listActiveWithOutOfRangeLatitudeReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/raids?lat=95&lng=-73.83995&radiusKm=40")
+                        .with(AUTHENTICATED))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void listActiveWithIncompleteDistanceParamsReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/raids?lat=7.06396").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void listActiveWithoutDistanceFilterOmitsDistanceKm() throws Exception {
+        saveRaidDirectly(OffsetDateTime.now().plusHours(1), "owner");
+
+        mockMvc.perform(get("/api/v1/raids").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].distanceKm").doesNotExist());
+    }
+
     private RaidCreateCommand toCommand(RaidCreateRequest request) {
         return new RaidCreateCommand(
                 request.gymId(), request.bossId(), request.bossName(), request.bossTypes(),
