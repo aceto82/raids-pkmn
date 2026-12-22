@@ -31,6 +31,10 @@ jobs:
       E2E_PRIMARY_PASSWORD: e2e-primary-password
       E2E_SECONDARY_USERNAME: e2e_secondary
       E2E_SECONDARY_PASSWORD: e2e-secondary-password
+      # Usuario administrador E2E (lo provisiona el globalSetup y lo usa
+      # tests/auth.setup.ts para el storage state admin.json).
+      E2E_ADMIN_USERNAME: e2e_admin
+      E2E_ADMIN_PASSWORD: e2e-admin-password
     steps:
       - name: Checkout
         uses: actions/checkout@v6

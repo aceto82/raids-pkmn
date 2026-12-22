@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-20
+# Refactor de organización interna sin cambio de comportamiento:
+# no hay delta de specs (las specs describen comportamiento).
+skip_specs: true

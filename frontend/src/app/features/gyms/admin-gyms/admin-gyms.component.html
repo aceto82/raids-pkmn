@@ -1,0 +1,55 @@
+<div class="admin-gyms-page">
+  <header class="page-header">
+    <h1>Administrar gimnasios</h1>
+    <p class="page-subtitle">Revisa y modera los gimnasios de la plataforma.</p>
+  </header>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Estado</mat-label>
+    <mat-select
+      [value]="statusFilter()"
+      (selectionChange)="statusFilter.set($event.value || undefined)"
+      aria-label="Filtrar por estado"
+    >
+      <mat-option [value]="undefined">Todos</mat-option>
+      <mat-option value="PENDIENTE">Pendientes</mat-option>
+      <mat-option value="ACTIVO">Activos</mat-option>
+      <mat-option value="INACTIVO">Inactivos</mat-option>
+    </mat-select>
+  </mat-form-field>
+
+  @if (gyms.isLoading()) {
+    <p class="state">Cargando gimnasios…</p>
+  } @else if (gyms.hasValue() && gyms.value().length === 0) {
+    <p class="state">No hay gimnasios con este estado.</p>
+  } @else {
+    <div class="gym-list">
+      @for (gym of gyms.value() ?? []; track gym.id) {
+        <mat-card>
+          <mat-card-header>
+            <mat-card-title>{{ gym.name }}</mat-card-title>
+            <mat-card-subtitle>{{ gym.address }} · {{ gym.city }}</mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <span class="status status-{{ gym.status.toLowerCase() }}">{{ gym.status }}</span>
+            @if (gym.createdBy) {
+              <span class="meta">por {{ gym.createdBy }}</span>
+            }
+          </mat-card-content>
+          <mat-card-actions>
+            @if (gym.status === 'PENDIENTE') {
+              <button mat-button (click)="changeStatus(gym, 'ACTIVO')">Aprobar</button>
+            }
+            @if (gym.status === 'ACTIVO') {
+              <button mat-button (click)="changeStatus(gym, 'INACTIVO')">Inactivar</button>
+            }
+            @if (gym.status === 'INACTIVO') {
+              <button mat-button (click)="changeStatus(gym, 'ACTIVO')">Reactivar</button>
+            }
+            <button mat-button (click)="edit(gym)">Editar</button>
+          </mat-card-actions>
+        </mat-card>
+      }
+    </div>
+  }
+</div>

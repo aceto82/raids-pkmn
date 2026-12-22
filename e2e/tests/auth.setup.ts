@@ -35,6 +35,13 @@ setup("inicia sesión como usuario principal", async ({ page }) => {
   await page.context().storageState({ path: join(AUTH_DIR, "primary.json") });
 });
 
+setup("inicia sesión como usuario administrador", async ({ page }) => {
+  expect(env.E2E_ADMIN_USERNAME, "Falta E2E_ADMIN_USERNAME (ver e2e/.env.e2e.example)").toBeTruthy();
+  mkdirSync(AUTH_DIR, { recursive: true });
+  await login(page, env.E2E_ADMIN_USERNAME!, env.E2E_ADMIN_PASSWORD!);
+  await page.context().storageState({ path: join(AUTH_DIR, "admin.json") });
+});
+
 setup("inicia sesión como usuario secundario", async ({ page }) => {
   expect(env.E2E_SECONDARY_USERNAME, "Falta E2E_SECONDARY_USERNAME (ver e2e/.env.e2e.example)").toBeTruthy();
   mkdirSync(AUTH_DIR, { recursive: true });

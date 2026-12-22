@@ -194,3 +194,97 @@ El sistema SHALL limitar cada usuario autenticado a un máximo de 20 raids activ
 #### Scenario: Liberar plaza tras eliminar una raid
 - **WHEN** un usuario con 20 raids activas elimina una de sus raids y a continuación publica otra
 - **THEN** la nueva raid se crea con éxito
+
+### Requirement: Filtrar raids activas por ciudad
+El sistema SHALL aceptar un parámetro opcional `city` en el listado de raids activas
+que restringe la respuesta a las raids cuyo gimnasio pertenece a esa ciudad. El filtrado
+SHALL aplicarse antes de paginar, de modo que los metadatos de paginación reflejen
+únicamente las raids de la ciudad pedida.
+
+#### Scenario: Filtrar raids por ciudad
+- **WHEN** un usuario autenticado consulta las raids activas con `city=Barrancabermeja`
+- **THEN** la respuesta contiene únicamente raids activas cuyos gimnasios pertenecen a
+  "Barrancabermeja", junto con los metadatos de paginación de ese subconjunto
+
+#### Scenario: Filtrar por ciudad combinando paginación
+- **WHEN** un usuario autenticado consulta las raids activas con `city=Barrancabermeja`,
+  `page=0` y `size=8`
+- **THEN** la respuesta contiene como máximo 8 raids activas de esa ciudad ordenadas por
+  hora establecida y los metadatos reflejan el total de raids activas de esa ciudad
+
+#### Scenario: Ciudad sin raids activas
+- **WHEN** un usuario autenticado consulta las raids activas con una ciudad que no tiene
+  gimnasios o que no tiene raids activas
+- **THEN** la respuesta es HTTP 200 con una lista vacía y metadatos de paginación con
+  cero elementos
+
+#### Scenario: Sin parámetro de ciudad
+- **WHEN** un usuario autenticado consulta las raids activas sin `city`
+- **THEN** el comportamiento es el mismo que antes del cambio: todas las raids activas,
+  paginadas
+
+#### Scenario: Filtrar por ciudad requiere autenticación
+- **WHEN** un cliente no autenticado consulta las raids activas con `city`
+- **THEN** la respuesta es HTTP 401 Unauthorized
+
+### Requirement: Filtrar raids activas por cercanía
+El listado de raids activas SHALL aceptar `lat`, `lng` y `radiusKm` como parámetros
+opcionales all-or-nothing. Con los tres presentes, SHALL limitar la respuesta a las
+raids activas cuyo gimnasio esté a distancia Haversine <= `radiusKm` km del punto,
+ordenadas por cercanía y paginadas sobre ese subconjunto, con `distanceKm` (1 decimal)
+en cada raid. `radiusKm` SHALL aceptar solo 10, 25, 40 y 55. Con filtro activo, `city`
+SHALL ignorarse. Sin ellos, el listado SHALL comportarse como antes.
+
+#### Scenario: Filtrar raids por radio
+- **WHEN** un usuario autenticado consulta las raids activas con
+  `lat=7.0676&lng=-73.8534&radiusKm=40`
+- **THEN** la respuesta contiene únicamente raids activas cuyos gimnasios están a menos
+  de 40 km de ese punto, ordenadas de menor a mayor distancia, cada una con su campo
+  `distanceKm`, y los metadatos de paginación reflejan solo ese subconjunto
+
+#### Scenario: Radio inválido rechazado
+- **WHEN** un usuario autenticado consulta las raids activas con `radiusKm=30`
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la petición
+  no se procesa
+
+#### Scenario: Coordenadas fuera de rango rechazadas
+- **WHEN** un usuario autenticado consulta las raids activas con `lat=95`
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la petición
+  no se procesa
+
+#### Scenario: Parámetros de distancia incompletos
+- **WHEN** un usuario autenticado consulta las raids activas con `lat` pero sin `lng` ni
+  `radiusKm`
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo
+
+#### Scenario: Sin raids dentro del radio
+- **WHEN** un usuario autenticado consulta con un punto y radio que no contiene raids
+  activas
+- **THEN** la respuesta es HTTP 200 con una lista vacía y metadatos de paginación con
+  cero elementos
+
+#### Scenario: Sin parámetros de distancia
+- **WHEN** un usuario autenticado consulta las raids activas sin `lat`, `lng` ni
+  `radiusKm`
+- **THEN** el comportamiento es el mismo que antes del cambio: raids activas paginadas
+  por hora establecida, sin campo `distanceKm`
+
+#### Scenario: Filtrar por cercanía requiere autenticación
+- **WHEN** un cliente no autenticado consulta las raids activas con parámetros de
+  distancia
+- **THEN** la respuesta es HTTP 401 Unauthorized
+
+### Requirement: Crear raid solo en gimnasios ACTIVO
+El sistema SHALL crear una raid únicamente sobre un gimnasio con estado `ACTIVO`. Un gimnasio `PENDIENTE` o `INACTIVO` SHALL rechazarse de la misma forma que un gimnasio inexistente.
+
+#### Scenario: Crear raid en un gimnasio activo
+- **WHEN** un usuario autenticado crea una raid con horario válido sobre un gimnasio `ACTIVO`
+- **THEN** la raid se persiste y la respuesta es HTTP 201 con la raid creada
+
+#### Scenario: Crear raid en un gimnasio pendiente
+- **WHEN** un usuario autenticado intenta crear una raid sobre un gimnasio `PENDIENTE`
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la raid no se persiste
+
+#### Scenario: Crear raid en un gimnasio inactivo
+- **WHEN** un usuario autenticado intenta crear una raid sobre un gimnasio `INACTIVO`
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la raid no se persiste

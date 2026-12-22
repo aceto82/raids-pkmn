@@ -1,0 +1,39 @@
+.gym-form-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.page-header h1 {
+  margin: 0;
+}
+
+.page-subtitle {
+  margin: 0.25rem 0 0;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.coordinates-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.coordinates-row mat-form-field {
+  flex: 1 1 12rem;
+}
+
+.map {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+}

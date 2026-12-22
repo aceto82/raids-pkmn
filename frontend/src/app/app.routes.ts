@@ -1,20 +1,18 @@
 import { Routes } from '@angular/router';
 
-import { gymSelectedGuard } from './gym-selected.guard';
-
 export const routes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./component/gyms/gyms.component').then((m) => m.GymsComponent),
+    loadChildren: () => import('./features/gyms/gyms.routes').then((m) => m.gymsRoutes),
   },
   {
     path: 'formato',
-    loadComponent: () => import('./component/gym/gym.component').then((m) => m.GymComponent),
-    canActivate: [gymSelectedGuard],
+    loadChildren: () =>
+      import('./features/raid-form/raid-form.routes').then((m) => m.raidFormRoutes),
   },
   {
     path: 'raids',
-    loadComponent: () => import('./component/raids/raids.component').then((m) => m.RaidsComponent),
+    loadChildren: () => import('./features/raids/raids.routes').then((m) => m.raidsRoutes),
   },
   { path: '**', redirectTo: '' },
 ];

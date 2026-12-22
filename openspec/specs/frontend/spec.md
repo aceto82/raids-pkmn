@@ -51,9 +51,9 @@ El campo "Clima" SHALL presentarse como un checkbox etiquetado "Clima potenciado
 
 Las opciones del selector "Color del gimnasio" SHALL mostrarse sin emojis (solo el nombre del color); los emojis de color se reservan exclusivamente para la línea de gimnasio del texto generado.
 
-Los campos "Ronda" y "Cantidad confirmados" SHALL tener valor por defecto 1, SHALL admitir solo números enteros dentro de sus rangos válidos y SHALL rechazar texto; un valor inválido SHALL impedir generar el texto y mostrar un mensaje de error junto al campo.
+Los campos "Ronda" y "Cantidad confirmados" SHALL tener valor por defecto 1, SHALL admitir solo números enteros dentro de sus rangos válidos y SHALL rechazar texto; un valor inválido SHALL impedir crear la raid y mostrar un mensaje de error junto al campo.
 
-El campo "Hora" SHALL admitir únicamente valores con formato `HH:MM`; un valor que no cumpla el formato SHALL marcar el campo como inválido, mostrar un mensaje de error junto al campo e impedir generar el texto y publicar la raid, sin convertir el valor inválido en una hora por defecto.
+El campo "Hora" SHALL admitir únicamente valores con formato `HH:MM`; un valor que no cumpla el formato SHALL marcar el campo como inválido, mostrar un mensaje de error junto al campo e impedir crear la raid, sin convertir el valor inválido en una hora por defecto.
 
 Si la carga del catálogo de niveles falla, la app SHALL informar al usuario del error en lugar de mostrar el selector de nivel vacío sin aviso.
 
@@ -87,63 +87,23 @@ Si la carga del catálogo de niveles falla, la app SHALL informar al usuario del
 
 #### Scenario: Ronda fuera de rango
 - **WHEN** el usuario introduce en "Ronda" un valor menor que 1 o mayor que 6
-- **THEN** el campo se marca como inválido, se muestra un mensaje de error y el botón "Generar formato" permanece deshabilitado
+- **THEN** el campo se marca como inválido, se muestra un mensaje de error y el botón "Crear raid" permanece deshabilitado
 
 #### Scenario: Confirmados fuera de rango
 - **WHEN** el usuario introduce en "Cantidad confirmados" un valor menor que 1 o mayor que 20
-- **THEN** el campo se marca como inválido, se muestra un mensaje de error y el botón "Generar formato" permanece deshabilitado
+- **THEN** el campo se marca como inválido, se muestra un mensaje de error y el botón "Crear raid" permanece deshabilitado
 
 #### Scenario: Ronda y confirmados no admiten texto
 - **WHEN** el usuario intenta introducir texto o letras en "Ronda" o "Cantidad confirmados" (escribiendo o pegando)
-- **THEN** el campo rechaza el valor no numérico, se marca como inválido y el botón "Generar formato" permanece deshabilitado
+- **THEN** el campo rechaza el valor no numérico, se marca como inválido y el botón "Crear raid" permanece deshabilitado
 
 #### Scenario: Hora con formato inválido
 - **WHEN** el campo "Hora" contiene un valor que no cumple el formato `HH:MM` (por ejemplo, un navegador sin soporte de `type="time"` o un valor pegado)
-- **THEN** el campo se marca como inválido, se muestra un mensaje de error y los botones "Generar formato" y "Publicar raid" permanecen deshabilitados
+- **THEN** el campo se marca como inválido, se muestra un mensaje de error y el botón "Crear raid" permanece deshabilitado
 
 #### Scenario: Fallo al cargar el catálogo de niveles
 - **WHEN** la petición del catálogo de niveles falla
 - **THEN** la app informa al usuario del error en lugar de dejar el selector de nivel vacío sin aviso
-
-### Requirement: Generar texto formateado de la raid
-El sistema SHALL generar un texto formateado con la información de la raid a partir de los datos del formulario, listo para copiar y compartir.
-
-Las líneas de ronda y de cantidad confirmados SHALL incluirse siempre en el texto generado, dado que ambos campos solo admiten valores entre 1 y su máximo. La URL del mapa es opcional: esa línea solo se incluye cuando el usuario la activa. El texto generado NO SHALL incluir ninguna línea de clima.
-
-El nombre del jefe en la línea de jefe SHALL empezar con mayúscula inicial.
-
-#### Scenario: Texto con los campos principales
-- **WHEN** el usuario pulsa "Generar formato" con un gimnasio, un jefe, un nivel, una hora y un color seleccionados
-- **THEN** el texto generado contiene, en orden: el título "*RAID POKEMON GO BARRANCABERMEJA*", la línea de nivel, la línea de jefe de raid, la línea de lugar (dirección), la línea de gimnasio (nombre + emoji de color), la línea de hora y la línea de coordenadas, seguida de la línea de confirmación
-
-#### Scenario: Ronda y confirmados siempre incluidos
-- **WHEN** el usuario pulsa "Generar formato" con los valores por defecto de ronda (1) y confirmados (1)
-- **THEN** el texto incluye las líneas "Ronda: 1" y "Confirmados: 1"
-
-#### Scenario: Secciones opcionales incluidas
-- **WHEN** el usuario activa "URL mapa"
-- **THEN** el texto incluye la línea de URL mapa, además de las líneas de ronda y cantidad confirmados, y no incluye ninguna línea de clima
-
-#### Scenario: Secciones opcionales omitidas
-- **WHEN** el usuario no activa "URL mapa"
-- **THEN** el texto no incluye la línea de URL mapa, pero sí incluye las líneas de ronda y cantidad confirmados, y no incluye ninguna línea de clima
-
-#### Scenario: Jefe oscuro y shiny
-- **WHEN** el usuario selecciona un jefe con tipo Oscuro y activa shiny
-- **THEN** la línea de jefe de raid incluye el sufijo " oscuro" y el símbolo "✨"
-
-#### Scenario: Nombre del jefe con mayúscula inicial
-- **WHEN** el usuario selecciona un jefe de incursión y pulsa "Generar formato"
-- **THEN** la línea de jefe de raid muestra el nombre del jefe con la primera letra en mayúscula
-
-#### Scenario: Hora en formato 12 horas PM
-- **WHEN** el usuario introduce la hora 21:30
-- **THEN** la línea de hora muestra "9:30 PM"
-
-#### Scenario: Hora en formato 12 horas AM
-- **WHEN** el usuario introduce la hora 9:30
-- **THEN** la línea de hora muestra "9:30 AM"
-
 ### Requirement: Icono de clima potenciado en la línea de jefe
 Cuando el checkbox "Clima potenciado" está activo, la línea de jefe del texto generado SHALL incluir el símbolo "⬆️" seguido del icono de clima correspondiente a cada tipo del jefe, con un máximo de dos iconos de clima; si los tipos del jefe comparten clima, el icono SHALL mostrarse una sola vez. Cuando el checkbox está inactivo, la línea de jefe NO SHALL incluir estos símbolos.
 
@@ -162,18 +122,8 @@ La correspondencia tipo → clima es: soleado/despejado (☀️): planta, fuego,
 - **THEN** la línea de jefe incluye "⬆️☀️" una sola vez, sin repetir el icono
 
 #### Scenario: Clima inactivo
-- **WHEN** el usuario desactiva "Clima potenciado" y pulsa "Generar formato"
+- **WHEN** el usuario copia el texto desde la tarjeta de una raid con "Clima potenciado" desactivado
 - **THEN** la línea de jefe no incluye el símbolo "⬆️" ni ningún icono de clima
-### Requirement: Copiar el texto al portapapeles
-El sistema SHALL copiar el texto generado al portapapeles y avisar al usuario de la acción mediante un aviso (toast) que SHALL incluir una acción para cerrarlo manualmente.
-
-#### Scenario: Copiar y avisar
-- **WHEN** el usuario pulsa "Generar formato"
-- **THEN** el texto generado se copia al portapapeles y se muestra un aviso (toast) indicando que fue copiado
-
-#### Scenario: Cerrar el aviso de copiado
-- **WHEN** el usuario pulsa la acción de cierre del aviso "Texto copiado al portapapeles"
-- **THEN** el aviso desaparece de la pantalla
 ### Requirement: Autenticación fina
 El sistema SHALL redirigir al usuario al login de Keycloak cuando una llamada a la API devuelve 401, y ofrecer una acción de cierre de sesión.
 
@@ -351,27 +301,25 @@ El sistema SHALL mostrar la card del jefe seleccionado siguiendo el diseño de r
 
 #### Scenario: Estado vacío sin jefe seleccionado
 - **WHEN** el usuario aún no ha seleccionado un jefe de incursión
-- **THEN** la zona de la card muestra el estado vacío existente (icono y mensaje "Selecciona un jefe de incursión")
-
-### Requirement: Publicar la raid desde el formulario
-El sistema SHALL agregar al formulario de la raid un botón "Publicar raid" que guarde la raid en el backend y navegue a la pantalla de raids. El botón SHALL permanecer deshabilitado mientras el formulario sea inválido, igual que "Generar formato". Si el backend rechaza la publicación (por ejemplo, horario inválido), la app SHALL mostrar el mensaje de error sin navegar. Al terminar la petición —con éxito o con error— el botón SHALL volver a su estado normal, de modo que no quede bloqueado indefinidamente si la navegación posterior a una publicación exitosa fallara. El flujo de generar texto y copiar al portapapeles se mantiene intacto.
+- **THEN** la card muestra un placeholder con la misma estructura que la card con jefe: zona izquierda con "N°---" y el mensaje "Selecciona un jefe de incursión", y panel lateral neutro con el icono de jefe centrado, sin toggles de "Shiny", "Oscuro" ni "Clima potenciado"
+### Requirement: Crear la raid desde el formulario
+El sistema SHALL exponer un único botón principal, "Crear raid", de tipo primario, que guarde la raid en el backend y navegue a la pantalla de raids. El formulario SHALL enviarse por su acción de envío (submit); si es inválido, la app SHALL marcar todos los campos como tocados, y el botón SHALL permanecer deshabilitado mientras sea inválido. Si el backend rechaza la creación, la app SHALL mostrar el error sin navegar, y al terminar la petición el botón SHALL volver a su estado normal. El formulario NO SHALL generar ni copiar texto formateado.
 
 #### Scenario: Publicar raid válida
-- **WHEN** el usuario completa el formulario válidamente y pulsa "Publicar raid"
+- **WHEN** el usuario completa el formulario válidamente y pulsa "Crear raid"
 - **THEN** la app envía la raid al backend y navega a la pantalla de raids
 
 #### Scenario: Publicación rechazada por horario
-- **WHEN** el usuario publica una raid y el backend la rechaza porque la hora es inválida
+- **WHEN** el usuario crea una raid y el backend la rechaza porque la hora es inválida
 - **THEN** la app muestra el mensaje de error del backend y permanece en el formulario
 
 #### Scenario: Formulario inválido
 - **WHEN** el formulario tiene campos inválidos o incompletos
-- **THEN** el botón "Publicar raid" permanece deshabilitado
+- **THEN** el botón "Crear raid" permanece deshabilitado
 
 #### Scenario: Navegación fallida tras publicar
 - **WHEN** la publicación tiene éxito pero la navegación a la pantalla de raids falla
-- **THEN** el botón "Publicar raid" vuelve a su estado normal y el usuario puede reintentar la acción
-
+- **THEN** el botón "Crear raid" vuelve a su estado normal y el usuario puede reintentar la acción
 ### Requirement: Pantalla de raids convocadas
 El sistema SHALL exponer una pantalla `/raids`, accesible desde la navegación principal, que liste las raids activas del backend con paginación en servidor (`page` y `size`) y un paginador. Cada raid SHALL mostrarse en una tarjeta con jefe (imagen, nombre, indicadores shiny/oscuro), nivel, gimnasio (nombre y dirección), hora y confirmados. Sin raids activas SHALL mostrarse un estado vacío. Los eventos del stream SSE SHALL seguir actualizando la lista visible sin recargar la pantalla.
 
@@ -392,7 +340,7 @@ El sistema SHALL exponer una pantalla `/raids`, accesible desde la navegación p
 - **THEN** existe un enlace de navegación que lleva a la pantalla de raids
 
 ### Requirement: Confirmar y quitar asistencia desde la tarjeta
-El sistema SHALL incluir en cada tarjeta de raid un botón que permita al usuario autenticado confirmar su asistencia y, una vez confirmado, quitarla. La cantidad de confirmados mostrada SHALL actualizarse en tiempo real cuando otros usuarios confirmen o quiten asistencia, sin requerir recargar la pantalla.
+El sistema SHALL incluir en cada tarjeta de raid un botón que permita al usuario autenticado confirmar su asistencia y, una vez confirmado, quitarla. El botón SHALL mostrarse solo con su icono y expresar su acción en texto accesible (tooltip y etiqueta accesible), indicando la acción disponible según el estado. La cantidad de confirmados SHALL mostrarse como una barra de progreso de ancho completo en la primera fila del pie de la tarjeta, con el icono de grupo a la izquierda y el botón de confirmar a la derecha, con máximo 20 y color de relleno del color primario del tema; debajo de la barra SHALL mostrarse el conteo visible en formato `N de 20`, centrado bajo la barra, y el texto accesible completo SHALL seguir expuesto a asistencias técnicas. La hora de la raid SHALL seguir visible en la tarjeta. La cantidad de confirmados mostrada SHALL actualizarse en tiempo real cuando otros usuarios confirmen o quiten asistencia, sin requerir recargar la pantalla.
 
 #### Scenario: Confirmar asistencia desde la tarjeta
 - **WHEN** un usuario pulsa el botón de confirmar en la tarjeta de una raid
@@ -404,10 +352,29 @@ El sistema SHALL incluir en cada tarjeta de raid un botón que permita al usuari
 
 #### Scenario: Confirmación de otro usuario en tiempo real
 - **WHEN** otro usuario confirma asistencia a una raid que está mostrada en la pantalla
-- **THEN** la cantidad de confirmados de esa tarjeta se actualiza sin recargar la página
+- **THEN** la barra de progreso de esa tarjeta se actualiza sin recargar la página
+
+#### Scenario: Progreso de confirmados por encima del máximo
+- **WHEN** la cantidad de confirmados supera el máximo de 20
+- **THEN** la barra se muestra llena sin desbordar la tarjeta
+
+#### Scenario: Conteo visible debajo de la barra
+- **WHEN** una tarjeta muestra la cantidad de confirmados
+- **THEN** el conteo se muestra centrado debajo de la barra en formato `N de 20`
+
+### Requirement: Icono del gimnasio con el color del equipo
+La tarjeta de raid SHALL mostrar el icono del gimnasio con el color del equipo según el color del gimnasio de la raid: amarillo, azul o rojo para los equipos correspondientes, y un tono neutro cuando el color es blanco. El icono SHALL mostrarse dentro de un contenedor con fondo de botón normal que ocupe las dos filas de texto del gimnasio (nombre y dirección), con el glifo centrado en el contenedor.
+
+#### Scenario: Icono con el color del equipo
+- **WHEN** una tarjeta muestra una raid con color de gimnasio amarillo, azul o rojo
+- **THEN** el icono del gimnasio se muestra con el color correspondiente al equipo
+
+#### Scenario: Icono neutro para color blanco
+- **WHEN** una tarjeta muestra una raid con color de gimnasio blanco
+- **THEN** el icono del gimnasio se muestra con un tono neutro visible sobre la tarjeta
 
 ### Requirement: Modal de mapa al seleccionar una raid
-El sistema SHALL abrir un modal con un mapa centrado en las coordenadas del gimnasio de la raid cuando el usuario haga clic en la tarjeta de la raid. El mapa SHALL usar el mismo mecanismo de incrustación de OpenStreetMap que el formulario. El clic en el botón de confirmar NO SHALL abrir el modal.
+El sistema SHALL abrir un modal con un mapa centrado en las coordenadas del gimnasio de la raid cuando el usuario haga clic en la tarjeta de la raid. El mapa SHALL usar el mismo mecanismo de incrustación de OpenStreetMap que el formulario. El clic en el botón de confirmar o en el botón de copiar NO SHALL abrir el modal.
 
 #### Scenario: Abrir el modal de mapa
 - **WHEN** un usuario hace clic en la tarjeta de una raid (fuera del botón de confirmar)
@@ -417,6 +384,20 @@ El sistema SHALL abrir un modal con un mapa centrado en las coordenadas del gimn
 - **WHEN** un usuario pulsa el botón de confirmar asistencia de una tarjeta
 - **THEN** se procesa la confirmación y el modal de mapa no se abre
 
+#### Scenario: Clic en copiar no abre el modal
+- **WHEN** un usuario pulsa el botón de copiar de una tarjeta
+- **THEN** se copia el texto y el modal de mapa no se abre
+
+### Requirement: Copiar el texto formateado de la raid desde la tarjeta
+La tarjeta de raid SHALL incluir un botón de copiar, solo con icono y con su acción expresada en tooltip y etiqueta accesible, que copie al portapapeles el texto formateado para redes sociales de la raid —título, nivel, línea de jefe, lugar, gimnasio, hora en formato de 12 horas, coordenadas, ronda, confirmados y línea de confirmación—, sin incluir la línea de Mapa; si la raid no tiene nivel, el texto SHALL omitir la línea de nivel. Tras copiar, la app SHALL informar al usuario con un aviso.
+
+#### Scenario: Copiar el texto de una raid
+- **WHEN** un usuario pulsa el botón de copiar de una tarjeta
+- **THEN** el texto formateado de la raid se copia al portapapeles y se muestra un aviso de confirmación
+
+#### Scenario: Copiar una raid sin nivel
+- **WHEN** un usuario pulsa copiar en una raid sin nivel
+- **THEN** el texto copiado no incluye línea de nivel y el resto del formato se mantiene
 ### Requirement: Notificaciones de raids nuevas en tiempo real
 El sistema SHALL mantener una conexión al stream de eventos SSE desde que el usuario inicia sesión. Cuando llegue el evento de raid creada: si el usuario está en la pantalla de raids, la app SHALL reflejar la nueva raid en la lista; si está en otra pantalla, SHALL mostrar una notificación. Si llegan varias notificaciones de raids nuevas en una ráfaga corta, la app SHALL mostrar una sola notificación indicando la cantidad de raids convocadas.
 
@@ -451,15 +432,19 @@ El header SHALL incluir una opción para navegar a la pantalla de inicio (home),
 - **THEN** la app navega a la pantalla de inicio
 
 ### Requirement: Badges de shiny y clima legibles en la tarjeta de raid
-La tarjeta de raid SHALL mostrar el indicador shiny sin un color de fondo que se confunda con el de la tarjeta, y el indicador de clima SHALL mostrar el texto "Potenciado por el clima" junto a un icono de clima.
+La tarjeta de raid SHALL mostrar el indicador shiny solo con su símbolo, el indicador de clima solo con su icono y el indicador de oscuro con el texto reducido a `Osc`; los textos completos (`Shiny`, `Potenciado por el clima`) SHALL expresarse como tooltip y etiqueta accesible, sin texto visible junto a cada indicador.
 
 #### Scenario: Badge shiny legible
 - **WHEN** una raid tiene el jefe shiny
-- **THEN** la tarjeta muestra el indicador shiny con buen contraste sobre la tarjeta
+- **THEN** la tarjeta muestra el indicador shiny solo con su símbolo, con buen contraste sobre la tarjeta y el texto completo accesible
 
 #### Scenario: Badge de clima
 - **WHEN** una raid tiene el clima potenciado
-- **THEN** la tarjeta muestra el texto "Potenciado por el clima" con su icono de clima
+- **THEN** la tarjeta muestra el indicador de clima solo con su icono, con el texto completo accesible
+
+#### Scenario: Badge de oscuro abreviado
+- **WHEN** una raid tiene el jefe oscuro
+- **THEN** la tarjeta muestra el indicador con el texto abreviado `Osc`
 
 ### Requirement: Eliminación de la raid por su creador
 El backend SHALL indicar en cada raid si el usuario actual puede eliminarla (`canDelete`, verdadero solo para quien la creó). La tarjeta de raid SHALL mostrar un control de eliminación únicamente cuando el usuario actual sea el creador; al eliminarlo, la raid SHALL desaparecer de la lista sin recargar, y si el backend falla la app SHALL restaurar la tarjeta y mostrar un aviso.
@@ -617,3 +602,280 @@ Cuando la conexión al stream de eventos SSE recibe un 401 (sesión caducada o i
 
 - **WHEN** el stream de eventos SSE recibe un error distinto de 401 (p. ej. 503)
 - **THEN** la app aplica la reconexión con backoff acotado existente y muestra el indicador de conexión interrumpida
+
+### Requirement: Filtrar gimnasios por ciudad desde la pantalla
+La pantalla de gimnasios SHALL mostrar un selector de ciudad alimentado por el endpoint
+de ciudades del backend, con una opción "todas las ciudades" (sin filtro) y una opción
+por cada ciudad devuelta. Al elegir una ciudad, la app SHALL consultar el backend con ese
+parámetro, combinándolo con la búsqueda de texto existente, y SHALL reiniciar la
+paginación a la página 0. Si la carga de ciudades falla, la app SHALL informar del error
+en lugar de mostrar un selector vacío sin aviso.
+
+#### Scenario: Selector de ciudad alimentado por el backend
+- **WHEN** un usuario autenticado abre la pantalla de gimnasios
+- **THEN** el selector muestra una opción por cada ciudad devuelta por el endpoint de
+  ciudades, además de la opción sin filtro
+
+#### Scenario: Filtrar gimnasios por ciudad
+- **WHEN** un usuario elige una ciudad en el selector
+- **THEN** la app muestra únicamente los gimnasios de esa ciudad, consultados al backend
+  con el parámetro de ciudad
+
+#### Scenario: Filtrar por ciudad combinando búsqueda
+- **WHEN** un usuario ha escrito un término de búsqueda y elige una ciudad
+- **THEN** la app muestra únicamente los gimnasios de esa ciudad que coinciden con el
+  término de búsqueda
+
+#### Scenario: Cambio de ciudad reinicia la paginación
+- **WHEN** un usuario elige una ciudad estando en una página distinta de la 0
+- **THEN** la app vuelve a la página 0 de los resultados filtrados por ciudad
+
+#### Scenario: Fallo al cargar las ciudades
+- **WHEN** la carga del catálogo de ciudades falla
+- **THEN** la app informa del error en lugar de mostrar un selector vacío sin aviso
+
+### Requirement: Filtrar raids por ciudad desde la pantalla
+La pantalla de raids SHALL mostrar un selector de ciudad alimentado por el mismo
+endpoint de ciudades, con una opción "todas las ciudades" (sin filtro). Al elegir una
+ciudad, la app SHALL consultar el backend con ese parámetro y SHALL reiniciar la
+paginación a la página 0. Los eventos del stream SSE SHALL seguir actualizando la lista
+visible sin recargar la pantalla, y una raid notificada en tiempo real cuya ciudad no
+coincida con el filtro activo no SHALL aparecer en la lista visible.
+
+#### Scenario: Filtrar raids por ciudad
+- **WHEN** un usuario elige una ciudad en el selector de la pantalla de raids
+- **THEN** la app muestra únicamente las raids activas de gimnasios de esa ciudad,
+  consultadas al backend con el parámetro de ciudad
+
+#### Scenario: Cambio de ciudad reinicia la paginación
+- **WHEN** un usuario elige una ciudad estando en una página distinta de la 0
+- **THEN** la app vuelve a la página 0 de las raids filtradas por ciudad
+
+#### Scenario: Raid en tiempo real fuera del filtro activo
+- **WHEN** el stream SSE notifica una raid nueva de una ciudad distinta a la filtrada
+  activamente
+- **THEN** la lista visible no muestra esa raid
+
+#### Scenario: Raid en tiempo real dentro del filtro activo
+- **WHEN** el stream SSE notifica una raid nueva de la ciudad filtrada activamente
+- **THEN** la lista visible se actualiza sin recargar la pantalla
+
+### Requirement: Filtro de cercanía con geolocalización en el listado de gimnasios
+La pantalla de gimnasios SHALL mostrar un control "Cerca de mí" que al activarse obtenga
+la ubicación del navegador y consulte el backend con `lat`, `lng` y el radio elegido
+(10/25/40/55 km, inicial 40). Mientras esté activo, SHALL deshabilitar el selector de
+ciudad, y cada cambio de filtro o radio SHALL reiniciar la paginación. Si el permiso es
+denegado o la geolocalización no está disponible, el control SHALL deshabilitarse con
+aviso y el resto del listado SHALL seguir funcionando.
+
+#### Scenario: Activar el filtro de cercanía
+- **WHEN** el usuario activa "Cerca de mí" y concede el permiso de ubicación
+- **THEN** la app consulta el backend con la ubicación obtenida y el radio activo, la
+  paginación se reinicia a la página 0 y el selector de ciudad queda deshabilitado
+
+#### Scenario: Cambiar el radio reinicia la paginación
+- **WHEN** el usuario, con el filtro activo en la página 2, cambia el radio de 40 km a
+  10 km
+- **THEN** la app consulta de nuevo con el nuevo radio y la paginación vuelve a la
+  página 0
+
+#### Scenario: Permiso denegado
+- **WHEN** el usuario activa "Cerca de mí" y deniega el permiso de ubicación
+- **THEN** la app muestra un aviso de que la ubicación no está disponible, el control
+  queda deshabilitado y el listado sin filtrar por ubicación se mantiene visible
+
+#### Scenario: Geolocalización no disponible
+- **WHEN** la app se sirve en un contexto sin geolocalización disponible
+- **THEN** el control "Cerca de mí" se muestra deshabilitado con un aviso y no se
+  intenta obtener la ubicación
+
+#### Scenario: Desactivar el filtro de cercanía
+- **WHEN** el usuario desactiva "Cerca de mí" con el filtro activo
+- **THEN** la app vuelve al listado sin filtro de distancia, el selector de ciudad se
+  habilita de nuevo y la paginación se reinicia a la página 0
+
+### Requirement: Filtro de cercanía con geolocalización en el listado de raids
+La pantalla de raids SHALL mostrar el control "Cerca de mí" con selector de radio
+(10/25/40/55 km, inicial 40) que al activarse consulte el backend con la ubicación del
+usuario y el radio, excluyente con el selector de ciudad y con reinicio de paginación en
+cada cambio. Con el filtro activo, las raids SSE cuyo gimnasio supere el radio activo NO
+SHALL agregarse a la lista visible, igual que con el filtro por ciudad.
+
+#### Scenario: Filtrar raids cercanas
+- **WHEN** el usuario activa "Cerca de mí" y concede el permiso de ubicación
+- **THEN** la app consulta las raids activas con `lat`, `lng` y el radio activo, con la
+  paginación reiniciada y el selector de ciudad deshabilitado
+
+#### Scenario: Raid en tiempo real fuera del radio activo
+- **WHEN** el usuario tiene el filtro de cercanía activo con radio 25 km y llega por SSE
+  una raid cuyo gimnasio está a 30 km del punto del filtro
+- **THEN** esa raid no aparece en la lista visible
+
+#### Scenario: Raid en tiempo real dentro del radio activo
+- **WHEN** el usuario tiene el filtro de cercanía activo con radio 25 km y llega por SSE
+  una raid cuyo gimnasio está a 10 km del punto del filtro
+- **THEN** esa raid se agrega a la lista visible
+
+#### Scenario: Permiso denegado en raids
+- **WHEN** el usuario deniega el permiso de ubicación al activar "Cerca de mí" en la
+  pantalla de raids
+- **THEN** la app muestra un aviso, el control queda deshabilitado y el listado sin
+  filtro de ubicación se mantiene visible
+
+### Requirement: Distancia visible en las tarjetas cuando el filtro de cercanía está activo
+Cuando el filtro de cercanía está activo, cada tarjeta de gimnasio y cada tarjeta de raid
+SHALL mostrar la distancia devuelta por el backend (`distanceKm`) con 1 decimal y
+suficiente contexto para interpretarse (por ejemplo, "3,2 km"). Sin el filtro activo, las
+tarjetas SHALL mantener su presentación actual, sin distancia.
+
+#### Scenario: Distancia en tarjeta de gimnasio
+- **WHEN** el usuario consulta el listado de gimnasios con el filtro de cercanía activo
+- **THEN** cada tarjeta de gimnasio muestra su distancia en kilómetros con 1 decimal
+
+#### Scenario: Distancia en tarjeta de raid
+- **WHEN** el usuario consulta el listado de raids con el filtro de cercanía activo
+- **THEN** cada tarjeta de raid muestra la distancia a su gimnasio en kilómetros con
+  1 decimal
+
+#### Scenario: Sin distancia cuando no hay filtro
+- **WHEN** el usuario consulta cualquier listado sin el filtro de cercanía activo
+- **THEN** las tarjetas no muestran distancia
+
+### Requirement: Crear gimnasios desde el frontend
+El frontend SHALL ofrecer una pantalla de creación de gimnasios con nombre, dirección, ciudad y coordenadas elegidas en un mapa. Al enviar un formulario válido, SHALL crear el gimnasio y confirmar que quedó pendiente de aprobación.
+
+#### Scenario: Crear un gimnasio válido
+- **WHEN** un usuario autenticado completa el formulario con nombre, dirección, ciudad y una coordenada elegida en el mapa y envía
+- **THEN** el frontend crea el gimnasio y muestra una confirmación indicando que quedó pendiente de aprobación
+
+#### Scenario: Formulario de creación incompleto
+- **WHEN** un usuario intenta enviar el formulario sin nombre, sin ciudad o sin coordenada elegida
+- **THEN** el frontend no envía la petición y señala los campos obligatorios faltantes
+
+#### Scenario: Límite diario de creación alcanzado
+- **WHEN** un usuario envía el formulario y el backend responde que superó el límite diario de creación
+- **THEN** el frontend muestra el mensaje de error del backend y el formulario conserva sus valores
+
+#### Scenario: Coordenada fuera de rango
+- **WHEN** el usuario introduce una latitud fuera de [-90, 90] o una longitud fuera de [-180, 180]
+- **THEN** el frontend rechaza el envío y señala el campo de coordenada inválido
+
+### Requirement: Elegir la ubicación en el mapa
+El formulario de gimnasio SHALL permitir elegir la ubicación haciendo clic en un mapa interactivo, mostrando un marcador en el punto elegido que se puede arrastrar para afinar la coordenada.
+
+#### Scenario: Elegir la ubicación con un clic en el mapa
+- **WHEN** un usuario hace clic en el mapa del formulario
+- **THEN** el formulario adopta la coordenada del clic y muestra un marcador en ese punto
+
+#### Scenario: Afinar la ubicación arrastrando el marcador
+- **WHEN** un usuario arrastra el marcador del mapa a otra posición
+- **THEN** el formulario actualiza la coordenada a la nueva posición del marcador
+
+#### Scenario: Campos numéricos y mapa sincronizados
+- **WHEN** el usuario edita la latitud o la longitud en los campos numéricos
+- **THEN** el mapa reubica el marcador en la coordenada indicada
+
+#### Scenario: Dirección y ciudad desde la coordenada
+- **WHEN** el usuario fija la ubicación en el mapa y el servicio de geocodificación inversa encuentra una dirección
+- **THEN** el formulario rellena automáticamente la dirección y la ciudad, manteniéndolas editables
+
+#### Scenario: Sin dirección disponible para la coordenada
+- **WHEN** el usuario fija la ubicación en el mapa y no se encuentra dirección para esa coordenada
+- **THEN** el formulario conserva los valores actuales de dirección y ciudad sin mostrar error
+
+### Requirement: Mis gimnasios con estado
+El frontend SHALL mostrar los gimnasios creados por el usuario autenticado indicando su estado (`PENDIENTE`, `ACTIVO` o `INACTIVO`).
+
+#### Scenario: Ver mis gimnasios
+- **WHEN** un usuario autenticado abre la vista de sus gimnasios
+- **THEN** el frontend muestra únicamente los gimnasios que creó, cada uno con su estado visible
+
+#### Scenario: Mis gimnasios vacío
+- **WHEN** un usuario autenticado que no ha creado ningún gimnasio abre la vista de sus gimnasios
+- **THEN** el frontend muestra un estado vacío sin errores
+
+### Requirement: Panel de administración de gimnasios
+El frontend SHALL ofrecer, solo a usuarios con rol `admin`, un panel para listar todos los gimnasios filtrando por estado, aprobarlos, inactivarlos o reactivarlos, y editar sus campos.
+
+#### Scenario: Admin lista gimnasios por estado
+- **WHEN** un usuario con rol `admin` abre el panel y filtra por estado `PENDIENTE`
+- **THEN** el frontend muestra únicamente los gimnasios `PENDIENTE`
+
+#### Scenario: Admin aprueba un gimnasio
+- **WHEN** un usuario con rol `admin` aprueba un gimnasio `PENDIENTE` desde el panel
+- **THEN** el gimnasio queda `ACTIVO` y el panel refleja el nuevo estado
+
+#### Scenario: Admin inactiva y reactiva un gimnasio
+- **WHEN** un usuario con rol `admin` inactiva un gimnasio `ACTIVO` y luego lo reactiva
+- **THEN** el panel refleja cada cambio de estado (`INACTIVO` y de nuevo `ACTIVO`)
+
+#### Scenario: Admin edita los campos de un gimnasio
+- **WHEN** un usuario con rol `admin` edita nombre, dirección, ciudad o coordenadas de un gimnasio desde el panel
+- **THEN** el frontend guarda los cambios y el gimnasio conserva su estado
+
+#### Scenario: Usuario sin rol admin no accede al panel
+- **WHEN** un usuario autenticado sin rol `admin` intenta abrir el panel de administración
+- **THEN** el frontend no muestra el panel y lo redirige fuera de la ruta de administración
+
+### Requirement: Identidad y rol del usuario en el frontend
+El frontend SHALL conocer la identidad y los roles del usuario autenticado para mostrar solo las acciones que le corresponden.
+
+#### Scenario: Usuario admin ve acciones de administración
+- **WHEN** un usuario autenticado con rol `admin` navega la aplicación
+- **THEN** el frontend muestra la entrada al panel de administración
+
+#### Scenario: Usuario común no ve acciones de administración
+- **WHEN** un usuario autenticado sin rol `admin` navega la aplicación
+- **THEN** el frontend no muestra la entrada al panel de administración
+
+#### Scenario: Usuario sin sesión no ve acciones de creación
+- **WHEN** un visitante sin sesión autenticada abre la aplicación
+- **THEN** el frontend no muestra acciones de creación ni de administración
+
+### Requirement: Mapa de cercanía en el listado de gimnasios
+Con el filtro «Cerca de mí» activo, la pantalla de lista de gimnasios SHALL mostrar
+un mapa con la ubicación del usuario y los gimnasios de la página actual, con la
+ubicación del usuario diferenciada visualmente de los gimnasios. El mapa SHALL
+mostrarse abierto por defecto y SHALL poder ocultarse y volver a mostrarse con un
+toggle, sin desactivar el filtro de cercanía.
+
+#### Scenario: Mostrar el mapa al activar el filtro de cercanía
+- **WHEN** el usuario activa «Cerca de mí» y concede el permiso de ubicación
+- **THEN** la pantalla muestra el mapa con la ubicación del usuario y los gimnasios
+  de la página actual, con el mapa visible
+
+#### Scenario: Ubicación del usuario diferenciada
+- **WHEN** el mapa está visible con el filtro de cercanía activo
+- **THEN** la ubicación del usuario se muestra con un marcador visualmente
+  diferenciado de los marcadores de los gimnasios
+
+#### Scenario: Ocultar y mostrar el mapa con el toggle
+- **WHEN** el usuario oculta el mapa con el toggle y luego lo muestra de nuevo
+- **THEN** el mapa se oculta y se vuelve a mostrar sin desactivar el filtro de
+  cercanía ni cambiar la lista de gimnasios
+
+#### Scenario: El toggle solo existe con el filtro activo
+- **WHEN** el filtro «Cerca de mí» no está activo
+- **THEN** la pantalla no muestra el mapa ni el toggle para ocultarlo
+
+#### Scenario: Desactivar el filtro oculta el mapa
+- **WHEN** el usuario desactiva «Cerca de mí» con el filtro y el mapa activos
+- **THEN** el mapa y su toggle desaparecen y el listado vuelve al estado sin
+  filtro de distancia
+
+### Requirement: Nombre del gimnasio al hacer clic en su marcador
+En el mapa de cercanía, al hacer clic en el marcador de un gimnasio SHALL mostrarse
+el nombre de ese gimnasio.
+
+#### Scenario: Clic en un marcador de gimnasio
+- **WHEN** el usuario hace clic en el marcador de un gimnasio en el mapa
+- **THEN** se muestra el nombre del gimnasio marcado
+
+#### Scenario: El mapa refleja la página actual
+- **WHEN** el usuario pagina o cambia el radio con el filtro de cercanía activo
+- **THEN** el mapa muestra los gimnasios de la página resultante, sin marcadores
+  de gimnasios de páginas anteriores
+
+#### Scenario: Sin resultados dentro del radio
+- **WHEN** el filtro de cercanía está activo y la página no contiene gimnasios
+- **THEN** el mapa, si está visible, muestra únicamente la ubicación del usuario

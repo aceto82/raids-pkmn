@@ -53,7 +53,7 @@ test.describe("tiempo real (SSE)", () => {
       // Principal: publica la raid por la UI (formulario → "Publicar raid").
       await selectGymByName(page, GYM);
       await fillRaidForm(page, { pokemon: BOSS_SEARCH, level: LEVEL });
-      await page.locator("button.publish-button").click();
+      await page.locator("button.create-button").click();
       await page.waitForURL(/\/raids/);
 
       // El secundario ve la raid sin recargar: el SSE dispara el resync de la lista.
