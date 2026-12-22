@@ -12,6 +12,7 @@ describe('GymsListStore', () => {
     address: 'Calle Mayor 10',
     city: 'Barranca Bermeja',
     coordinates: { latitude: 40.4153, longitude: -3.6845 },
+    status: 'ACTIVO',
   };
 
   beforeEach(() => {

@@ -41,6 +41,7 @@ describe('RaidsComponent', () => {
     address: 'Av. Siempreviva 742',
     city: 'Barrancabermeja',
     coordinates: { latitude: 7.06, longitude: -73.85 },
+    status: 'ACTIVO',
   };
 
   const raid: Raid = {

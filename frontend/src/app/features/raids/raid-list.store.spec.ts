@@ -13,6 +13,7 @@ const makeRaid = (overrides: Partial<Raid> = {}): Raid => ({
     address: 'Av. Siempreviva 742',
     city: 'Barrancabermeja',
     coordinates: { latitude: 7.06, longitude: -73.85 },
+    status: 'ACTIVO',
   } satisfies Gym,
   bossId: 150,
   bossName: 'Mewtwo',

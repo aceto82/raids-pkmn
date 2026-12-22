@@ -5,6 +5,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
+import { CurrentUserService } from '@core/http/current-user.service';
 import { RaidRealtimeService } from '@core/realtime/raid-realtime.service';
 import { ThemeService } from '@core/theme/theme.service';
 import { environment } from '@env/environment';
@@ -27,6 +28,7 @@ import { environment } from '@env/environment';
 })
 export class HeaderComponent {
   themeService = inject(ThemeService);
+  readonly currentUser = inject(CurrentUserService);
   readonly realtimeService = inject(RaidRealtimeService);
 
   /**
