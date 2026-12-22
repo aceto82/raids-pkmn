@@ -21,6 +21,9 @@ import com.raids.pkmn.raid.domain.Raid;
  * @param confirmedCount confirmados registrados al publicar más los de la app
  * @param confirmedByMe  si el usuario actual confirmó asistencia
  * @param canDelete      si el usuario actual es el creador de la raid
+ * @param distanceKm     distancia en km (1 decimal) desde el punto del filtro de
+ *                       cercanía; {@code null} cuando la vista no proviene de un
+ *                       listado filtrado por radio
  */
 public record RaidDetailView(
         Raid raid,
@@ -30,5 +33,6 @@ public record RaidDetailView(
         List<String> bossTypes,
         int confirmedCount,
         boolean confirmedByMe,
-        boolean canDelete) {
+        boolean canDelete,
+        Double distanceKm) {
 }

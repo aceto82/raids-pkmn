@@ -140,6 +140,13 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
     }
 
+    /** Parámetros de consulta inválidos del filtro de cercanía: 400 con mensaje descriptivo. */
+    @ExceptionHandler(InvalidQueryParameterException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidQueryParameter(InvalidQueryParameterException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
+    }
+
     /**
      * Excepciones inesperadas: 500 con mensaje genérico y la excepción real
      * registrada en el servidor (diseño D7). Las excepciones de framework que

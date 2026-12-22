@@ -1,9 +1,12 @@
 package com.raids.pkmn.gym.adapter.in.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +37,9 @@ class GymControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private tools.jackson.databind.ObjectMapper objectMapper;
 
     private static final RequestPostProcessor AUTHENTICATED =
             SecurityMockMvcRequestPostProcessors.user("test-user");
@@ -80,5 +86,69 @@ class GymControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pageSize").value(100))
                 .andExpect(jsonPath("$.content.length()").value(lessThanOrEqualTo(100)));
+    }
+
+    // --- filtro de cercanía (change add-geolocation-distance-filter) ---
+
+    @Test
+    void listGymsWithDistanceFilterReturnsNearbySortedByProximityWithDistanceKm() throws Exception {
+        // Punto sobre el gimnasio sembrado "A M D I S" (7.06396, -73.83995).
+        byte[] body = mockMvc.perform(get("/api/v1/gyms?lat=7.06396&lng=-73.83995&radiusKm=10")
+                        .with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].distanceKm").value(0.0))
+                .andReturn().getResponse().getContentAsByteArray();
+
+        var distances = distanceValues(body);
+        assertThat(distances).isNotEmpty();
+        assertThat(distances).allSatisfy(distance -> assertThat(distance).isLessThanOrEqualTo(10.0));
+        assertThat(distances).isSorted();
+    }
+
+    @Test
+    void listGymsWithDistanceFilterOutsideCatalogReturnsEmptyPage() throws Exception {
+        // Punto en el océano Pacífico, lejos de todo gimnasio sembrado.
+        mockMvc.perform(get("/api/v1/gyms?lat=0&lng=-140&radiusKm=10")
+                        .with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void listGymsWithDisallowedRadiusReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms?lat=7.06396&lng=-73.83995&radiusKm=30")
+                        .with(AUTHENTICATED))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void listGymsWithOutOfRangeLatitudeReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms?lat=95&lng=-73.83995&radiusKm=40")
+                        .with(AUTHENTICATED))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void listGymsWithIncompleteDistanceParamsReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms?lat=7.06396").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void listGymsWithoutDistanceFilterOmitsDistanceKm() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].distanceKm").doesNotExist());
+    }
+
+    private List<Double> distanceValues(byte[] body) throws Exception {
+        var root = objectMapper.readTree(body);
+        List<Double> distances = new java.util.ArrayList<>();
+        root.path("content").forEach(node -> distances.add(node.path("distanceKm").asDouble()));
+        return distances;
     }
 }

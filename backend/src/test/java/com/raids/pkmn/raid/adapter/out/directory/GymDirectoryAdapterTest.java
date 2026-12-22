@@ -1,6 +1,7 @@
 package com.raids.pkmn.raid.adapter.out.directory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -34,7 +35,7 @@ class GymDirectoryAdapterTest {
 
     private GymView gym(UUID id, String name) {
         return new GymView(id, name, "Calle 10", "Barrancabermeja",
-                new GpsCoordinates(7.06, -73.85));
+                new GpsCoordinates(7.06, -73.85), null);
     }
 
     @Test
@@ -93,5 +94,14 @@ class GymDirectoryAdapterTest {
         assertThat(result.get(first).name()).isEqualTo("Gym A");
         assertThat(result.get(second).name()).isEqualTo("Gym B");
         assertThat(result.get(first).city()).isEqualTo("Barrancabermeja");
+    }
+
+    @Test
+    void findIdsWithinRadiusDelegatesToReadService() {
+        UUID id = UUID.randomUUID();
+        when(gymReadService.findIdsWithinRadius(7.06, -73.85, 40)).thenReturn(List.of(id));
+
+        assertThat(adapter.findIdsWithinRadius(7.06, -73.85, 40)).containsExactly(id);
+        verify(gymReadService).findIdsWithinRadius(7.06, -73.85, 40);
     }
 }

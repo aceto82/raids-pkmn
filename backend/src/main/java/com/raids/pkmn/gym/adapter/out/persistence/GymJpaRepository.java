@@ -33,4 +33,46 @@ public interface GymJpaRepository extends JpaRepository<Gym, UUID>, JpaSpecifica
      */
     @Query("select g.id from Gym g where g.city = :city")
     List<UUID> findIdsByCity(@Param("city") String city);
+
+    /**
+     * Distancia Haversine (km) desde el punto {@code (:lat, :lng)} a cada
+     * gimnasio, con la misma fórmula que {@code GeoDistance} en la aplicación.
+     * El recorte {@code least(1, ...)} protege {@code asin} de errores de
+     * redondeo que lleven el argumento ligeramente por encima de 1.
+     */
+    String HAVERSINE_KM = "2 * 6371 * asin(least(1, sqrt("
+            + "sin(radians((g.latitude - :lat) / 2)) * sin(radians((g.latitude - :lat) / 2))"
+            + " + cos(radians(:lat)) * cos(radians(g.latitude))"
+            + " * sin(radians((g.longitude - :lng) / 2)) * sin(radians((g.longitude - :lng) / 2))"
+            + ")))";
+
+    /**
+     * Gimnasios a distancia Haversine menor o igual a {@code radiusKm} km del
+     * punto, ordenados por cercanía (la paginación es por cercanía).
+     */
+    @Query("select g from Gym g where " + HAVERSINE_KM + " <= :radiusKm"
+            + " order by " + HAVERSINE_KM + " asc")
+    Page<Gym> searchNearby(@Param("lat") double lat, @Param("lng") double lng,
+                           @Param("radiusKm") int radiusKm, Pageable pageable);
+
+    /**
+     * Como {@link #searchNearby}, restringido además a nombre o dirección que
+     * coincidan con el patrón {@code searchPattern} (case-insensitive).
+     */
+    @Query("select g from Gym g where " + HAVERSINE_KM + " <= :radiusKm"
+            + " and (lower(g.name) like :searchPattern or lower(g.address) like :searchPattern)"
+            + " order by " + HAVERSINE_KM + " asc")
+    Page<Gym> searchNearbyWithSearch(@Param("lat") double lat, @Param("lng") double lng,
+                                     @Param("radiusKm") int radiusKm,
+                                     @Param("searchPattern") String searchPattern,
+                                     Pageable pageable);
+
+    /**
+     * Identificadores de los gimnasios a distancia Haversine menor o igual a
+     * {@code radiusKm} km del punto (los consume el filtro de cercanía de
+     * raids a través de {@code GymDirectory}).
+     */
+    @Query("select g.id from Gym g where " + HAVERSINE_KM + " <= :radiusKm")
+    List<UUID> findIdsWithinRadius(@Param("lat") double lat, @Param("lng") double lng,
+                                   @Param("radiusKm") int radiusKm);
 }

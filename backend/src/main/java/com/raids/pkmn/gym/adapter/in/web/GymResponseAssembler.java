@@ -13,7 +13,8 @@ public final class GymResponseAssembler {
     }
 
     public static GymResponse toResponse(GymView view) {
-        return new GymResponse(view.id(), view.name(), view.address(), view.city(), view.coordinates());
+        return new GymResponse(view.id(), view.name(), view.address(), view.city(), view.coordinates(),
+                view.distanceKm());
     }
 
     public static GymPageResponse toPageResponse(GymPage<GymView> page) {

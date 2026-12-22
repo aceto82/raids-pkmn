@@ -42,6 +42,13 @@ public interface RaidRepository {
     RaidPage<Raid> findByRaidTimeAfterAndGymIdIn(OffsetDateTime cutoff, Collection<UUID> gymIds,
                                                  int page, int size);
 
+    /**
+     * Raids activas de los gimnasios dados, sin paginar: el filtro de cercanía
+     * ordena por distancia y pagina en la aplicación, así que necesita el
+     * subconjunto completo.
+     */
+    List<Raid> findAllByRaidTimeAfterAndGymIdIn(OffsetDateTime cutoff, Collection<UUID> gymIds);
+
     /** Cantidad de raids de {@code createdBy} con hora posterior a {@code cutoff}. */
     long countByCreatedByAndRaidTimeAfter(String createdBy, OffsetDateTime cutoff);
 

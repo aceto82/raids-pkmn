@@ -24,7 +24,7 @@ public final class RaidResponseAssembler {
         Raid raid = view.raid();
         return RaidResponse.of(raid, gymResponse(view.gym()), levelResponse(view.level()),
                 sprites(view.pokemon()), view.bossTypes(), view.confirmedCount(),
-                view.confirmedByMe(), view.canDelete());
+                view.confirmedByMe(), view.canDelete(), view.distanceKm());
     }
 
     public static RaidPageResponse toPageResponse(RaidPage<RaidDetailView> page) {
@@ -35,7 +35,7 @@ public final class RaidResponseAssembler {
 
     private static GymResponse gymResponse(GymView gym) {
         return gym == null ? null : new GymResponse(gym.id(), gym.name(), gym.address(), gym.city(),
-                new GpsCoordinates(gym.latitude(), gym.longitude()));
+                new GpsCoordinates(gym.latitude(), gym.longitude()), null);
     }
 
     private static LevelResponse levelResponse(LevelView level) {

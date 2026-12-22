@@ -75,6 +75,22 @@ public class GymRepositoryAdapter implements GymRepository {
         return gymJpaRepository.findIdsByCity(city);
     }
 
+    @Override
+    public GymPage<Gym> searchNearby(double lat, double lng, int radiusKm, String search, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        boolean hasSearch = search != null && !search.isBlank();
+        Page<Gym> result = hasSearch
+                ? gymJpaRepository.searchNearbyWithSearch(lat, lng, radiusKm,
+                        "%" + search.toLowerCase() + "%", pageable)
+                : gymJpaRepository.searchNearby(lat, lng, radiusKm, pageable);
+        return toPage(result);
+    }
+
+    @Override
+    public List<UUID> findIdsWithinRadius(double lat, double lng, int radiusKm) {
+        return gymJpaRepository.findIdsWithinRadius(lat, lng, radiusKm);
+    }
+
     /**
      * Especificación combinada: ciudad exacta y búsqueda de texto por nombre o dirección.
      */

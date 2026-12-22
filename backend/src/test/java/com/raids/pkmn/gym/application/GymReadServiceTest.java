@@ -18,6 +18,7 @@ import com.raids.pkmn.gym.application.port.out.GymRepository;
 import com.raids.pkmn.gym.domain.GpsCoordinates;
 import com.raids.pkmn.gym.domain.Gym;
 import com.raids.pkmn.gym.domain.exception.GymNotFoundException;
+import com.raids.pkmn.shared.geo.GeoDistance;
 
 /**
  * Test unitario de {@link GymReadService}: traducción del puerto a views de
@@ -123,5 +124,39 @@ class GymReadServiceTest {
 
         assertThat(gymReadService.findIdsByCity("Barrancabermeja")).containsExactly(GYM_ID);
         verify(gymRepository).findIdsByCity("Barrancabermeja");
+    }
+
+    @Test
+    void searchNearbyMapsViewsAndAddsDistanceRoundedToTenths() {
+        when(gymRepository.searchNearby(7.0, -73.8, 40, null, 0, 20))
+                .thenReturn(new GymPage<>(List.of(GYM), 0, 20, 1, 1));
+        double expected = GeoDistance.roundToTenths(
+                GeoDistance.kilometersBetween(7.0, -73.8, GYM.getLatitude(), GYM.getLongitude()));
+
+        GymPage<GymView> result = gymReadService.searchNearby(7.0, -73.8, 40, null, 0, 20);
+
+        assertThat(result.content()).singleElement().satisfies(view -> {
+            assertThat(view.id()).isEqualTo(GYM_ID);
+            assertThat(view.distanceKm()).isEqualTo(expected);
+        });
+        verify(gymRepository).searchNearby(7.0, -73.8, 40, null, 0, 20);
+    }
+
+    @Test
+    void searchNearbyPassesSearchTermThroughToPort() {
+        when(gymRepository.searchNearby(7.0, -73.8, 25, "centro", 1, 10))
+                .thenReturn(new GymPage<>(List.of(), 1, 10, 0, 0));
+
+        gymReadService.searchNearby(7.0, -73.8, 25, "centro", 1, 10);
+
+        verify(gymRepository).searchNearby(7.0, -73.8, 25, "centro", 1, 10);
+    }
+
+    @Test
+    void findIdsWithinRadiusDelegatesToPort() {
+        when(gymRepository.findIdsWithinRadius(7.0, -73.8, 40)).thenReturn(List.of(GYM_ID));
+
+        assertThat(gymReadService.findIdsWithinRadius(7.0, -73.8, 40)).containsExactly(GYM_ID);
+        verify(gymRepository).findIdsWithinRadius(7.0, -73.8, 40);
     }
 }

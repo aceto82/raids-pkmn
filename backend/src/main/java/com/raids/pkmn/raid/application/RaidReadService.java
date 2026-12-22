@@ -2,6 +2,7 @@ package com.raids.pkmn.raid.application;
 
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,6 +24,7 @@ import com.raids.pkmn.raid.application.port.out.RaidRepository;
 import com.raids.pkmn.raid.domain.Raid;
 import com.raids.pkmn.raid.domain.RaidConfirmation;
 import com.raids.pkmn.raid.domain.RaidSchedule;
+import com.raids.pkmn.shared.geo.GeoDistance;
 
 /**
  * Servicio de aplicación de lectura de raids: lista las activas paginadas,
@@ -85,7 +87,69 @@ public class RaidReadService {
             return new RaidPage<>(List.of(), raids.page(), raids.size(),
                     raids.totalElements(), raids.totalPages());
         }
-        List<Raid> content = raids.content();
+        List<RaidDetailView> content = toDetailViews(raids.content(), username, Map.of());
+        return new RaidPage<>(content, raids.page(), raids.size(),
+                raids.totalElements(), raids.totalPages());
+    }
+
+    /**
+     * Raids activas a distancia Haversine menor o igual a {@code radiusKm} km del
+     * punto {@code (lat, lng)}, ordenadas por cercanía (empate: hora establecida
+     * y luego id, para que la paginación sea determinista). El filtrado se
+     * resuelve antes de paginar: ids de gimnasio dentro del radio vía
+     * {@link GymDirectory}, raids activas de esos gimnasios, orden y página en
+     * memoria —el conjunto activo dentro de un radio es acotado— de modo que los
+     * metadatos reflejan únicamente el subconjunto filtrado. Cada vista incluye
+     * {@code distanceKm} con la distancia al punto redondeada a 1 decimal.
+     */
+    @Transactional(readOnly = true)
+    public RaidPage<RaidDetailView> listActiveNearby(String username, double lat, double lng,
+                                                     int radiusKm, int page, int size) {
+        OffsetDateTime cutoff = OffsetDateTime.now().minus(RaidSchedule.ACTIVE_WINDOW);
+        List<UUID> gymIds = gymDirectory.findIdsWithinRadius(lat, lng, radiusKm);
+        if (gymIds.isEmpty()) {
+            return new RaidPage<>(List.of(), page, size, 0, 0);
+        }
+        List<Raid> raids = raidRepository.findAllByRaidTimeAfterAndGymIdIn(cutoff, gymIds);
+        if (raids.isEmpty()) {
+            return new RaidPage<>(List.of(), page, size, 0, 0);
+        }
+        Map<UUID, GymView> gyms = gymDirectory.findAllByIds(
+                raids.stream().map(Raid::getGymId).distinct().toList());
+        Map<UUID, Double> distanceKmByRaid = raids.stream().collect(Collectors.toMap(
+                Raid::getId,
+                raid -> distanceKm(gyms.get(raid.getGymId()), lat, lng)));
+        List<Raid> sorted = raids.stream()
+                .sorted(Comparator.comparingDouble((Raid raid) ->
+                                distanceKm(gyms.get(raid.getGymId()), lat, lng))
+                        .thenComparing(Raid::getRaidTime)
+                        .thenComparing(Raid::getId))
+                .toList();
+        long totalElements = sorted.size();
+        int totalPages = size == 0 ? 0 : (int) Math.ceil((double) totalElements / size);
+        int from = Math.min(page * size, sorted.size());
+        int to = Math.min(from + size, sorted.size());
+        List<RaidDetailView> content = toDetailViews(sorted.subList(from, to), username, distanceKmByRaid);
+        return new RaidPage<>(content, page, size, totalElements, totalPages);
+    }
+
+    /** Distancia Haversine al punto del filtro; {@code null} si el gimnasio no se resolvió. */
+    private static Double distanceKm(GymView gym, double lat, double lng) {
+        if (gym == null) {
+            return null;
+        }
+        return GeoDistance.roundToTenths(
+                GeoDistance.kilometersBetween(lat, lng, gym.latitude(), gym.longitude()));
+    }
+
+    /**
+     * Resuelve en lote los datos dependientes del contenido dado (confirmados,
+     * gimnasios, niveles y sprites del jefe) y ensambla las vistas de detalle.
+     * {@code distanceKmByRaid} aporta la distancia al punto del filtro de
+     * cercanía; mapa vacío significa "sin filtro" y deja {@code distanceKm} nulo.
+     */
+    private List<RaidDetailView> toDetailViews(List<Raid> content, String username,
+                                               Map<UUID, Double> distanceKmByRaid) {
         List<UUID> raidIds = content.stream().map(Raid::getId).toList();
         Map<UUID, Long> confirmedCounts = confirmationRepository.findByRaidIdIn(raidIds).stream()
                 .collect(Collectors.groupingBy(RaidConfirmation::getRaidId, Collectors.counting()));
@@ -98,7 +162,7 @@ public class RaidReadService {
                 content.stream().map(Raid::getLevelId).distinct().toList());
         Map<Integer, PokemonView> pokemons = pokemonCatalog(content);
 
-        return new RaidPage<>(content.stream().map(raid -> new RaidDetailView(raid,
+        return content.stream().map(raid -> new RaidDetailView(raid,
                 gyms.get(raid.getGymId()),
                 levels.get(raid.getLevelId()),
                 pokemons.get(raid.getBossId()),
@@ -106,8 +170,8 @@ public class RaidReadService {
                 (int) (raid.getInitialConfirmed()
                         + confirmedCounts.getOrDefault(raid.getId(), 0L)),
                 confirmedByMe.contains(raid.getId()),
-                raid.canBeDeletedBy(username))).toList(),
-                raids.page(), raids.size(), raids.totalElements(), raids.totalPages());
+                raid.canBeDeletedBy(username),
+                distanceKmByRaid.get(raid.getId()))).toList();
     }
 
     /**

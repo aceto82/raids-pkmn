@@ -171,6 +171,94 @@ class RaidReadServiceTest {
         verifyNoInteractions(raidRepository);
     }
 
+    // --- filtro de cercanía (change add-geolocation-distance-filter) ---
+
+    private static final UUID GYM_ID_FAR = UUID.randomUUID();
+    /** Gimnasio cercano al punto del filtro (7.06, -73.85): ~0.5 km. */
+    private static final UUID GYM_ID_NEAR = UUID.randomUUID();
+
+    private GymView gymAt(UUID id, double lat, double lng) {
+        return new GymView(id, "Gym", "Calle 10", "Barrancabermeja", lat, lng);
+    }
+
+    private Raid raidAtGym(UUID id, UUID gymId, OffsetDateTime raidTime) {
+        return new Raid(id, gymId, "ana", 150, "Mewtwo", "psychic,fighting",
+                false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime, OffsetDateTime.now());
+    }
+
+    @Test
+    void listActiveNearbyOrdersByDistanceAndAddsDistanceKm() {
+        OffsetDateTime now = OffsetDateTime.now();
+        // La raid del gimnasio lejano tiene hora anterior: si el orden fuera por
+        // hora, aparecería primero; por cercanía debe quedar segunda.
+        Raid far = raidAtGym(UUID.randomUUID(), GYM_ID_FAR, now.plusMinutes(10));
+        Raid near = raidAtGym(UUID.randomUUID(), GYM_ID_NEAR, now.plusMinutes(60));
+        when(gymDirectory.findIdsWithinRadius(7.06, -73.85, 40))
+                .thenReturn(List.of(GYM_ID_NEAR, GYM_ID_FAR));
+        when(raidRepository.findAllByRaidTimeAfterAndGymIdIn(any(OffsetDateTime.class), anyList()))
+                .thenReturn(List.of(far, near));
+        when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of());
+        when(confirmationRepository.findByRaidIdInAndUsername(anyList(), eq(USER)))
+                .thenReturn(List.of());
+        when(gymDirectory.findAllByIds(any())).thenReturn(Map.of(
+                GYM_ID_NEAR, gymAt(GYM_ID_NEAR, 7.065, -73.85),
+                GYM_ID_FAR, gymAt(GYM_ID_FAR, 7.2, -74.05)));
+        when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
+        when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
+
+        RaidPage<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 40, 0, 20);
+
+        assertThat(result.content()).hasSize(2);
+        assertThat(result.content().get(0).raid().getId()).isEqualTo(near.getId());
+        assertThat(result.content().get(1).raid().getId()).isEqualTo(far.getId());
+        assertThat(result.content().get(0).distanceKm())
+                .isCloseTo(com.raids.pkmn.shared.geo.GeoDistance.roundToTenths(
+                        com.raids.pkmn.shared.geo.GeoDistance.kilometersBetween(
+                                7.06, -73.85, 7.065, -73.85)),
+                        org.assertj.core.data.Offset.offset(0.05));
+        assertThat(result.totalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void listActiveNearbyPaginatesTheSortedSubset() {
+        OffsetDateTime now = OffsetDateTime.now();
+        Raid first = raidAtGym(UUID.randomUUID(), GYM_ID_NEAR, now.plusMinutes(10));
+        Raid second = raidAtGym(UUID.randomUUID(), GYM_ID_NEAR, now.plusMinutes(20));
+        when(gymDirectory.findIdsWithinRadius(7.06, -73.85, 10))
+                .thenReturn(List.of(GYM_ID_NEAR));
+        when(raidRepository.findAllByRaidTimeAfterAndGymIdIn(any(OffsetDateTime.class), anyList()))
+                .thenReturn(List.of(first, second));
+        when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of());
+        when(confirmationRepository.findByRaidIdInAndUsername(anyList(), eq(USER)))
+                .thenReturn(List.of());
+        when(gymDirectory.findAllByIds(any())).thenReturn(Map.of(GYM_ID_NEAR, gym()));
+        when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
+        when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
+
+        RaidPage<RaidDetailView> page0 = readService.listActiveNearby(USER, 7.06, -73.85, 10, 0, 1);
+        RaidPage<RaidDetailView> page1 = readService.listActiveNearby(USER, 7.06, -73.85, 10, 1, 1);
+
+        assertThat(page0.content()).singleElement().extracting(view -> view.raid().getId())
+                .isEqualTo(first.getId());
+        assertThat(page1.content()).singleElement().extracting(view -> view.raid().getId())
+                .isEqualTo(second.getId());
+        assertThat(page0.totalElements()).isEqualTo(2);
+        assertThat(page0.totalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void listActiveNearbyWithoutGymsInRadiusReturnsEmptyPageWithoutQueryingRaids() {
+        when(gymDirectory.findIdsWithinRadius(7.06, -73.85, 10)).thenReturn(List.of());
+
+        RaidPage<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 10, 0, 8);
+
+        assertThat(result.content()).isEmpty();
+        assertThat(result.totalElements()).isZero();
+        assertThat(result.page()).isZero();
+        assertThat(result.size()).isEqualTo(8);
+        verifyNoInteractions(raidRepository);
+    }
+
     // --- 2.3 confirmación por usuario ---
 
 }

@@ -13,6 +13,7 @@ import com.raids.pkmn.gym.application.port.out.GymRepository;
 import com.raids.pkmn.gym.domain.GpsCoordinates;
 import com.raids.pkmn.gym.domain.Gym;
 import com.raids.pkmn.gym.domain.exception.GymNotFoundException;
+import com.raids.pkmn.shared.geo.GeoDistance;
 
 /**
  * Caso de uso de lectura de gimnasios: búsqueda paginada por ciudad y
@@ -40,6 +41,25 @@ public class GymReadService {
         return new GymPage<>(
                 result.content().stream().map(GymReadService::toView).toList(),
                 result.page(), result.size(), result.totalElements(), result.totalPages());
+    }
+
+    /**
+     * Gimnasios paginados a distancia Haversine menor o igual a {@code radiusKm}
+     * km del punto {@code (lat, lng)}, ordenados por cercanía (el repositorio
+     * aplica filtro y orden antes de paginar). Búsqueda de texto opcional sobre
+     * nombre y dirección. Cada vista incluye {@code distanceKm} con la distancia
+     * redondeada a 1 decimal.
+     */
+    public GymPage<GymView> searchNearby(double lat, double lng, int radiusKm, String search, int page, int size) {
+        GymPage<Gym> result = gymRepository.searchNearby(lat, lng, radiusKm, search, page, size);
+        return new GymPage<>(
+                result.content().stream().map(gym -> toView(gym, lat, lng)).toList(),
+                result.page(), result.size(), result.totalElements(), result.totalPages());
+    }
+
+    /** Identificadores de los gimnasios a distancia Haversine menor o igual a {@code radiusKm} km del punto. */
+    public List<UUID> findIdsWithinRadius(double lat, double lng, int radiusKm) {
+        return gymRepository.findIdsWithinRadius(lat, lng, radiusKm);
     }
 
     /**
@@ -82,6 +102,14 @@ public class GymReadService {
 
     private static GymView toView(Gym gym) {
         return new GymView(gym.getId(), gym.getName(), gym.getAddress(), gym.getCity(),
-                new GpsCoordinates(gym.getLatitude(), gym.getLongitude()));
+                new GpsCoordinates(gym.getLatitude(), gym.getLongitude()), null);
+    }
+
+    /** Vista con la distancia Haversine al punto del filtro de cercanía (1 decimal). */
+    private static GymView toView(Gym gym, double lat, double lng) {
+        GymView view = toView(gym);
+        double kilometers = GeoDistance.kilometersBetween(lat, lng, gym.getLatitude(), gym.getLongitude());
+        return new GymView(view.id(), view.name(), view.address(), view.city(), view.coordinates(),
+                GeoDistance.roundToTenths(kilometers));
     }
 }

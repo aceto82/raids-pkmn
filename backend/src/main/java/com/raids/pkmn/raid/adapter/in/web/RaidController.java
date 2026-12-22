@@ -17,12 +17,15 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 
 import org.springframework.validation.annotation.Validated;
 
 import com.raids.pkmn.raid.adapter.in.web.RaidPageResponse;
 import com.raids.pkmn.raid.adapter.in.web.RaidResponse;
+import com.raids.pkmn.shared.web.NearbyFilterValidator;
 import com.raids.pkmn.shared.web.Pagination;
 import com.raids.pkmn.raid.application.RaidCreateCommand;
 import com.raids.pkmn.raid.adapter.out.streaming.RaidEventStreamRegistry;
@@ -60,13 +63,28 @@ public class RaidController {
      * del usuario actual. El tamaño de página se recorta a
      * {@link Pagination#MAX_PAGE_SIZE} y los parámetros negativos se rechazan
      * con 400 (change unify-naming-and-harden-raids).
+     *
+     * Además acepta el filtro opcional de cercanía {@code lat}, {@code lng} y
+     * {@code radiusKm} (change add-geolocation-distance-filter): los tres son
+     * all-or-nothing, el radio solo admite 10, 25, 40 y 55 y las coordenadas se
+     * acotan a [-90, 90] y [-180, 180]; cualquier violación responde 400. Con el
+     * filtro activo se ignora {@code city}, las raids se ordenan por cercanía al
+     * gimnasio y cada una trae {@code distanceKm}.
      */
     @GetMapping
     public RaidPageResponse listActive(
             @RequestParam(name = "city", required = false) String city,
+            @RequestParam(name = "lat", required = false) @DecimalMin("-90") @DecimalMax("90") Double lat,
+            @RequestParam(name = "lng", required = false) @DecimalMin("-180") @DecimalMax("180") Double lng,
+            @RequestParam(name = "radiusKm", required = false) Integer radiusKm,
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(0) int size,
             Principal principal) {
+        NearbyFilterValidator.validate(lat, lng, radiusKm);
+        if (lat != null) {
+            return RaidResponseAssembler.toPageResponse(readService.listActiveNearby(
+                    principal.getName(), lat, lng, radiusKm, page, Math.min(size, Pagination.MAX_PAGE_SIZE)));
+        }
         return RaidResponseAssembler.toPageResponse(readService.listActive(
                 principal.getName(), city, page, Math.min(size, Pagination.MAX_PAGE_SIZE)));
     }

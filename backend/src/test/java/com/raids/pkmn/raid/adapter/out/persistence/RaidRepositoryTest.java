@@ -102,6 +102,25 @@ class RaidRepositoryTest {
     }
 
     @Test
+    void findAllByRaidTimeAfterAndGymIdInReturnsActiveRaidsOfTheGivenGymsOnly() {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        UUID otherGymId = gymRepository
+                .save(new Gym(UUID.randomUUID(), "Otro Gym", "Calle 2", "Barrancabermeja", 7.07, -73.86))
+                .getId();
+        Raid ofGivenGym = raidRepository.save(raid(now.plusMinutes(30).toString()));
+        Raid ofOtherGym = raidRepository.save(new Raid(UUID.randomUUID(), otherGymId, "creator", 150,
+                "Mewtwo", "psychic,fighting", false, true, levelId, "yellow", false, 1, 3,
+                now.plusMinutes(30), OffsetDateTime.now()));
+        Raid expired = raidRepository.save(raid(now.minusMinutes(21).toString()));
+
+        List<Raid> found = raidRepository.findAllByRaidTimeAfterAndGymIdIn(
+                now.minusMinutes(20), List.of(gymId));
+
+        assertThat(found).extracting(Raid::getId).containsExactly(ofGivenGym.getId());
+        assertThat(found).doesNotContain(ofOtherGym, expired);
+    }
+
+    @Test
     void findByRaidTimeAfterIsOrderedByRaidTimeAscAndPaginates() {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         // Tres raids activas con horas establecidas distintas: +60, +30 y +10 minutos.
