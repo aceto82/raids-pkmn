@@ -40,6 +40,7 @@ describe('RaidFormComponent - clima potenciado, nombre del jefe y snackbar', () 
     address: 'Av. Siempreviva 742',
     city: 'Barrancabermeja',
     coordinates: { latitude: 7, longitude: -73 },
+    status: 'ACTIVO',
   };
 
   const level: Level = { id: 'nivel-3', description: 'Nivel 3', icon: 'star', status: 'A' };
@@ -244,6 +245,7 @@ describe('RaidFormComponent - validaciones de ronda y confirmados', () => {
     address: 'Av. Siempreviva 742',
     city: 'Barrancabermeja',
     coordinates: { latitude: 7, longitude: -73 },
+    status: 'ACTIVO',
   };
 
   const level: Level = { id: 'nivel-3', description: 'Nivel 3', icon: 'star', status: 'A' };
@@ -456,6 +458,7 @@ describe('RaidFormComponent - crear raid', () => {
     address: 'Av. Siempreviva 742',
     city: 'Barrancabermeja',
     coordinates: { latitude: 7, longitude: -73 },
+    status: 'ACTIVO',
   };
 
   const level: Level = { id: 'nivel-3', description: 'Nivel 3', icon: 'star', status: 'A' };

@@ -1,0 +1,79 @@
+<div class="gym-form-page">
+  <header class="page-header">
+    <h1>{{ editId() ? 'Editar gimnasio' : 'Crear gimnasio' }}</h1>
+    <p class="page-subtitle">
+      @if (editId()) {
+        Modifica los datos; el estado del gimnasio no cambia.
+      } @else {
+        Tu gimnasio quedará pendiente de aprobación por un administrador.
+      }
+    </p>
+  </header>
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+    <mat-form-field appearance="outline">
+      <mat-label>Nombre</mat-label>
+      <input matInput id="gym-name" formControlName="name" autocomplete="off" />
+      @if (form.controls.name.touched && form.controls.name.hasError('required')) {
+        <mat-error>El nombre es obligatorio</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Dirección</mat-label>
+      <input matInput id="gym-address" formControlName="address" autocomplete="off" />
+      @if (form.controls.address.touched && form.controls.address.hasError('required')) {
+        <mat-error>La dirección es obligatoria</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Ciudad</mat-label>
+      <input matInput id="gym-city" formControlName="city" autocomplete="off" />
+      @if (form.controls.city.touched && form.controls.city.hasError('required')) {
+        <mat-error>La ciudad es obligatoria</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="coordinates-row">
+      <mat-form-field appearance="outline">
+        <mat-label>Latitud</mat-label>
+        <input matInput id="gym-latitude" type="number" formControlName="latitude" step="any" />
+        @if (form.controls.latitude.touched && form.controls.latitude.hasError('required')) {
+          <mat-error>La latitud es obligatoria</mat-error>
+        } @else if (
+          form.controls.latitude.hasError('min') || form.controls.latitude.hasError('max')
+        ) {
+          <mat-error>La latitud debe estar entre -90 y 90</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Longitud</mat-label>
+        <input matInput id="gym-longitude" type="number" formControlName="longitude" step="any" />
+        @if (form.controls.longitude.touched && form.controls.longitude.hasError('required')) {
+          <mat-error>La longitud es obligatoria</mat-error>
+        } @else if (
+          form.controls.longitude.hasError('min') || form.controls.longitude.hasError('max')
+        ) {
+          <mat-error>La longitud debe estar entre -180 y 180</mat-error>
+        }
+      </mat-form-field>
+
+      <button mat-stroked-button type="button" (click)="useMyLocation()">
+        <mat-icon aria-hidden="true">my_location</mat-icon>
+        Usar mi ubicación
+      </button>
+    </div>
+
+    <app-gym-map-picker
+      [latitude]="formCoordinate()?.latitude ?? null"
+      [longitude]="formCoordinate()?.longitude ?? null"
+      (coordinateChange)="onCoordinateChange($event)"
+    ></app-gym-map-picker>
+
+    <button mat-raised-button type="submit" [disabled]="submitting()">
+      {{ editId() ? 'Guardar cambios' : 'Crear gimnasio' }}
+    </button>
+  </form>
+</div>

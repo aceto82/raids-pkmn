@@ -16,6 +16,7 @@ describe('GymCardComponent', () => {
     address: 'Av. Siempreviva 742',
     city: 'Springfield',
     coordinates: { latitude: 1.5, longitude: -2.25 },
+    status: 'ACTIVO',
   };
 
   beforeEach(() => {

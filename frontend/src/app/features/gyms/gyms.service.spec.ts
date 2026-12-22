@@ -92,4 +92,18 @@ describe('GymsService', () => {
     expect(params.get('lat')).toBe('7.06');
     expect(params.get('radiusKm')).toBe('25');
   });
+
+  it('myGymsRequest describe el GET /api/v1/gyms/mine', () => {
+    expect(service.myGymsRequest().url).toBe(`${environment.backendUrl}/api/v1/gyms/mine`);
+  });
+
+  it('adminGymsRequest incluye el estado cuando se proporciona', () => {
+    const descriptor = service.adminGymsRequest('PENDIENTE');
+    expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/gyms/admin`);
+    expect((descriptor.params as HttpParams).get('status')).toBe('PENDIENTE');
+  });
+
+  it('adminGymsRequest no incluye parámetros sin estado', () => {
+    expect(service.adminGymsRequest().params).toBeUndefined();
+  });
 });

@@ -36,6 +36,34 @@
     <button mat-icon-button routerLink="/" matTooltip="Inicio" aria-label="Inicio">
       <mat-icon>home</mat-icon>
     </button>
+    @if (currentUser.user()) {
+      <button
+        mat-icon-button
+        routerLink="/nuevo"
+        matTooltip="Crear gimnasio"
+        aria-label="Crear gimnasio"
+      >
+        <mat-icon>add_location_alt</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        routerLink="/mios"
+        matTooltip="Mis gimnasios"
+        aria-label="Mis gimnasios"
+      >
+        <mat-icon>list_alt</mat-icon>
+      </button>
+    }
+    @if (currentUser.isAdmin()) {
+      <button
+        mat-icon-button
+        routerLink="/admin"
+        matTooltip="Administrar gimnasios"
+        aria-label="Administrar gimnasios"
+      >
+        <mat-icon>admin_panel_settings</mat-icon>
+      </button>
+    }
     <button
       mat-icon-button
       routerLink="/raids"

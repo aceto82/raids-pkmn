@@ -10,6 +10,7 @@ describe('GymSelectionService', () => {
     address: 'Av. Siempreviva 742',
     city: 'Springfield',
     coordinates: { latitude: 1, longitude: 2 },
+    status: 'ACTIVO',
   };
 
   let service: GymSelectionService;

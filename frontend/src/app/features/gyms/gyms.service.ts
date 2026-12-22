@@ -1,8 +1,10 @@
-import { Injectable } from '@angular/core';
-import { HttpParams, HttpResourceRequest } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams, HttpResourceRequest } from '@angular/common/http';
+import { Observable } from 'rxjs';
 
 import { environment } from '@env/environment';
 import type { NearbyFilter } from '@core/geolocation/geolocation.service';
+import type { Gym, GymStatus } from '@features/gyms/models/gym';
 
 /**
  * Servicio HTTP para la API de gimnasios del backend.
@@ -13,6 +15,7 @@ import type { NearbyFilter } from '@core/geolocation/geolocation.service';
  */
 @Injectable({ providedIn: 'root' })
 export class GymsService {
+  private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.backendUrl;
 
   /**
@@ -50,4 +53,39 @@ export class GymsService {
   listCitiesRequest(): HttpResourceRequest {
     return { url: `${this.baseUrl}/api/v1/gyms/cities` };
   }
+
+  /** Gimnasios creados por el usuario autenticado, en cualquier estado. */
+  myGymsRequest(): HttpResourceRequest {
+    return { url: `${this.baseUrl}/api/v1/gyms/mine` };
+  }
+
+  /** Gimnasios con el estado dado (administración); sin estado, todos. */
+  adminGymsRequest(status?: GymStatus): HttpResourceRequest {
+    const params = status ? new HttpParams().set('status', status) : undefined;
+    return { url: `${this.baseUrl}/api/v1/gyms/admin`, params };
+  }
+
+  /** Crea un gimnasio en estado PENDIENTE (cuota: 20 por día; 429 al excederla). */
+  createGym(request: GymWriteRequest): Observable<Gym> {
+    return this.http.post<Gym>(`${this.baseUrl}/api/v1/gyms`, request);
+  }
+
+  /** Cambia el estado de un gimnasio (administración). */
+  changeStatus(id: string, status: GymStatus): Observable<Gym> {
+    return this.http.put<Gym>(`${this.baseUrl}/api/v1/gyms/${id}/status`, { status });
+  }
+
+  /** Edita los campos de un gimnasio (administración). */
+  updateGym(id: string, request: GymWriteRequest): Observable<Gym> {
+    return this.http.put<Gym>(`${this.baseUrl}/api/v1/gyms/${id}`, request);
+  }
+}
+
+/** Cuerpo de creación/edición de un gimnasio. */
+export interface GymWriteRequest {
+  name: string;
+  address: string;
+  city: string;
+  latitude: number;
+  longitude: number;
 }
