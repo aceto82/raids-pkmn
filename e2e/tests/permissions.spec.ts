@@ -36,7 +36,7 @@ test.describe("permisos de borrado", () => {
       // Principal: publica la raid.
       await selectGymByName(page, GYM);
       await fillRaidForm(page, { pokemon: BOSS_SEARCH, level: LEVEL });
-      await page.locator("button.publish-button").click();
+      await page.locator("button.create-button").click();
       await page.waitForURL(/\/raids/);
 
       // Secundario: la raid es visible en su lista (se carga fresca, ya publicada).

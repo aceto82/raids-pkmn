@@ -2,16 +2,6 @@
   "realm": "raid-pkm-realm",
   "enabled": true,
   "loginTheme": "raids-pkmn",
-  "realmRoles": [
-    {
-      "name": "admin",
-      "description": "Administrador: modera gimnasios (aprobar, inactivar y editar)"
-    },
-    {
-      "name": "user",
-      "description": "Usuario común: crea gimnasios pendientes de moderación"
-    }
-  ],
   "clients": [
     {
       "clientId": "raids-pkmn-backend",
@@ -21,11 +11,40 @@
       "publicClient": false,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["http://localhost:8080/oauth2/callback"],
+      "redirectUris": [
+        "http://localhost:8080/oauth2/callback"
+      ],
       "webOrigins": [],
       "attributes": {
         "post.logout.redirect.uris": "http://localhost:4200"
-      }
+      },
+      "protocolMappers": [
+        {
+          "id": "0adb7628-0ff6-49bf-889a-e621bb50a8c7",
+          "name": "realm_access",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-realm-role-list-mapper",
+          "config": {
+            "claim.name": "realm_access",
+            "jsonClaim": "true",
+            "idTokenClaim": "true",
+            "accessTokenClaim": "true",
+            "userinfoClaim": "true"
+          }
+        }
+      ]
     }
-  ]
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Administrador: modera gimnasios (aprobar, inactivar y editar)"
+      },
+      {
+        "name": "user",
+        "description": "Usuario común: crea gimnasios pendientes de moderación"
+      }
+    ]
+  }
 }

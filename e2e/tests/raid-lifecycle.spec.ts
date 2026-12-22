@@ -39,7 +39,7 @@ test.describe("ciclo de vida de la raid", () => {
     await selectGymByName(page, GYM);
     await fillRaidForm(page, { pokemon: BOSS_SEARCH, level: LEVEL });
 
-    await page.locator("button.publish-button").click();
+    await page.locator("button.create-button").click();
     await page.waitForURL(/\/raids/);
 
     const card = page.locator(`[aria-label="${CARD_LABEL}"]`);
@@ -47,21 +47,21 @@ test.describe("ciclo de vida de la raid", () => {
 
     // Estado inicial: initialConfirmed=1 (formulario) y el creador aún no ha
     // confirmado explícitamente (confirmedByMe=false).
-    await expect(card).toContainText("1 confirmados");
+    await expect(card).toContainText("1 de 20");
     const confirmButton = card.locator("button.confirm-button");
-    await expect(confirmButton).toContainText("Confirmar asistencia");
+    await expect(confirmButton).toHaveAttribute("aria-label", "Confirmar asistencia");
     await expect(confirmButton).toHaveAttribute("aria-pressed", "false");
 
     // Confirmar: el conteo sube a 2 y el botón pasa a "Quitar confirmación".
     await confirmButton.click();
-    await expect(card).toContainText("2 confirmados");
-    await expect(confirmButton).toContainText("Quitar confirmación");
+    await expect(card).toContainText("2 de 20");
+    await expect(confirmButton).toHaveAttribute("aria-label", "Quitar confirmación");
     await expect(confirmButton).toHaveAttribute("aria-pressed", "true");
 
     // Quitar la confirmación: el conteo vuelve a 1.
     await confirmButton.click();
-    await expect(card).toContainText("1 confirmados");
-    await expect(confirmButton).toContainText("Confirmar asistencia");
+    await expect(card).toContainText("1 de 20");
+    await expect(confirmButton).toHaveAttribute("aria-label", "Confirmar asistencia");
     await expect(confirmButton).toHaveAttribute("aria-pressed", "false");
 
     // Borrar como creador: la card se elimina de la lista (update optimista).
