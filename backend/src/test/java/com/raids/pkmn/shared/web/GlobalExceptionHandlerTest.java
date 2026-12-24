@@ -1,5 +1,6 @@
 package com.raids.pkmn.shared.web;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -8,6 +9,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration;
@@ -15,21 +20,27 @@ import org.springframework.boot.security.oauth2.client.autoconfigure.servlet.OAu
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.raids.pkmn.gym.domain.exception.InvalidGymException;
+import com.raids.pkmn.raid.adapter.in.web.RaidController;
 import com.raids.pkmn.raid.adapter.out.streaming.RaidEventStreamRegistry;
 import com.raids.pkmn.raid.application.RaidReadService;
 import com.raids.pkmn.raid.application.RaidWriteService;
-import com.raids.pkmn.raid.adapter.in.web.RaidController;
+import com.raids.pkmn.raid.domain.exception.InvalidRaidException;
 
 /**
  * Tests del contrato de forma de error de la API (change harden-backend-robustness,
  * spec {@code api-error-handling}): una excepción inesperada responde 500 con
- * mensaje genérico sin filtrar detalles internos, y las excepciones de framework
+ * mensaje genérico sin filtrar detalles internos, las excepciones de framework
  * que transportan su propio status (ruta inexistente → 404, JSON malformado → 400)
- * conservan ese status en vez de degradarse a 500.
+ * conservan ese status en vez de degradarse a 500, y los invariantes de dominio
+ * incumplidos (change add-domain-invariants-raid-gym) responden 400 con su mensaje.
  *
  * Slice {@code @WebMvcTest} con el servicio mockeado (mismo patrón que
  * {@code RaidCreateRequestValidationTest}): no necesita base de datos.
@@ -85,6 +96,45 @@ class GlobalExceptionHandlerTest {
     }
 
     /**
+     * Un invariante de dominio de raid incumplido (change
+     * add-domain-invariants-raid-gym) responde 400 con su mensaje en la forma
+     * {@code ErrorResponse}: no se degrada al 500 genérico del catch-all.
+     */
+    @Test
+    void invalidRaidDomainExceptionReturns400WithDomainMessage() throws Exception {
+        when(writeService.create(any(), anyString()))
+                .thenThrow(new InvalidRaidException("La ronda debe estar entre 1 y 6"));
+
+        mockMvc.perform(post("/api/v1/raids")
+                        .with(SecurityMockMvcRequestPostProcessors.user("test-user"))
+                        .with(principal("test-user"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRaidBody()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("La ronda debe estar entre 1 y 6"));
+    }
+
+    /**
+     * Un invariante de dominio de gimnasio incumplido responde 400 con su
+     * mensaje, igual que los errores del borde web.
+     */
+    @Test
+    void invalidGymDomainExceptionReturns400WithDomainMessage() throws Exception {
+        when(writeService.create(any(), anyString()))
+                .thenThrow(new InvalidGymException("La latitud debe estar entre -90 y 90"));
+
+        mockMvc.perform(post("/api/v1/raids")
+                        .with(SecurityMockMvcRequestPostProcessors.user("test-user"))
+                        .with(principal("test-user"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRaidBody()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("La latitud debe estar entre -90 y 90"));
+    }
+
+    /**
      * Un cuerpo JSON ilegible debe seguir respondiendo 400 (excepción de framework
      * mapeada explícitamente en el handler genérico) y no el 500 genérico.
      */
@@ -96,5 +146,40 @@ class GlobalExceptionHandlerTest {
                         .content("{json-ilegible"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
+    }
+
+    /**
+     * Principal resuelto explícitamente: en este slice el postprocessor de
+     * seguridad no resuelve el {@code Principal} del parámetro del controller y
+     * se resuelve a mano para poder recorrer el flujo completo.
+     */
+    private static RequestPostProcessor principal(String username) {
+        return request -> {
+            request.setUserPrincipal(new UsernamePasswordAuthenticationToken(username, "n/a",
+                    List.of(new SimpleGrantedAuthority("ROLE_user"))));
+            return request;
+        };
+    }
+
+    /**
+     * Cuerpo válido de creación de raid para los tests del handler: la hora se
+     * fija en el momento de la ejecución porque la ventana de publicación es
+     * relativa al reloj del servidor.
+     */
+    private static String validRaidBody() {
+        return "{\n"
+                + "  \"gymId\": \"" + UUID.randomUUID() + "\",\n"
+                + "  \"bossId\": 25,\n"
+                + "  \"bossName\": \"Dratini\",\n"
+                + "  \"bossTypes\": [\"dragon\"],\n"
+                + "  \"bossShiny\": false,\n"
+                + "  \"bossDark\": false,\n"
+                + "  \"levelId\": \"" + UUID.randomUUID() + "\",\n"
+                + "  \"gymColor\": \"yellow\",\n"
+                + "  \"weatherBoosted\": false,\n"
+                + "  \"round\": 1,\n"
+                + "  \"initialConfirmed\": 1,\n"
+                + "  \"raidTime\": \"" + OffsetDateTime.now().plusMinutes(30) + "\"\n"
+                + "}";
     }
 }

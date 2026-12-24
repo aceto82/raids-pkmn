@@ -91,7 +91,7 @@ public class RaidWriteService {
                 username,
                 command.bossId(),
                 command.bossName(),
-                String.join(",", command.bossTypes() == null ? List.of() : command.bossTypes()),
+                command.bossTypes(),
                 command.bossShiny(),
                 command.bossDark(),
                 command.levelId(),

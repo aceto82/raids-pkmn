@@ -20,7 +20,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import com.raids.pkmn.gym.domain.exception.GymDailyLimitExceededException;
 import com.raids.pkmn.gym.domain.exception.GymNotFoundException;
+import com.raids.pkmn.gym.domain.exception.InvalidGymException;
 import com.raids.pkmn.pokemon.domain.exception.PokemonNotFoundException;
+import com.raids.pkmn.raid.domain.exception.InvalidRaidException;
 import com.raids.pkmn.raid.domain.exception.InvalidRaidScheduleException;
 import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;
 import com.raids.pkmn.raid.domain.exception.RaidNotFoundException;
@@ -144,6 +146,25 @@ public class GlobalExceptionHandler {
     /** Validaciones de negocio de raids (horario y referencias inexistentes): 400. */
     @ExceptionHandler({InvalidRaidScheduleException.class, UnknownGymException.class, UnknownLevelException.class})
     public ResponseEntity<ErrorResponse> handleInvalidRaidRequest(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
+    }
+
+    /**
+     * Invariantes de dominio incumplidos al crear una raid (change
+     * add-domain-invariants-raid-gym): 400 con el mensaje del dominio, para que
+     * un caller que no pasa por la validación web reciba la misma respuesta que
+     * el borde HTTP en vez del 500 genérico.
+     */
+    @ExceptionHandler(InvalidRaidException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidRaid(InvalidRaidException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
+    }
+
+    /** Invariantes de dominio incumplidos al crear o moderar un gimnasio: 400. */
+    @ExceptionHandler(InvalidGymException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidGym(InvalidGymException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
     }

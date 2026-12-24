@@ -114,7 +114,7 @@ class RaidWriteServiceTest {
     }
 
     private Raid raid(UUID id, OffsetDateTime raidTime, String createdBy) {
-        return new Raid(id, GYM_ID, createdBy, 150, "Mewtwo", "psychic,fighting",
+        return new Raid(id, GYM_ID, createdBy, 150, "Mewtwo", List.of("psychic", "fighting"),
                 false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime, FIXED_NOW);
     }
 
