@@ -30,6 +30,13 @@ import com.raids.pkmn.gym.domain.GymStatus;
 @Component
 public class GymRepositoryAdapter implements GymRepository {
 
+    /**
+     * Carácter de escape usado en los {@code LIKE} de búsqueda: los
+     * comodines {@code %} y {@code _} del término buscado se tratan como
+     * caracteres literales.
+     */
+    private static final char LIKE_ESCAPE = '\\';
+
     private final GymJpaRepository gymJpaRepository;
 
     public GymRepositoryAdapter(GymJpaRepository gymJpaRepository) {
@@ -83,7 +90,7 @@ public class GymRepositoryAdapter implements GymRepository {
         boolean hasSearch = search != null && !search.isBlank();
         Page<Gym> result = hasSearch
                 ? gymJpaRepository.searchNearbyWithSearch(lat, lng, radiusKm,
-                        "%" + search.toLowerCase() + "%", GymStatus.ACTIVO, pageable)
+                        likePattern(search), GymStatus.ACTIVO, pageable)
                 : gymJpaRepository.searchNearby(lat, lng, radiusKm, GymStatus.ACTIVO, pageable);
         return toPage(result);
     }
@@ -131,13 +138,29 @@ public class GymRepositoryAdapter implements GymRepository {
                 predicates.add(cb.equal(root.get("city"), city));
             }
             if (search != null && !search.isBlank()) {
-                String pattern = "%" + search.toLowerCase() + "%";
+                String pattern = likePattern(search);
                 predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("name")), pattern),
-                        cb.like(cb.lower(root.get("address")), pattern)));
+                        cb.like(cb.lower(root.get("name")), pattern, LIKE_ESCAPE),
+                        cb.like(cb.lower(root.get("address")), pattern, LIKE_ESCAPE)));
             }
             return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };
+    }
+
+    /**
+     * Patrón {@code LIKE} para un término de búsqueda: convierte en
+     * literales los comodines {@code %}, {@code _} y la propia barra
+     * invertida, y lo envuelve en comodines para la búsqueda por contención.
+     * El escape de la barra invertida se hace primero para no doble-escapar
+     * los que introducen los comodines.
+     */
+    private static String likePattern(String search) {
+        String escaped = search
+                .toLowerCase()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        return "%" + escaped + "%";
     }
 
     private static GymPage<Gym> toPage(Page<Gym> result) {

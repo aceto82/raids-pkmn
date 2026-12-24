@@ -9,12 +9,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -42,6 +44,9 @@ class GymControllerTest {
 
     @Autowired
     private tools.jackson.databind.ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private static final RequestPostProcessor AUTHENTICATED =
             SecurityMockMvcRequestPostProcessors.user("test-user");
@@ -207,6 +212,69 @@ class GymControllerTest {
                         .content("{\"status\":\"ACTIVO\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVO"));
+    }
+
+    // --- búsqueda de texto: comodines como literales (change escape-gym-search-wildcards) ---
+
+    @Test
+    void searchTreatsWildcardAsLiteralInGeneralList() throws Exception {
+        insertGym("Gym %", "Calle % 1", 7.06396, -73.83995);
+        insertGym("Gym AxB", "Calle 2", 7.06396, -73.83995);
+
+        // "search=%" no devuelve todo: solo el gimnasio con % literal en nombre/dirección.
+        byte[] searchPercent = mockMvc.perform(get("/api/v1/gyms?search=%").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(contentNames(searchPercent)).containsExactly("Gym %");
+
+        // "a_b" es literal: no casa "Gym AxB".
+        byte[] searchUnderscore = mockMvc.perform(get("/api/v1/gyms?search=a_b").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(contentNames(searchUnderscore)).isEmpty();
+
+        deleteSeededGym("Gym %", 7.06396, -73.83995);
+        deleteSeededGym("Gym AxB", 7.06396, -73.83995);
+    }
+
+    @Test
+    void searchTreatsWildcardAsLiteralWithinRadius() throws Exception {
+        insertGym("Gym 100%", "Calle 100", 7.06396, -73.83995);
+
+        byte[] body = mockMvc.perform(
+                        get("/api/v1/gyms?lat=7.06396&lng=-73.83995&radiusKm=10&search=100%")
+                                .with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        assertThat(contentNames(body)).containsExactly("Gym 100%");
+        assertThat(totalElements(body)).isEqualTo(1);
+
+        deleteSeededGym("Gym 100%", 7.06396, -73.83995);
+    }
+
+    private List<String> contentNames(byte[] body) throws Exception {
+        var root = objectMapper.readTree(body);
+        List<String> names = new java.util.ArrayList<>();
+        root.path("content").forEach(node -> names.add(node.path("name").asText()));
+        return names;
+    }
+
+    private long totalElements(byte[] body) throws Exception {
+        return objectMapper.readTree(body).path("totalElements").asLong();
+    }
+
+    private void insertGym(String name, String address, double latitude, double longitude) {
+        jdbcTemplate.update(
+                "INSERT INTO gym (id, name, address, city, latitude, longitude, status) "
+                        + "VALUES (?, ?, ?, 'Barrancabermeja', ?, ?, 'ACTIVO')",
+                UUID.randomUUID(), name, address, latitude, longitude);
+    }
+
+    private void deleteSeededGym(String name, double latitude, double longitude) {
+        jdbcTemplate.update(
+                "DELETE FROM gym WHERE name = ? AND latitude = ? AND longitude = ?",
+                name, latitude, longitude);
     }
 
     private List<Double> distanceValues(byte[] body) throws Exception {
