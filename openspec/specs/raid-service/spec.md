@@ -83,6 +83,13 @@ El sistema SHALL exponer un endpoint autenticado que devuelva las raids activas 
 - **WHEN** un usuario autenticado consulta el listado de raids activas con un `size` mayor que el tope máximo compartido de la API
 - **THEN** la respuesta devuelve como máximo el tope de elementos por página
 
+### Requirement: Rechazar size cero en el listado de raids activas
+El sistema SHALL rechazar con HTTP 400 y un mensaje de error descriptivo toda consulta al listado de raids activas con `size=0`, sin procesar la petición ni devolver metadatos de paginación inconsistentes.
+
+#### Scenario: size cero rechazado
+- **WHEN** un usuario autenticado consulta el listado de raids activas con `size=0`
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la petición no se procesa
+
 ### Requirement: Ciclo de vida de la raid
 El sistema SHALL considerar activa una raid hasta 20 minutos después de su hora establecida y SHALL eliminar de la base de datos, junto con sus confirmaciones, toda raid cuya hora establecida haya ocurrido hace más de 24 horas.
 
