@@ -26,7 +26,7 @@ El sistema SHALL requiere que todos los endpoints del gym-service sean accedidos
 - **THEN** the system SHALL respond with HTTP 200 and gym details.
 
 ### Requirement: Listar gimnasios con filtrado por ciudad y búsqueda de texto
-El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de gimnasios, con filtrado opcional por ciudad y búsqueda opcional de texto sobre nombre y dirección (sin distinguir mayúsculas). Ambos parámetros SHALL ser combinables. El tamaño de página SHALL tener un tope máximo de 100 elementos: un `size` mayor se recorta al tope y la respuesta refleja el tamaño efectivo. Los parámetros de paginación inválidos (`page` o `size` negativos) SHALL rechazarse con HTTP 400 y un mensaje de error descriptivo.
+El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de gimnasios, con filtrado opcional por ciudad y búsqueda opcional de texto sobre nombre y dirección (sin distinguir mayúsculas), combinables entre sí. El tamaño de página SHALL tener un tope máximo de 100 elementos (un `size` mayor se recorta al tope y la respuesta refleja el tamaño efectivo). Los parámetros de paginación inválidos (`page` negativo o `size` menor que 1) SHALL rechazarse con HTTP 400 y un mensaje de error descriptivo.
 
 #### Scenario: Listar todos los gimnasios
 - **WHEN** un usuario realiza GET `/api/v1/gyms?page=0&size=20`
@@ -53,7 +53,7 @@ El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de gimn
 - **THEN** la respuesta es HTTP 200 con como máximo 100 elementos y los metadatos reflejan el tamaño de página efectivo (100)
 
 #### Scenario: Parámetros de paginación inválidos
-- **WHEN** un usuario realiza GET `/api/v1/gyms?page=-1` o GET `/api/v1/gyms?size=-5`
+- **WHEN** un usuario realiza GET `/api/v1/gyms?page=-1` o GET `/api/v1/gyms?size=-5` o GET `/api/v1/gyms?size=0`
 - **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la petición no se procesa
 
 ### Requirement: Obtener detalle de un gimnasio
