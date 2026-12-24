@@ -140,7 +140,7 @@ class RaidControllerTest {
 
     private Raid saveRaidDirectly(OffsetDateTime raidTime, String createdBy) {
         return raidRepository.save(new Raid(UUID.randomUUID(), gymId(), createdBy, 150, "Mewtwo",
-                "psychic,fighting", false, true, levelId(), "yellow", false, 1, 2,
+                List.of("psychic", "fighting"), false, true, levelId(), "yellow", false, 1, 2,
                 raidTime, OffsetDateTime.now()));
     }
 

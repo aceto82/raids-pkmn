@@ -150,7 +150,7 @@ class RaidEventStreamRegistryTest {
     private static RaidDetailView detail() {
         UUID raidId = UUID.randomUUID();
         Raid raid = new Raid(raidId, UUID.randomUUID(), "ana", 150, "Mewtwo",
-                "psychic,fighting", false, true, UUID.randomUUID(), "yellow", false, 1, 2,
+                List.of("psychic", "fighting"), false, true, UUID.randomUUID(), "yellow", false, 1, 2,
                 OffsetDateTime.now().plusHours(1), OffsetDateTime.now());
         return new RaidDetailView(raid, null, null,
                 new PokemonView("https://sprite/front.png", "https://sprite/shiny.png"),

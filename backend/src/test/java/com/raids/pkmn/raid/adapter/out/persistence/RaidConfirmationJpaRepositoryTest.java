@@ -3,6 +3,7 @@ package com.raids.pkmn.raid.adapter.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -56,7 +57,7 @@ class RaidConfirmationJpaRepositoryTest {
         UUID gymId = gymRepository.findAll().get(0).getId();
         UUID levelId = levelRepository.findAll().get(0).getId();
         Raid raid = raidRepository.save(new Raid(UUID.randomUUID(), gymId, "owner", 150, "Mewtwo",
-                "psychic,fighting", false, true, levelId, "yellow", false, 1, 2,
+                List.of("psychic", "fighting"), false, true, levelId, "yellow", false, 1, 2,
                 OffsetDateTime.now().plusHours(1), OffsetDateTime.now()));
 
         int first = confirmationRepository.insertIfAbsent(raid.getId(), "ana", OffsetDateTime.now());

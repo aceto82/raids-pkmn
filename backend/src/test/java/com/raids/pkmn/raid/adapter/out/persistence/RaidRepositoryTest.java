@@ -60,7 +60,7 @@ class RaidRepositoryTest {
     }
 
     private Raid raid(String raidTimeIso) {
-        return new Raid(UUID.randomUUID(), gymId, "creator", 150, "Mewtwo", "psychic,fighting",
+        return new Raid(UUID.randomUUID(), gymId, "creator", 150, "Mewtwo", List.of("psychic", "fighting"),
                 false, true, levelId, "yellow", false, 1, 3,
                 OffsetDateTime.parse(raidTimeIso), OffsetDateTime.now());
     }
@@ -109,7 +109,7 @@ class RaidRepositoryTest {
                 .getId();
         Raid ofGivenGym = raidRepository.save(raid(now.plusMinutes(30).toString()));
         Raid ofOtherGym = raidRepository.save(new Raid(UUID.randomUUID(), otherGymId, "creator", 150,
-                "Mewtwo", "psychic,fighting", false, true, levelId, "yellow", false, 1, 3,
+                "Mewtwo", List.of("psychic", "fighting"), false, true, levelId, "yellow", false, 1, 3,
                 now.plusMinutes(30), OffsetDateTime.now()));
         Raid expired = raidRepository.save(raid(now.minusMinutes(21).toString()));
 

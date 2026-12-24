@@ -1,12 +1,18 @@
 package com.raids.pkmn.raid.domain;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+
+import com.raids.pkmn.raid.domain.exception.InvalidRaidException;
 
 /**
  * Entidad JPA de una raid convocada (change add-raid-persistence-and-realtime).
@@ -73,15 +79,54 @@ public class Raid {
         // Requerido por JPA.
     }
 
-    public Raid(UUID id, UUID gymId, String createdBy, int bossId, String bossName, String bossTypes,
+    /** Máximo de tipos de jefe admitidos (espeja {@code @Size(max = 2)} del borde web). */
+    private static final int MAX_BOSS_TYPES = 2;
+
+    /** Longitud máxima del CSV de tipos (espeja {@code VARCHAR(100)} de persistencia). */
+    private static final int MAX_BOSS_TYPES_CSV_LENGTH = 100;
+
+    public Raid(UUID id, UUID gymId, String createdBy, int bossId, String bossName, List<String> bossTypes,
                 boolean bossShiny, boolean bossDark, UUID levelId, String gymColor, boolean weatherBoosted,
                 int round, int initialConfirmed, OffsetDateTime raidTime, OffsetDateTime createdAt) {
+        requireId(id, "El identificador de la raid es obligatorio");
+        requireId(gymId, "El gimnasio de la raid es obligatorio");
+        requireId(levelId, "El nivel de la raid es obligatorio");
+        if (isBlank(createdBy)) {
+            throw new InvalidRaidException("El usuario que publica la raid es obligatorio");
+        }
+        if (createdBy.length() > 255) {
+            throw new InvalidRaidException("El usuario que publica la raid no puede superar 255 caracteres");
+        }
+        if (bossId <= 0) {
+            throw new InvalidRaidException("El identificador del jefe debe ser positivo");
+        }
+        if (isBlank(bossName)) {
+            throw new InvalidRaidException("El nombre del jefe es obligatorio");
+        }
+        if (bossName.trim().length() > 255) {
+            throw new InvalidRaidException("El nombre del jefe no puede superar 255 caracteres");
+        }
+        if (!GymColors.isAllowed(gymColor)) {
+            throw new InvalidRaidException("El color del gimnasio debe ser blue, red, yellow o white");
+        }
+        if (round < 1 || round > 6) {
+            throw new InvalidRaidException("La ronda debe estar entre 1 y 6");
+        }
+        if (initialConfirmed < 1 || initialConfirmed > 20) {
+            throw new InvalidRaidException("Los confirmados iniciales deben estar entre 1 y 20");
+        }
+        if (raidTime == null) {
+            throw new InvalidRaidException("La hora de la raid es obligatoria");
+        }
+        if (createdAt == null) {
+            throw new InvalidRaidException("La fecha de creación de la raid es obligatoria");
+        }
         this.id = id;
         this.gymId = gymId;
-        this.createdBy = createdBy;
+        this.createdBy = createdBy.trim();
         this.bossId = bossId;
-        this.bossName = bossName;
-        this.bossTypes = bossTypes;
+        this.bossName = bossName.trim();
+        this.bossTypes = normalizeBossTypes(bossTypes);
         this.bossShiny = bossShiny;
         this.bossDark = bossDark;
         this.levelId = levelId;
@@ -91,6 +136,57 @@ public class Raid {
         this.initialConfirmed = initialConfirmed;
         this.raidTime = raidTime;
         this.createdAt = createdAt;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static void requireId(UUID value, String message) {
+        if (value == null) {
+            throw new InvalidRaidException(message);
+        }
+    }
+
+    /**
+     * Normaliza los tipos del jefe a su forma CSV persistida: recorta espacios,
+     * descarta duplicados preservando el orden y rechaza elementos nulos, en
+     * blanco, con comas, más de {@value #MAX_BOSS_TYPES} tipos o un CSV que
+     * supere {@value #MAX_BOSS_TYPES_CSV_LENGTH} caracteres.
+     */
+    private static String normalizeBossTypes(List<String> bossTypes) {
+        if (bossTypes == null || bossTypes.isEmpty()) {
+            return "";
+        }
+        Set<String> normalized = new LinkedHashSet<>();
+        for (String raw : bossTypes) {
+            if (isBlank(raw)) {
+                throw new InvalidRaidException("Los tipos del jefe no pueden estar en blanco");
+            }
+            String type = raw.trim();
+            if (type.contains(",")) {
+                throw new InvalidRaidException("Los tipos del jefe no pueden contener comas");
+            }
+            normalized.add(type);
+        }
+        if (normalized.size() > MAX_BOSS_TYPES) {
+            throw new InvalidRaidException("La raid admite como máximo 2 tipos de jefe");
+        }
+        List<String> types = new ArrayList<>(normalized);
+        String csv = String.join(",", types);
+        if (csv.length() > MAX_BOSS_TYPES_CSV_LENGTH) {
+            throw new InvalidRaidException("Los tipos del jefe no pueden superar 100 caracteres");
+        }
+        return csv;
+    }
+
+    /** Colores de gimnasio del juego admitidos (espeja el patrón del borde web). */
+    private static final class GymColors {
+        private static final Set<String> ALLOWED = Set.of("blue", "red", "yellow", "white");
+
+        private static boolean isAllowed(String color) {
+            return color != null && ALLOWED.contains(color);
+        }
     }
 
     public UUID getId() {
