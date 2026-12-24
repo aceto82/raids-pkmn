@@ -233,7 +233,10 @@ opcionales all-or-nothing. Con los tres presentes, SHALL limitar la respuesta a 
 raids activas cuyo gimnasio esté a distancia Haversine <= `radiusKm` km del punto,
 ordenadas por cercanía y paginadas sobre ese subconjunto, con `distanceKm` (1 decimal)
 en cada raid. `radiusKm` SHALL aceptar solo 10, 25, 40 y 55. Con filtro activo, `city`
-SHALL ignorarse. Sin ellos, el listado SHALL comportarse como antes.
+SHALL ignorarse. Sin ellos, el listado SHALL comportarse como antes. Las raids cuyo
+gimnasio ya no se resuelve como activo durante la consulta SHALL excluirse del
+resultado en lugar de provocar un error, y los metadatos de paginación SHALL
+reflejar solo el subconjunto restante.
 
 #### Scenario: Filtrar raids por radio
 - **WHEN** un usuario autenticado consulta las raids activas con
@@ -273,6 +276,14 @@ SHALL ignorarse. Sin ellos, el listado SHALL comportarse como antes.
 - **WHEN** un cliente no autenticado consulta las raids activas con parámetros de
   distancia
 - **THEN** la respuesta es HTTP 401 Unauthorized
+
+#### Scenario: Gimnasio desactivado durante la consulta
+- **WHEN** un usuario autenticado consulta las raids activas por cercanía y un
+  gimnasio deja de resolverse como activo entre la resolución de gimnasios del
+  radio y la resolución de sus datos
+- **THEN** la respuesta es HTTP 200, excluye las raids de ese gimnasio, incluye el
+  resto ordenadas por cercanía y los metadatos de paginación reflejan solo el
+  subconjunto restante
 
 ### Requirement: Crear raid solo en gimnasios ACTIVO
 El sistema SHALL crear una raid únicamente sobre un gimnasio con estado `ACTIVO`. Un gimnasio `PENDIENTE` o `INACTIVO` SHALL rechazarse de la misma forma que un gimnasio inexistente.
