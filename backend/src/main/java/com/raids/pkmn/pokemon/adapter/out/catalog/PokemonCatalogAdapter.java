@@ -70,6 +70,6 @@ public class PokemonCatalogAdapter implements PokemonCatalog {
     }
 
     private static int totalPages(int totalElements, int size) {
-        return size == 0 ? 0 : (int) Math.ceil((double) totalElements / size);
+        return (int) Math.ceil((double) totalElements / size);
     }
 }

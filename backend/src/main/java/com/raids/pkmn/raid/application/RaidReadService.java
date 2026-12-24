@@ -143,7 +143,7 @@ public class RaidReadService {
                         .thenComparing(Raid::getId))
                 .toList();
         long totalElements = sorted.size();
-        int totalPages = size == 0 ? 0 : (int) Math.ceil((double) totalElements / size);
+        int totalPages = (int) Math.ceil((double) totalElements / size);
         int from = Math.min(page * size, sorted.size());
         int to = Math.min(from + size, sorted.size());
         List<RaidDetailView> content = toDetailViews(sorted.subList(from, to), username, distanceKmByRaid);

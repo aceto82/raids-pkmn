@@ -72,6 +72,13 @@ class PokemonControllerTest {
     }
 
     @Test
+    void listPokemonsWithZeroSizeReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/pokemons?size=0").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
     void listPokemonsWithOversizedSizeIsClampedToMax() throws Exception {
         mockMvc.perform(get("/api/v1/pokemons?size=1000000").with(AUTHENTICATED))
                 .andExpect(status().isOk())
