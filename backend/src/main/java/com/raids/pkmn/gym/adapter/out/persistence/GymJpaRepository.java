@@ -78,9 +78,11 @@ public interface GymJpaRepository extends JpaRepository<Gym, UUID>, JpaSpecifica
     /**
      * Como {@link #searchNearby}, restringido además a nombre o dirección que
      * coincidan con el patrón {@code searchPattern} (case-insensitive).
+     * {@code searchPattern} ya viene escapado por el adapter; el carácter de
+     * escape se declara explícitamente con {@code ESCAPE '\'}.
      */
     @Query("select g from Gym g where " + HAVERSINE_KM + " <= :radiusKm and g.status = :status"
-            + " and (lower(g.name) like :searchPattern or lower(g.address) like :searchPattern)"
+            + " and (lower(g.name) like :searchPattern escape '\\' or lower(g.address) like :searchPattern escape '\\')"
             + " order by " + HAVERSINE_KM + " asc")
     Page<Gym> searchNearbyWithSearch(@Param("lat") double lat, @Param("lng") double lng,
                                      @Param("radiusKm") int radiusKm,

@@ -186,6 +186,42 @@ class GymRepositoryAdapterTest {
     }
 
     @Test
+    void searchNearbyEscapesPercentAsLiteral() {
+        Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        when(gymJpaRepository.searchNearbyWithSearch(7.06, -73.85, 25, "%100\\%%",
+                GymStatus.ACTIVO, PAGE)).thenReturn(expected);
+
+        adapter.searchNearby(7.06, -73.85, 25, "100%", 0, 20);
+
+        verify(gymJpaRepository).searchNearbyWithSearch(7.06, -73.85, 25, "%100\\%%",
+                GymStatus.ACTIVO, PAGE);
+    }
+
+    @Test
+    void searchNearbyEscapesUnderscoreAsLiteral() {
+        Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        when(gymJpaRepository.searchNearbyWithSearch(7.06, -73.85, 25, "%a\\_b%",
+                GymStatus.ACTIVO, PAGE)).thenReturn(expected);
+
+        adapter.searchNearby(7.06, -73.85, 25, "a_b", 0, 20);
+
+        verify(gymJpaRepository).searchNearbyWithSearch(7.06, -73.85, 25, "%a\\_b%",
+                GymStatus.ACTIVO, PAGE);
+    }
+
+    @Test
+    void searchNearbyEscapesBackslashBeforeWildcards() {
+        Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        when(gymJpaRepository.searchNearbyWithSearch(7.06, -73.85, 25, "%a\\\\b%",
+                GymStatus.ACTIVO, PAGE)).thenReturn(expected);
+
+        adapter.searchNearby(7.06, -73.85, 25, "a\\b", 0, 20);
+
+        verify(gymJpaRepository).searchNearbyWithSearch(7.06, -73.85, 25, "%a\\\\b%",
+                GymStatus.ACTIVO, PAGE);
+    }
+
+    @Test
     void searchNearbyWithBlankSearchTermUsesPlainNearbyQuery() {
         Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
         when(gymJpaRepository.searchNearby(7.06, -73.85, 40, GymStatus.ACTIVO, PAGE)).thenReturn(expected);
