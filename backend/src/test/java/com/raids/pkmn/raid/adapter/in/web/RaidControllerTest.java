@@ -100,13 +100,36 @@ class RaidControllerTest {
         return gymRepository.findAll().get(0).getId();
     }
 
+    /** Identificador de un nivel sembrado como activo por Flyway. */
     private UUID levelId() {
-        return levelRepository.findAll().get(0).getId();
+        return levelRepository.findByStatusOrderByOrderAsc("A").stream()
+                .findFirst()
+                .map(level -> level.getId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "El seed de Flyway debe contener al menos un nivel activo"));
+    }
+
+    /**
+     * Identificador de un nivel sembrado como inactivo por Flyway (change
+     * align-level-directory-with-read-service): debe tratarse como inexistente
+     * al crear una raid.
+     */
+    private UUID inactiveLevelId() {
+        return levelRepository.findByStatusOrderByOrderAsc("I").stream()
+                .findFirst()
+                .map(level -> level.getId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "El seed de Flyway debe contener al menos un nivel inactivo"));
     }
 
     private RaidCreateRequest validRequest(OffsetDateTime raidTime) {
         return new RaidCreateRequest(gymId(), 150, "Mewtwo", List.of("psychic", "fighting"),
                 false, true, levelId(), "yellow", false, 1, 2, raidTime);
+    }
+
+    private RaidCreateRequest validRequestWithLevel(UUID levelId, OffsetDateTime raidTime) {
+        return new RaidCreateRequest(gymId(), 150, "Mewtwo", List.of("psychic", "fighting"),
+                false, true, levelId, "yellow", false, 1, 2, raidTime);
     }
 
     private String json(Object body) throws Exception {
@@ -257,6 +280,32 @@ class RaidControllerTest {
                         .content(json(request)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(containsString("nivel")));
+    }
+
+    @Test
+    void createWithInactiveLevelReturnsBadRequestAndDoesNotPersist() throws Exception {
+        RaidCreateRequest request = validRequestWithLevel(
+                inactiveLevelId(), OffsetDateTime.now().plusHours(1));
+
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("nivel")));
+
+        assertThat(raidRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void createWithActiveLevelReturnsCreated() throws Exception {
+        RaidCreateRequest request = validRequestWithLevel(
+                levelId(), OffsetDateTime.now().plusHours(1));
+
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.level.id").value(levelId().toString()));
     }
 
     @Test

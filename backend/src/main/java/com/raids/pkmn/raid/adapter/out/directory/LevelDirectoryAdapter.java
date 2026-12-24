@@ -8,44 +8,52 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
-import com.raids.pkmn.level.adapter.out.persistence.LevelJpaRepository;
-import com.raids.pkmn.level.domain.Level;
+import com.raids.pkmn.level.application.LevelReadService;
 import com.raids.pkmn.raid.application.port.out.LevelDirectory;
-import com.raids.pkmn.raid.application.port.out.LevelView;
 
 /**
- * Adapter de {@link LevelDirectory} sobre el repositorio Spring Data del feature
- * {@code level} (change decouple-raid-service). Única clase del feature {@code raid}
- * que conoce el repositorio JPA de niveles y la entidad {@code Level}: concentra el
- * acoplamiento hacia {@code level} y mapea entidad → {@link LevelView} sin lógica
- * adicional.
+ * Adapter de {@link LevelDirectory} sobre la aplicación del catálogo de
+ * niveles (change align-level-directory-with-read-service). Única clase del
+ * feature {@code raid} que conoce {@code level}: concentra el acoplamiento
+ * hacia {@code level}, delega en {@link LevelReadService} (nunca en el
+ * repositorio JPA ni en la entidad {@code Level}) y traduce la {@link LevelView}
+ * de {@code level} a la {@link com.raids.pkmn.raid.application.port.out.LevelView}
+ * propia de {@code raid}. Solo resuelve niveles con estado activo.
  */
 @Component
 public class LevelDirectoryAdapter implements LevelDirectory {
 
-    private final LevelJpaRepository levelRepository;
+    private final LevelReadService levelReadService;
 
-    public LevelDirectoryAdapter(LevelJpaRepository levelRepository) {
-        this.levelRepository = levelRepository;
+    public LevelDirectoryAdapter(LevelReadService levelReadService) {
+        this.levelReadService = levelReadService;
     }
 
     @Override
     public boolean exists(UUID levelId) {
-        return levelRepository.existsById(levelId);
+        return levelReadService.exists(levelId);
     }
 
     @Override
-    public Optional<LevelView> findById(UUID levelId) {
-        return levelRepository.findById(levelId).map(LevelDirectoryAdapter::toView);
+    public Optional<com.raids.pkmn.raid.application.port.out.LevelView> findById(UUID levelId) {
+        return levelReadService.findById(levelId).map(LevelDirectoryAdapter::toView);
     }
 
     @Override
-    public Map<UUID, LevelView> findAllByIds(Collection<UUID> levelIds) {
-        return levelRepository.findAllById(levelIds).stream()
-                .collect(Collectors.toMap(Level::getId, LevelDirectoryAdapter::toView));
+    public Map<UUID, com.raids.pkmn.raid.application.port.out.LevelView> findAllByIds(
+            Collection<UUID> levelIds) {
+        return levelReadService.findAllByIds(levelIds).entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> toView(entry.getValue())));
     }
 
-    private static LevelView toView(Level level) {
-        return new LevelView(level.getId(), level.getDescription(), level.getIcon(), level.getStatus());
+
+    /**
+     * Traduce la view del catálogo ({@code level}) a la view del puerto
+     * ({@code raid}) campo a campo.
+     */
+    private static com.raids.pkmn.raid.application.port.out.LevelView toView(
+            com.raids.pkmn.level.application.LevelView level) {
+        return new com.raids.pkmn.raid.application.port.out.LevelView(
+                level.id(), level.description(), level.icon(), level.status());
     }
 }
