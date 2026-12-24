@@ -2,7 +2,6 @@ package com.raids.pkmn.raid.application;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -208,17 +207,8 @@ public class RaidWriteService {
         PokemonView pokemon = pokemonDirectory.findById(raid.getBossId()).orElse(null);
         int confirmedCount = (int) (raid.getInitialConfirmed() + confirmationRepository.countByRaidId(raid.getId()));
         boolean confirmedByMe = confirmationRepository.existsByRaidIdAndUsername(raid.getId(), username);
-        return new RaidDetailView(raid, gym, level, pokemon, splitTypes(raid.getBossTypes()),
+        return new RaidDetailView(raid, gym, level, pokemon, raid.getBossTypes(),
                 confirmedCount, confirmedByMe, raid.canBeDeletedBy(username), null);
     }
 
-    private List<String> splitTypes(String bossTypes) {
-        if (bossTypes == null || bossTypes.isBlank()) {
-            return List.of();
-        }
-        return Arrays.stream(bossTypes.split(","))
-                .map(String::trim)
-                .filter(type -> !type.isEmpty())
-                .toList();
-    }
 }

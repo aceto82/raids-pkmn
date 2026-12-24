@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.raids.pkmn.raid.domain.Raid;
+import com.raids.pkmn.shared.pagination.Page;
 
 /**
  * Puerto de salida de la aplicación hacia la persistencia de raids: capacidad
@@ -32,14 +33,14 @@ public interface RaidRepository {
      * Raids cuya hora establecida es posterior a {@code cutoff}, paginadas y
      * ordenadas por hora ascendente (empate por id), para el listado de activas.
      */
-    RaidPage<Raid> findByRaidTimeAfter(OffsetDateTime cutoff, int page, int size);
+    Page<Raid> findByRaidTimeAfter(OffsetDateTime cutoff, int page, int size);
 
     /**
      * Como {@link #findByRaidTimeAfter}, restringido a los gimnasios dados: el
      * filtrado se aplica antes de paginar, de modo que los metadatos reflejen
      * únicamente el subconjunto filtrado.
      */
-    RaidPage<Raid> findByRaidTimeAfterAndGymIdIn(OffsetDateTime cutoff, Collection<UUID> gymIds,
+    Page<Raid> findByRaidTimeAfterAndGymIdIn(OffsetDateTime cutoff, Collection<UUID> gymIds,
                                                  int page, int size);
 
     /**

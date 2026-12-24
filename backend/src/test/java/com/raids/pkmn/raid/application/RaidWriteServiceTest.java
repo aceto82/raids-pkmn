@@ -47,7 +47,7 @@ import com.raids.pkmn.raid.application.port.out.LevelView;
 import com.raids.pkmn.raid.application.port.out.PokemonDirectory;
 import com.raids.pkmn.raid.application.port.out.PokemonView;
 import com.raids.pkmn.raid.application.port.out.RaidEventPublisher;
-import com.raids.pkmn.raid.application.port.out.RaidPage;
+import com.raids.pkmn.shared.pagination.Page;
 import com.raids.pkmn.raid.adapter.in.web.RaidPageResponse;
 import com.raids.pkmn.raid.adapter.in.web.RaidResponse;
 

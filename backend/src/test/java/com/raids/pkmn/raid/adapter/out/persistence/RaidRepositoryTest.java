@@ -74,7 +74,7 @@ class RaidRepositoryTest {
         assertThat(found.getCreatedBy()).isEqualTo("creator");
         assertThat(found.getBossId()).isEqualTo(150);
         assertThat(found.getBossName()).isEqualTo("Mewtwo");
-        assertThat(found.getBossTypes()).isEqualTo("psychic,fighting");
+        assertThat(found.getBossTypes()).containsExactly("psychic", "fighting");
         assertThat(found.isBossDark()).isTrue();
         assertThat(found.isBossShiny()).isFalse();
         assertThat(found.getLevelId()).isEqualTo(levelId);

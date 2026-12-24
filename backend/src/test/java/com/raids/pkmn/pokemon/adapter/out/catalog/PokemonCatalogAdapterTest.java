@@ -10,7 +10,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.raids.pkmn.pokemon.application.port.out.PokemonPage;
+import com.raids.pkmn.shared.pagination.Page;
 import com.raids.pkmn.pokemon.domain.Pokemon;
 import com.raids.pkmn.pokemon.domain.PokemonSprites;
 
@@ -43,7 +43,7 @@ class PokemonCatalogAdapterTest {
 
     @Test
     void findAllReturnsAllItems() {
-        PokemonPage<Pokemon> result = repository.findAll(0, 10);
+        Page<Pokemon> result = repository.findAll(0, 10);
 
         assertThat(result.content()).hasSize(4);
         assertThat(result.totalElements()).isEqualTo(4);
@@ -52,7 +52,7 @@ class PokemonCatalogAdapterTest {
 
     @Test
     void findAllBySearchIsCaseInsensitive() {
-        PokemonPage<Pokemon> result = repository.findAllBySearch("chari", 0, 10);
+        Page<Pokemon> result = repository.findAllBySearch("chari", 0, 10);
 
         assertThat(result.content()).hasSize(1);
         assertThat(result.content().get(0).name()).isEqualTo("Charizard");
@@ -60,7 +60,7 @@ class PokemonCatalogAdapterTest {
 
     @Test
     void findAllBySearchMatchesPartialNames() {
-        PokemonPage<Pokemon> result = repository.findAllBySearch("MEW", 0, 10);
+        Page<Pokemon> result = repository.findAllBySearch("MEW", 0, 10);
 
         assertThat(result.content()).hasSize(2);
         assertThat(result.content()).allSatisfy(pokemon ->
@@ -69,7 +69,7 @@ class PokemonCatalogAdapterTest {
 
     @Test
     void findAllBySearchReturnsEmptyWhenNoMatch() {
-        PokemonPage<Pokemon> result = repository.findAllBySearch("xxxxnoexiste", 0, 10);
+        Page<Pokemon> result = repository.findAllBySearch("xxxxnoexiste", 0, 10);
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isEqualTo(0);
@@ -113,7 +113,7 @@ class PokemonCatalogAdapterTest {
 
     @Test
     void findAllPaginatesResults() {
-        PokemonPage<Pokemon> result = repository.findAll(1, 2);
+        Page<Pokemon> result = repository.findAll(1, 2);
 
         assertThat(result.content()).hasSize(2);
         assertThat(result.totalElements()).isEqualTo(4);

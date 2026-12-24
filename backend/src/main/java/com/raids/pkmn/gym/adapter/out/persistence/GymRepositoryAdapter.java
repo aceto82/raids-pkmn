@@ -8,17 +8,16 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import com.raids.pkmn.gym.application.GymPage;
 import com.raids.pkmn.gym.application.port.out.GymRepository;
 import com.raids.pkmn.gym.domain.Gym;
 import com.raids.pkmn.gym.domain.GymStatus;
+import com.raids.pkmn.shared.pagination.Page;
 
 /**
  * Adapter de {@link GymRepository} sobre el repositorio Spring Data
@@ -26,7 +25,7 @@ import com.raids.pkmn.gym.domain.GymStatus;
  * para gimnasios. Dueño del dispatch de filtros y del {@link Specification}
  * de búsqueda (ciudad exacta + texto case-insensitive sobre nombre y
  * dirección, combinables), y traduce la paginación de Spring Data a
- * {@link GymPage}.
+ * {@link Page}.
  */
 @Component
 public class GymRepositoryAdapter implements GymRepository {
@@ -47,7 +46,7 @@ public class GymRepositoryAdapter implements GymRepository {
     }
 
     @Override
-    public GymPage<Gym> search(String city, String search, int page, int size) {
+    public Page<Gym> search(String city, String search, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         boolean hasCity = city != null && !city.isBlank();
         boolean hasSearch = search != null && !search.isBlank();
@@ -88,10 +87,10 @@ public class GymRepositoryAdapter implements GymRepository {
     }
 
     @Override
-    public GymPage<Gym> searchNearby(double lat, double lng, int radiusKm, String search, int page, int size) {
+    public Page<Gym> searchNearby(double lat, double lng, int radiusKm, String search, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         boolean hasSearch = search != null && !search.isBlank();
-        Page<Gym> result = hasSearch
+        org.springframework.data.domain.Page<Gym> result = hasSearch
                 ? gymJpaRepository.searchNearbyWithSearch(lat, lng, radiusKm,
                         likePattern(search), GymStatus.ACTIVO, pageable)
                 : gymJpaRepository.searchNearby(lat, lng, radiusKm, GymStatus.ACTIVO, pageable);
@@ -178,8 +177,8 @@ public class GymRepositoryAdapter implements GymRepository {
         return "%" + escaped + "%";
     }
 
-    private static GymPage<Gym> toPage(Page<Gym> result) {
-        return new GymPage<>(result.getContent(), result.getNumber(), result.getSize(),
+    private static Page<Gym> toPage(org.springframework.data.domain.Page<Gym> result) {
+        return Page.of(result.getContent(), result.getNumber(), result.getSize(),
                 result.getTotalElements(), result.getTotalPages());
     }
 }
