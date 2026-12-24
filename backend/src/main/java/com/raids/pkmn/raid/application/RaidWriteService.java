@@ -1,5 +1,6 @@
 package com.raids.pkmn.raid.application;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -43,19 +44,22 @@ public class RaidWriteService {
     private final LevelDirectory levelDirectory;
     private final PokemonDirectory pokemonDirectory;
     private final RaidEventPublisher eventPublisher;
+    private final Clock clock;
 
     public RaidWriteService(RaidRepository raidRepository,
                             RaidConfirmationRepository confirmationRepository,
                             GymDirectory gymDirectory,
                             LevelDirectory levelDirectory,
                             PokemonDirectory pokemonDirectory,
-                            RaidEventPublisher eventPublisher) {
+                            RaidEventPublisher eventPublisher,
+                            Clock clock) {
         this.raidRepository = raidRepository;
         this.confirmationRepository = confirmationRepository;
         this.gymDirectory = gymDirectory;
         this.levelDirectory = levelDirectory;
         this.pokemonDirectory = pokemonDirectory;
         this.eventPublisher = eventPublisher;
+        this.clock = clock;
     }
 
     /**
@@ -66,7 +70,7 @@ public class RaidWriteService {
      */
     @Transactional
     public RaidDetailView create(RaidCreateCommand command, String username) {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(clock);
         RaidSchedule.validatePublication(command.raidTime(), now);
         if (!gymDirectory.exists(command.gymId())) {
             throw new UnknownGymException();
@@ -120,7 +124,7 @@ public class RaidWriteService {
         Raid raid = requireActiveRaid(raidId);
         int inserted;
         try {
-            inserted = confirmationRepository.insertIfAbsent(raidId, username, OffsetDateTime.now());
+            inserted = confirmationRepository.insertIfAbsent(raidId, username, OffsetDateTime.now(clock));
         } catch (DataIntegrityViolationException ex) {
             // La única violación de integridad posible en esta sentencia es la FK
             // de raid_id (la raid fue borrada a mitad de vuelo): el conflicto de PK
@@ -173,7 +177,7 @@ public class RaidWriteService {
      */
     @Transactional
     public int cleanupExpired() {
-        OffsetDateTime cutoff = OffsetDateTime.now().minus(RaidSchedule.RETENTION);
+        OffsetDateTime cutoff = OffsetDateTime.now(clock).minus(RaidSchedule.RETENTION);
         List<UUID> expiredIds = raidRepository.findByRaidTimeBefore(cutoff).stream()
                 .map(Raid::getId)
                 .toList();
@@ -188,7 +192,7 @@ public class RaidWriteService {
     private Raid requireActiveRaid(UUID raidId) {
         Raid raid = raidRepository.findById(raidId)
                 .orElseThrow(() -> new RaidNotFoundException(raidId));
-        if (!raid.isActive(OffsetDateTime.now())) {
+        if (!raid.isActive(OffsetDateTime.now(clock))) {
             throw new RaidNotFoundException("La raid no está activa o no existe");
         }
         return raid;

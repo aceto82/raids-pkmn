@@ -1,5 +1,6 @@
 package com.raids.pkmn.raid.application;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -39,17 +40,20 @@ public class RaidReadService {
     private final GymDirectory gymDirectory;
     private final LevelDirectory levelDirectory;
     private final PokemonDirectory pokemonDirectory;
+    private final Clock clock;
 
     public RaidReadService(RaidRepository raidRepository,
                            RaidConfirmationRepository confirmationRepository,
                            GymDirectory gymDirectory,
                            LevelDirectory levelDirectory,
-                           PokemonDirectory pokemonDirectory) {
+                           PokemonDirectory pokemonDirectory,
+                           Clock clock) {
         this.raidRepository = raidRepository;
         this.confirmationRepository = confirmationRepository;
         this.gymDirectory = gymDirectory;
         this.levelDirectory = levelDirectory;
         this.pokemonDirectory = pokemonDirectory;
+        this.clock = clock;
     }
 
     /**
@@ -71,7 +75,7 @@ public class RaidReadService {
      */
     @Transactional(readOnly = true)
     public RaidPage<RaidDetailView> listActive(String username, String city, int page, int size) {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(clock);
         OffsetDateTime cutoff = now.minus(RaidSchedule.ACTIVE_WINDOW);
         RaidPage<Raid> raids;
         if (city == null || city.isBlank()) {
@@ -108,7 +112,7 @@ public class RaidReadService {
     @Transactional(readOnly = true)
     public RaidPage<RaidDetailView> listActiveNearby(String username, double lat, double lng,
                                                      int radiusKm, int page, int size) {
-        OffsetDateTime cutoff = OffsetDateTime.now().minus(RaidSchedule.ACTIVE_WINDOW);
+        OffsetDateTime cutoff = OffsetDateTime.now(clock).minus(RaidSchedule.ACTIVE_WINDOW);
         List<UUID> gymIds = gymDirectory.findIdsWithinRadius(lat, lng, radiusKm);
         if (gymIds.isEmpty()) {
             return new RaidPage<>(List.of(), page, size, 0, 0);
