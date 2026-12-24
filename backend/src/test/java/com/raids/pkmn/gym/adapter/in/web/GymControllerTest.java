@@ -87,6 +87,13 @@ class GymControllerTest {
     }
 
     @Test
+    void listGymsWithZeroSizeReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms?size=0").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
     void listCitiesReturnsDistinctSeededCities() throws Exception {
         mockMvc.perform(get("/api/v1/gyms/cities").with(AUTHENTICATED))
                 .andExpect(status().isOk())

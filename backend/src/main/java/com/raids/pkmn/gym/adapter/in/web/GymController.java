@@ -52,8 +52,9 @@ public class GymController {
      * Lista gimnasios con paginación, filtrado opcional por ciudad y búsqueda
      * opcional de texto sobre nombre y dirección (change paginate-gyms-list).
      * El tamaño de página se recorta a {@link Pagination#MAX_PAGE_SIZE} y los
-     * parámetros negativos se rechazan con 400
-     * (change harden-pagination-and-exception-handling).
+     * parámetros inválidos (página negativa o tamaño menor que 1) se rechazan
+     * con 400 (change harden-pagination-and-exception-handling,
+     * reject-zero-page-size).
      *
      * Además acepta el filtro opcional de cercanía {@code lat}, {@code lng} y
      * {@code radiusKm} (change add-geolocation-distance-filter): los tres son
@@ -70,7 +71,7 @@ public class GymController {
             @RequestParam(name = "lng", required = false) @DecimalMin("-180") @DecimalMax("180") Double lng,
             @RequestParam(name = "radiusKm", required = false) Integer radiusKm,
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
-            @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(0) int size) {
+            @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(1) int size) {
 
         NearbyFilterValidator.validate(lat, lng, radiusKm);
         if (lat != null) {

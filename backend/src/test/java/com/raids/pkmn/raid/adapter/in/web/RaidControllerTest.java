@@ -227,6 +227,12 @@ class RaidControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void listActiveRejectsZeroSizeParameter() throws Exception {
+        mockMvc.perform(get("/api/v1/raids").param("size", "0").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest());
+    }
+
     // --- Publicación validada (2.2) ---
 
     @Test
