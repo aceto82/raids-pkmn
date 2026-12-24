@@ -74,6 +74,9 @@ public class RaidWriteService {
         if (!levelDirectory.exists(command.levelId())) {
             throw new UnknownLevelException();
         }
+        // Serializa por usuario el conteo y la inserción para que creaciones
+        // concurrentes no superen el máximo (change harden-creation-limits-concurrency).
+        raidRepository.lockCreationLimitForUser(username);
         if (raidRepository.countByCreatedByAndRaidTimeAfter(
                 username, now.minus(RaidSchedule.ACTIVE_WINDOW)) >= MAX_ACTIVE_RAIDS_PER_USER) {
             throw new RaidLimitExceededException(MAX_ACTIVE_RAIDS_PER_USER);

@@ -49,6 +49,14 @@ public interface RaidRepository {
      */
     List<Raid> findAllByRaidTimeAfterAndGymIdIn(OffsetDateTime cutoff, Collection<UUID> gymIds);
 
+    /**
+     * Serializa, dentro de la transacción actual, la comprobación del límite de
+     * raids activas de {@code createdBy} frente a su inserción: peticiones
+     * concurrentes del mismo usuario no pueden superar el máximo
+     * (change harden-creation-limits-concurrency).
+     */
+    void lockCreationLimitForUser(String createdBy);
+
     /** Cantidad de raids de {@code createdBy} con hora posterior a {@code cutoff}. */
     long countByCreatedByAndRaidTimeAfter(String createdBy, OffsetDateTime cutoff);
 

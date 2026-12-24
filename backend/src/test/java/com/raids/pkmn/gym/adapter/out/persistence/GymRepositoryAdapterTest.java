@@ -46,7 +46,7 @@ class GymRepositoryAdapterTest {
     @BeforeEach
     void setUp() {
         gymJpaRepository = mock(GymJpaRepository.class);
-        adapter = new GymRepositoryAdapter(gymJpaRepository);
+        adapter = new GymRepositoryAdapter(gymJpaRepository, mock(org.springframework.jdbc.core.JdbcTemplate.class));
     }
 
     @Test

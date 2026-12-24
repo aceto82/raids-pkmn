@@ -8,8 +8,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +29,10 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import com.raids.pkmn.gym.application.CreateGymCommand;
+import com.raids.pkmn.gym.application.GymWriteService;
+import com.raids.pkmn.gym.domain.exception.GymDailyLimitExceededException;
 
 /**
  * Tests de integración de {@link GymController}: listado paginado con tope de
@@ -47,6 +57,9 @@ class GymControllerTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private GymWriteService writeService;
 
     private static final RequestPostProcessor AUTHENTICATED =
             SecurityMockMvcRequestPostProcessors.user("test-user");
@@ -212,6 +225,122 @@ class GymControllerTest {
                         .content("{\"status\":\"ACTIVO\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVO"));
+    }
+
+    // --- Límite diario bajo concurrencia (change harden-creation-limits-concurrency) ---
+
+    /**
+     * Dos creaciones concurrentes del mismo usuario con 19 gimnasios ya
+     * creados hoy: el límite de 20 no debe ser superable — exactamente una
+     * creación tiene éxito y la otra se rechaza con
+     * {@link GymDailyLimitExceededException}.
+     */
+    @Test
+    void concurrentCreationsBySameUserDoNotExceedDailyLimit() throws Exception {
+        // La clase no es transaccional: otros tests pudieron dejar gimnasios
+        // de este usuario hoy, así que se siembra hasta completar 19 en total.
+        List<UUID> seeded = seedGymsForUserUpToLimit("test-user", 19);
+        List<UUID> created = new CopyOnWriteArrayList<>();
+        List<Throwable> rejected = new CopyOnWriteArrayList<>();
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Runnable create = () -> {
+                try {
+                    barrier.await(10, TimeUnit.SECONDS);
+                    created.add(writeService.create(new CreateGymCommand("Gym Conc",
+                            "Calle Conc", "Barrancabermeja", 7.1, -73.1), "test-user").id());
+                } catch (Throwable failure) {
+                    rejected.add(failure);
+                }
+            };
+            pool.submit(create);
+            pool.submit(create);
+            awaitTermination(pool);
+
+            assertThat(created).hasSize(1);
+            assertThat(rejected).hasSize(1);
+            assertThat(rejected.getFirst()).isInstanceOf(GymDailyLimitExceededException.class);
+        } finally {
+            pool.shutdownNow();
+            deleteGymsOf(List.of("test-user"), seeded, created);
+        }
+    }
+
+    /**
+     * Dos usuarios distintos con 19 gimnasios creados hoy cada uno: sus
+     * creaciones concurrentes no se bloquean entre sí y ambas tienen éxito
+     * (el límite es por usuario).
+     */
+    @Test
+    void concurrentCreationsByDifferentUsersBothSucceed() throws Exception {
+        List<UUID> seededFirst = seedGymsForUserUpToLimit("user-a", 19);
+        List<UUID> seededSecond = seedGymsForUserUpToLimit("user-b", 19);
+        List<UUID> created = new CopyOnWriteArrayList<>();
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Runnable createFirst = () -> runBarrieredGymCreation(barrier, "user-a", created);
+            Runnable createSecond = () -> runBarrieredGymCreation(barrier, "user-b", created);
+            pool.submit(createFirst);
+            pool.submit(createSecond);
+            awaitTermination(pool);
+
+            assertThat(created).hasSize(2);
+        } finally {
+            pool.shutdownNow();
+            deleteGymsOf(List.of("user-a", "user-b"),
+                    java.util.stream.Stream.concat(seededFirst.stream(), seededSecond.stream()).toList(),
+                    created);
+        }
+    }
+
+    private List<UUID> seedGymsForUserUpToLimit(String username, int limit) {
+        OffsetDateTime dayStart = java.time.LocalDate.now(java.time.ZoneId.of("America/Bogota"))
+                .atStartOfDay(java.time.ZoneId.of("America/Bogota"))
+                .toOffsetDateTime();
+        Long existing = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM gym WHERE created_by = ? AND created_at >= ?",
+                Long.class, username, dayStart);
+        int count = (int) Math.max(0, limit - (existing == null ? 0 : existing));
+        List<UUID> ids = new java.util.ArrayList<>();
+        for (int index = 0; index < count; index++) {
+            UUID id = UUID.randomUUID();
+            jdbcTemplate.update(
+                    "INSERT INTO gym (id, name, address, city, latitude, longitude, status, "
+                            + "created_by, created_at) VALUES (?, ?, ?, 'Barrancabermeja', ?, ?, "
+                            + "'PENDIENTE', ?, ?)",
+                    id, "Gym Seed " + index, "Calle Seed " + index, 7.1 + index / 1000.0, -73.1,
+                    username, OffsetDateTime.now());
+            ids.add(id);
+        }
+        return ids;
+    }
+
+    private void runBarrieredGymCreation(CyclicBarrier barrier, String username, List<UUID> created) {
+        try {
+            barrier.await(10, TimeUnit.SECONDS);
+            created.add(writeService.create(new CreateGymCommand("Gym Conc",
+                    "Calle Conc", "Barrancabermeja", 7.1, -73.1), username).id());
+        } catch (Exception failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    private static void awaitTermination(ExecutorService pool) throws InterruptedException {
+        pool.shutdown();
+        if (!pool.awaitTermination(20, TimeUnit.SECONDS)) {
+            pool.shutdownNow();
+        }
+    }
+
+    private void deleteGymsOf(List<String> usernames, List<UUID> seeded, List<UUID> created) {
+        List<UUID> ids = new java.util.ArrayList<>(seeded);
+        ids.addAll(created);
+        if (!ids.isEmpty()) {
+            String placeholders = String.join(",", ids.stream().map(id -> "?").toList());
+            jdbcTemplate.update("DELETE FROM gym WHERE id IN (" + placeholders + ")", ids.toArray());
+        }
     }
 
     // --- búsqueda de texto: comodines como literales (change escape-gym-search-wildcards) ---

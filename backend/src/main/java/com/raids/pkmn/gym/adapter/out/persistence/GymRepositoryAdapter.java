@@ -12,6 +12,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import com.raids.pkmn.gym.application.GymPage;
@@ -38,9 +39,11 @@ public class GymRepositoryAdapter implements GymRepository {
     private static final char LIKE_ESCAPE = '\\';
 
     private final GymJpaRepository gymJpaRepository;
+    private final JdbcTemplate jdbcTemplate;
 
-    public GymRepositoryAdapter(GymJpaRepository gymJpaRepository) {
+    public GymRepositoryAdapter(GymJpaRepository gymJpaRepository, JdbcTemplate jdbcTemplate) {
         this.gymJpaRepository = gymJpaRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -118,6 +121,18 @@ public class GymRepositoryAdapter implements GymRepository {
     @Override
     public Gym save(Gym gym) {
         return gymJpaRepository.save(gym);
+    }
+
+    @Override
+    public void lockCreationLimitForUser(String createdBy) {
+        // Advisory lock transaccional de PostgreSQL (namespace 2 = gimnasios;
+        // no interfiere con el de raids): se ejecuta con JdbcTemplate porque
+        // Hibernate rechaza un SELECT nativo bajo @Modifying (design de
+        // harden-creation-limits-concurrency). query() y no update(): pgjdbc
+        // rechaza executeUpdate() sobre SELECT.
+        jdbcTemplate.query("SELECT pg_advisory_xact_lock(2, hashtext(?))",
+                (org.springframework.jdbc.core.RowCallbackHandler) resultSet -> {
+                }, createdBy);
     }
 
     @Override

@@ -67,6 +67,14 @@ public interface GymRepository {
     /** Persiste el gimnasio (creación o actualización). */
     Gym save(Gym gym);
 
+    /**
+     * Serializa, dentro de la transacción actual, la comprobación del límite
+     * diario de creación de {@code createdBy} frente a su inserción:
+     * peticiones concurrentes del mismo usuario no pueden superar el máximo
+     * (change harden-creation-limits-concurrency).
+     */
+    void lockCreationLimitForUser(String createdBy);
+
     /** Número de gimnasios creados por {@code createdBy} con {@code createdAt} en {@code [from, to)}. */
     long countByCreatedByAndCreatedAtBetween(String createdBy, OffsetDateTime from, OffsetDateTime to);
 }
