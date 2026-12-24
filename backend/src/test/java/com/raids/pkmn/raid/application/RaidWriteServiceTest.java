@@ -5,18 +5,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -81,8 +85,21 @@ class RaidWriteServiceTest {
     @Mock
     private RaidEventPublisher eventPublisher;
 
+    @Mock
+    private Clock clock;
+
     @InjectMocks
     private RaidWriteService writeService;
+
+    /** Instante fijo para pruebas deterministas de ventanas temporales. */
+    private static final OffsetDateTime FIXED_NOW =
+            OffsetDateTime.parse("2026-12-24T12:00:00Z");
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(clock.instant()).thenReturn(FIXED_NOW.toInstant());
+        lenient().when(clock.getZone()).thenReturn(ZoneId.of("UTC"));
+    }
 
     private GymView gym() {
         return new GymView(GYM_ID, "Gym Centro", "Calle 10", "Barrancabermeja", 7.06, -73.85);
@@ -98,7 +115,7 @@ class RaidWriteServiceTest {
 
     private Raid raid(UUID id, OffsetDateTime raidTime, String createdBy) {
         return new Raid(id, GYM_ID, createdBy, 150, "Mewtwo", "psychic,fighting",
-                false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime, OffsetDateTime.now());
+                false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime, FIXED_NOW);
     }
 
     private RaidCreateCommand command(OffsetDateTime raidTime) {
@@ -116,7 +133,7 @@ class RaidWriteServiceTest {
 
     @Test
     void createWithValidSchedulePersistsAndBroadcastsRaidCreated() {
-        OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
+        OffsetDateTime raidTime = FIXED_NOW.plusHours(1);
         Raid raid = raid(UUID.randomUUID(), raidTime, USER);
         when(gymDirectory.exists(GYM_ID)).thenReturn(true);
         when(levelDirectory.exists(LEVEL_ID)).thenReturn(true);
@@ -138,7 +155,7 @@ class RaidWriteServiceTest {
 
     @Test
     void createWithPastTimeRejectsAndDoesNotPersist() {
-        OffsetDateTime past = OffsetDateTime.now().minusMinutes(1);
+        OffsetDateTime past = FIXED_NOW.minusMinutes(1);
         assertThatThrownBy(() -> writeService.create(command(past), USER))
                 .isInstanceOf(InvalidRaidScheduleException.class)
                 .hasMessageContaining("anterior");
@@ -149,7 +166,7 @@ class RaidWriteServiceTest {
 
     @Test
     void createWithTimeMoreThanThreeHoursAheadRejects() {
-        OffsetDateTime farFuture = OffsetDateTime.now().plusHours(3).plusMinutes(1);
+        OffsetDateTime farFuture = FIXED_NOW.plusHours(3).plusMinutes(1);
         assertThatThrownBy(() -> writeService.create(command(farFuture), USER))
                 .isInstanceOf(InvalidRaidScheduleException.class)
                 .hasMessageContaining("3 horas");
@@ -159,7 +176,7 @@ class RaidWriteServiceTest {
 
     @Test
     void createAtExactlyThreeHoursAheadIsAccepted() {
-        OffsetDateTime limit = OffsetDateTime.now().plus(RaidSchedule.MAX_SCHEDULE_AHEAD).minusSeconds(30);
+        OffsetDateTime limit = FIXED_NOW.plus(RaidSchedule.MAX_SCHEDULE_AHEAD).minusSeconds(30);
         when(gymDirectory.exists(GYM_ID)).thenReturn(true);
         when(levelDirectory.exists(LEVEL_ID)).thenReturn(true);
         Raid raid = raid(UUID.randomUUID(), limit, USER);
@@ -172,7 +189,7 @@ class RaidWriteServiceTest {
 
     @Test
     void createWithUnknownGymOrLevelRejects() {
-        OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
+        OffsetDateTime raidTime = FIXED_NOW.plusHours(1);
         when(gymDirectory.exists(GYM_ID)).thenReturn(false);
         assertThatThrownBy(() -> writeService.create(command(raidTime), USER))
                 .isInstanceOf(UnknownGymException.class)
@@ -189,7 +206,7 @@ class RaidWriteServiceTest {
 
     @Test
     void createAcceptsTheTwentiethActiveRaid() {
-        OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
+        OffsetDateTime raidTime = FIXED_NOW.plusHours(1);
         when(gymDirectory.exists(GYM_ID)).thenReturn(true);
         when(levelDirectory.exists(LEVEL_ID)).thenReturn(true);
         when(raidRepository.countByCreatedByAndRaidTimeAfter(eq(USER), any(OffsetDateTime.class)))
@@ -204,7 +221,7 @@ class RaidWriteServiceTest {
 
     @Test
     void createRejectsWhenUserAlreadyHasMaxActiveRaids() {
-        OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
+        OffsetDateTime raidTime = FIXED_NOW.plusHours(1);
         when(gymDirectory.exists(GYM_ID)).thenReturn(true);
         when(levelDirectory.exists(LEVEL_ID)).thenReturn(true);
         when(raidRepository.countByCreatedByAndRaidTimeAfter(eq(USER), any(OffsetDateTime.class)))
@@ -219,7 +236,7 @@ class RaidWriteServiceTest {
 
     @Test
     void confirmActiveRaidInsertsConfirmationAndBroadcastsAttendance() {
-        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        Raid raid = raid(UUID.randomUUID(), FIXED_NOW.plusHours(1), "luis");
         when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
         // Insert atómico (ON CONFLICT DO NOTHING): 1 fila porque el usuario aún
         // no había confirmado.
@@ -243,7 +260,7 @@ class RaidWriteServiceTest {
 
     @Test
     void confirmWhenAlreadyConfirmedDoesNotDuplicateNorBroadcast() {
-        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        Raid raid = raid(UUID.randomUUID(), FIXED_NOW.plusHours(1), "luis");
         when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
         // El insert atómico no inserta nada: el conflicto lo absorbe ON CONFLICT
         // porque el usuario ya había confirmado.
@@ -260,7 +277,7 @@ class RaidWriteServiceTest {
 
     @Test
     void confirmTranslatesForeignKeyViolationToNotFound() {
-        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        Raid raid = raid(UUID.randomUUID(), FIXED_NOW.plusHours(1), "luis");
         when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
         // La raid fue borrada entre requireActiveRaid y el insert: la FK de
         // raid_confirmation.raid_id ya no tiene padre (ON CONFLICT no cubre FK).
@@ -275,7 +292,7 @@ class RaidWriteServiceTest {
 
     @Test
     void confirmInactiveRaidReturnsNotFound() {
-        Raid inactive = raid(UUID.randomUUID(), OffsetDateTime.now().minusMinutes(21), "luis");
+        Raid inactive = raid(UUID.randomUUID(), FIXED_NOW.minusMinutes(21), "luis");
         when(raidRepository.findById(inactive.getId())).thenReturn(Optional.of(inactive));
 
         assertThatThrownBy(() -> writeService.confirm(inactive.getId(), USER))
@@ -297,7 +314,7 @@ class RaidWriteServiceTest {
 
     @Test
     void unconfirmRemovesConfirmationAndBroadcastsAttendance() {
-        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        Raid raid = raid(UUID.randomUUID(), FIXED_NOW.plusHours(1), "luis");
         when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
         when(confirmationRepository.deleteByRaidIdAndUsername(raid.getId(), USER)).thenReturn(1L);
         stubSingleRaidLookups(raid, 2, false);
@@ -312,7 +329,7 @@ class RaidWriteServiceTest {
 
     @Test
     void unconfirmWithoutPreviousConfirmationIsIdempotent() {
-        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        Raid raid = raid(UUID.randomUUID(), FIXED_NOW.plusHours(1), "luis");
         when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
         when(confirmationRepository.deleteByRaidIdAndUsername(raid.getId(), USER)).thenReturn(0L);
         stubSingleRaidLookups(raid, 2, false);
@@ -328,7 +345,7 @@ class RaidWriteServiceTest {
 
     @Test
     void deleteByOwnerRemovesRaidAndConfirmationsAndBroadcasts() {
-        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), USER);
+        Raid raid = raid(UUID.randomUUID(), FIXED_NOW.plusHours(1), USER);
         when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
 
         writeService.delete(raid.getId(), USER);
@@ -341,7 +358,7 @@ class RaidWriteServiceTest {
 
     @Test
     void deleteByNonOwnerIsForbidden() {
-        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusHours(1), "luis");
+        Raid raid = raid(UUID.randomUUID(), FIXED_NOW.plusHours(1), "luis");
         when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
 
         assertThatThrownBy(() -> writeService.delete(raid.getId(), USER))
@@ -365,7 +382,7 @@ class RaidWriteServiceTest {
 
     @Test
     void cleanupExpiredRemovesOnlyExpiredRaidsAndTheirConfirmations() {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = FIXED_NOW;
         Raid expired1 = raid(UUID.randomUUID(), now.minusHours(25), "ana");
         Raid expired2 = raid(UUID.randomUUID(), now.minusHours(30), "luis");
         when(raidRepository.findByRaidTimeBefore(any(OffsetDateTime.class)))
