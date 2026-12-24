@@ -99,8 +99,11 @@ public class RaidReadService {
      * resuelve antes de paginar: ids de gimnasio dentro del radio vía
      * {@link GymDirectory}, raids activas de esos gimnasios, orden y página en
      * memoria —el conjunto activo dentro de un radio es acotado— de modo que los
-     * metadatos reflejan únicamente el subconjunto filtrado. Cada vista incluye
-     * {@code distanceKm} con la distancia al punto redondeada a 1 decimal.
+     * metadatos reflejan únicamente el subconjunto filtrado. Si un gimnasio
+     * dejara de resolverse como activo entre ambas lecturas (cambio de estado
+     * concurrente), sus raids se descartan del resultado en lugar de fallar
+     * (change fix-nearby-gym-status-race). Cada vista incluye {@code distanceKm}
+     * con la distancia al punto redondeada a 1 decimal.
      */
     @Transactional(readOnly = true)
     public RaidPage<RaidDetailView> listActiveNearby(String username, double lat, double lng,
@@ -116,12 +119,22 @@ public class RaidReadService {
         }
         Map<UUID, GymView> gyms = gymDirectory.findAllByIds(
                 raids.stream().map(Raid::getGymId).distinct().toList());
-        Map<UUID, Double> distanceKmByRaid = raids.stream().collect(Collectors.toMap(
+        // Un gimnasio que dejó de resolverse como activo a mitad de consulta
+        // (cambio de estado concurrente) excluye sus raids del resultado en vez
+        // de provocar un error: la distancia quedaría nula y el orden fallaría.
+        List<Raid> resolvable = raids.stream()
+                .filter(raid -> gyms.containsKey(raid.getGymId()))
+                .toList();
+        if (resolvable.isEmpty()) {
+            return new RaidPage<>(List.of(), page, size, 0, 0);
+        }
+        // Distancias precalculadas una sola vez: el ordenamiento las reutiliza.
+        Map<UUID, Double> distanceKmByRaid = resolvable.stream().collect(Collectors.toMap(
                 Raid::getId,
                 raid -> distanceKm(gyms.get(raid.getGymId()), lat, lng)));
-        List<Raid> sorted = raids.stream()
-                .sorted(Comparator.comparingDouble((Raid raid) ->
-                                distanceKm(gyms.get(raid.getGymId()), lat, lng))
+        List<Raid> sorted = resolvable.stream()
+                .sorted(Comparator.comparingDouble(
+                                (Raid raid) -> distanceKmByRaid.get(raid.getId()))
                         .thenComparing(Raid::getRaidTime)
                         .thenComparing(Raid::getId))
                 .toList();

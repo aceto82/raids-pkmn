@@ -247,6 +247,34 @@ class RaidReadServiceTest {
     }
 
     @Test
+    void listActiveNearbyExcludesRaidsOfGymsNoLongerResolvable() {
+        // Carrera (change fix-nearby-gym-status-race): el gimnasio lejano dejó de
+        // resolverse como activo entre findIdsWithinRadius y findAllByIds; sus
+        // raids se descartan en vez de provocar un error (distancia nula).
+        OffsetDateTime now = OffsetDateTime.now();
+        Raid kept = raidAtGym(UUID.randomUUID(), GYM_ID_NEAR, now.plusMinutes(10));
+        Raid dropped = raidAtGym(UUID.randomUUID(), GYM_ID_FAR, now.plusMinutes(30));
+        when(gymDirectory.findIdsWithinRadius(7.06, -73.85, 40))
+                .thenReturn(List.of(GYM_ID_NEAR, GYM_ID_FAR));
+        when(raidRepository.findAllByRaidTimeAfterAndGymIdIn(any(OffsetDateTime.class), anyList()))
+                .thenReturn(List.of(dropped, kept));
+        when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of());
+        when(confirmationRepository.findByRaidIdInAndUsername(anyList(), eq(USER)))
+                .thenReturn(List.of());
+        when(gymDirectory.findAllByIds(any())).thenReturn(Map.of(GYM_ID_NEAR, gym()));
+        when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
+        when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
+
+        RaidPage<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 40, 0, 20);
+
+        assertThat(result.content()).singleElement()
+                .extracting(view -> view.raid().getId()).isEqualTo(kept.getId());
+        assertThat(result.content().getFirst().distanceKm()).isNotNull();
+        assertThat(result.totalElements()).isEqualTo(1);
+        assertThat(result.totalPages()).isEqualTo(1);
+    }
+
+    @Test
     void listActiveNearbyWithoutGymsInRadiusReturnsEmptyPageWithoutQueryingRaids() {
         when(gymDirectory.findIdsWithinRadius(7.06, -73.85, 10)).thenReturn(List.of());
 
