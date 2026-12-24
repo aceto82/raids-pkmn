@@ -8,7 +8,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 import com.raids.pkmn.pokemon.application.port.out.PokemonCatalog;
-import com.raids.pkmn.pokemon.application.port.out.PokemonPage;
+import com.raids.pkmn.shared.pagination.Page;
 import com.raids.pkmn.pokemon.domain.Pokemon;
 import com.raids.pkmn.pokemon.domain.PokemonSprites;
 import com.raids.pkmn.pokemon.domain.exception.PokemonNotFoundException;
@@ -31,11 +31,11 @@ public class PokemonReadService {
     /**
      * Busca Pokémon paginados aplicando un filtro opcional por nombre (sin distinguir mayúsculas).
      */
-    public PokemonPage<PokemonSummaryView> search(String search, int page, int size) {
-        PokemonPage<Pokemon> result = search != null && !search.isBlank()
+    public Page<PokemonSummaryView> search(String search, int page, int size) {
+        Page<Pokemon> result = search != null && !search.isBlank()
                 ? pokemonCatalog.findAllBySearch(search, page, size)
                 : pokemonCatalog.findAll(page, size);
-        return new PokemonPage<>(
+        return new Page<>(
                 result.content().stream().map(PokemonReadService::toSummary).toList(),
                 result.page(), result.size(), result.totalElements(), result.totalPages());
     }

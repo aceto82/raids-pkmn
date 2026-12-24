@@ -2,7 +2,6 @@ package com.raids.pkmn.raid.application;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +19,7 @@ import com.raids.pkmn.raid.application.port.out.LevelView;
 import com.raids.pkmn.raid.application.port.out.PokemonDirectory;
 import com.raids.pkmn.raid.application.port.out.PokemonView;
 import com.raids.pkmn.raid.application.port.out.RaidConfirmationRepository;
-import com.raids.pkmn.raid.application.port.out.RaidPage;
+import com.raids.pkmn.shared.pagination.Page;
 import com.raids.pkmn.raid.application.port.out.RaidRepository;
 import com.raids.pkmn.raid.domain.Raid;
 import com.raids.pkmn.raid.domain.RaidConfirmation;
@@ -63,7 +62,7 @@ public class RaidReadService {
      * confirmados marcado para el usuario actual.
      */
     @Transactional(readOnly = true)
-    public RaidPage<RaidDetailView> listActive(String username, int page, int size) {
+    public Page<RaidDetailView> listActive(String username, int page, int size) {
         return listActive(username, null, page, size);
     }
 
@@ -74,25 +73,25 @@ public class RaidReadService {
      * que los metadatos reflejen únicamente el subconjunto filtrado.
      */
     @Transactional(readOnly = true)
-    public RaidPage<RaidDetailView> listActive(String username, String city, int page, int size) {
+    public Page<RaidDetailView> listActive(String username, String city, int page, int size) {
         OffsetDateTime now = OffsetDateTime.now(clock);
         OffsetDateTime cutoff = now.minus(RaidSchedule.ACTIVE_WINDOW);
-        RaidPage<Raid> raids;
+        Page<Raid> raids;
         if (city == null || city.isBlank()) {
             raids = raidRepository.findByRaidTimeAfter(cutoff, page, size);
         } else {
             List<UUID> gymIds = gymDirectory.findIdsByCity(city);
             if (gymIds.isEmpty()) {
-                return new RaidPage<>(List.of(), page, size, 0, 0);
+                return new Page<>(List.of(), page, size, 0, 0);
             }
             raids = raidRepository.findByRaidTimeAfterAndGymIdIn(cutoff, gymIds, page, size);
         }
         if (raids.content().isEmpty()) {
-            return new RaidPage<>(List.of(), raids.page(), raids.size(),
+            return new Page<>(List.of(), raids.page(), raids.size(),
                     raids.totalElements(), raids.totalPages());
         }
         List<RaidDetailView> content = toDetailViews(raids.content(), username, Map.of());
-        return new RaidPage<>(content, raids.page(), raids.size(),
+        return new Page<>(content, raids.page(), raids.size(),
                 raids.totalElements(), raids.totalPages());
     }
 
@@ -110,16 +109,16 @@ public class RaidReadService {
      * con la distancia al punto redondeada a 1 decimal.
      */
     @Transactional(readOnly = true)
-    public RaidPage<RaidDetailView> listActiveNearby(String username, double lat, double lng,
+    public Page<RaidDetailView> listActiveNearby(String username, double lat, double lng,
                                                      int radiusKm, int page, int size) {
         OffsetDateTime cutoff = OffsetDateTime.now(clock).minus(RaidSchedule.ACTIVE_WINDOW);
         List<UUID> gymIds = gymDirectory.findIdsWithinRadius(lat, lng, radiusKm);
         if (gymIds.isEmpty()) {
-            return new RaidPage<>(List.of(), page, size, 0, 0);
+            return new Page<>(List.of(), page, size, 0, 0);
         }
         List<Raid> raids = raidRepository.findAllByRaidTimeAfterAndGymIdIn(cutoff, gymIds);
         if (raids.isEmpty()) {
-            return new RaidPage<>(List.of(), page, size, 0, 0);
+            return new Page<>(List.of(), page, size, 0, 0);
         }
         Map<UUID, GymView> gyms = gymDirectory.findAllByIds(
                 raids.stream().map(Raid::getGymId).distinct().toList());
@@ -130,7 +129,7 @@ public class RaidReadService {
                 .filter(raid -> gyms.containsKey(raid.getGymId()))
                 .toList();
         if (resolvable.isEmpty()) {
-            return new RaidPage<>(List.of(), page, size, 0, 0);
+            return new Page<>(List.of(), page, size, 0, 0);
         }
         // Distancias precalculadas una sola vez: el ordenamiento las reutiliza.
         Map<UUID, Double> distanceKmByRaid = resolvable.stream().collect(Collectors.toMap(
@@ -147,7 +146,7 @@ public class RaidReadService {
         int from = Math.min(page * size, sorted.size());
         int to = Math.min(from + size, sorted.size());
         List<RaidDetailView> content = toDetailViews(sorted.subList(from, to), username, distanceKmByRaid);
-        return new RaidPage<>(content, page, size, totalElements, totalPages);
+        return new Page<>(content, page, size, totalElements, totalPages);
     }
 
     /** Distancia Haversine al punto del filtro; {@code null} si el gimnasio no se resolvió. */
@@ -183,7 +182,7 @@ public class RaidReadService {
                 gyms.get(raid.getGymId()),
                 levels.get(raid.getLevelId()),
                 pokemons.get(raid.getBossId()),
-                splitTypes(raid.getBossTypes()),
+                raid.getBossTypes(),
                 (int) (raid.getInitialConfirmed()
                         + confirmedCounts.getOrDefault(raid.getId(), 0L)),
                 confirmedByMe.contains(raid.getId()),
@@ -201,13 +200,4 @@ public class RaidReadService {
                 raids.stream().map(Raid::getBossId).distinct().toList());
     }
 
-    private List<String> splitTypes(String bossTypes) {
-        if (bossTypes == null || bossTypes.isBlank()) {
-            return List.of();
-        }
-        return Arrays.stream(bossTypes.split(","))
-                .map(String::trim)
-                .filter(type -> !type.isEmpty())
-                .toList();
-    }
 }

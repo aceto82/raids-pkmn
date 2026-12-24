@@ -45,7 +45,7 @@ import com.raids.pkmn.raid.application.port.out.LevelView;
 import com.raids.pkmn.raid.application.port.out.PokemonDirectory;
 import com.raids.pkmn.raid.application.port.out.PokemonView;
 import com.raids.pkmn.raid.application.port.out.RaidEventPublisher;
-import com.raids.pkmn.raid.application.port.out.RaidPage;
+import com.raids.pkmn.shared.pagination.Page;
 import com.raids.pkmn.raid.adapter.in.web.RaidPageResponse;
 import com.raids.pkmn.raid.adapter.in.web.RaidResponse;
 
@@ -124,7 +124,7 @@ class RaidReadServiceTest {
         Raid first = raid(UUID.randomUUID(), now.plusMinutes(30), "ana");
         Raid second = raid(UUID.randomUUID(), now.minusMinutes(10), "luis");
         when(raidRepository.findByRaidTimeAfter(any(OffsetDateTime.class), eq(0), eq(20)))
-                .thenReturn(new RaidPage<>(List.of(first, second), 0, 20, 2, 1));
+                .thenReturn(Page.of(List.of(first, second), 0, 20, 2, 1));
         when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of(
                 new RaidConfirmation(first.getId(), "pedro", now),
                 new RaidConfirmation(first.getId(), "luis", now),
@@ -135,7 +135,7 @@ class RaidReadServiceTest {
         when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
         when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
 
-        RaidPage<RaidDetailView> result = readService.listActive(USER, 0, 20);
+        Page<RaidDetailView> result = readService.listActive(USER, 0, 20);
 
         assertThat(result.content()).hasSize(2);
         assertThat(result.page()).isZero();
@@ -159,7 +159,7 @@ class RaidReadServiceTest {
         when(gymDirectory.findIdsByCity("Barrancabermeja")).thenReturn(List.of(GYM_ID));
         when(raidRepository.findByRaidTimeAfterAndGymIdIn(
                 any(OffsetDateTime.class), eq(List.of(GYM_ID)), eq(0), eq(8)))
-                .thenReturn(new RaidPage<>(List.of(raid), 0, 8, 1, 1));
+                .thenReturn(Page.of(List.of(raid), 0, 8, 1, 1));
         when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of());
         when(confirmationRepository.findByRaidIdInAndUsername(anyList(), eq(USER)))
                 .thenReturn(List.of());
@@ -167,7 +167,7 @@ class RaidReadServiceTest {
         when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
         when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
 
-        RaidPage<RaidDetailView> result = readService.listActive(USER, "Barrancabermeja", 0, 8);
+        Page<RaidDetailView> result = readService.listActive(USER, "Barrancabermeja", 0, 8);
 
         assertThat(result.content()).hasSize(1);
         assertThat(result.totalElements()).isEqualTo(1);
@@ -178,7 +178,7 @@ class RaidReadServiceTest {
     void listActiveWithCityWithoutGymsReturnsEmptyPageWithoutQueryingRaids() {
         when(gymDirectory.findIdsByCity("Ciudad Fantasma")).thenReturn(List.of());
 
-        RaidPage<RaidDetailView> result = readService.listActive(USER, "Ciudad Fantasma", 0, 8);
+        Page<RaidDetailView> result = readService.listActive(USER, "Ciudad Fantasma", 0, 8);
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isZero();
@@ -222,7 +222,7 @@ class RaidReadServiceTest {
         when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
         when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
 
-        RaidPage<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 40, 0, 20);
+        Page<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 40, 0, 20);
 
         assertThat(result.content()).hasSize(2);
         assertThat(result.content().get(0).raid().getId()).isEqualTo(near.getId());
@@ -251,8 +251,8 @@ class RaidReadServiceTest {
         when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
         when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
 
-        RaidPage<RaidDetailView> page0 = readService.listActiveNearby(USER, 7.06, -73.85, 10, 0, 1);
-        RaidPage<RaidDetailView> page1 = readService.listActiveNearby(USER, 7.06, -73.85, 10, 1, 1);
+        Page<RaidDetailView> page0 = readService.listActiveNearby(USER, 7.06, -73.85, 10, 0, 1);
+        Page<RaidDetailView> page1 = readService.listActiveNearby(USER, 7.06, -73.85, 10, 1, 1);
 
         assertThat(page0.content()).singleElement().extracting(view -> view.raid().getId())
                 .isEqualTo(first.getId());
@@ -281,7 +281,7 @@ class RaidReadServiceTest {
         when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
         when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
 
-        RaidPage<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 40, 0, 20);
+        Page<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 40, 0, 20);
 
         assertThat(result.content()).singleElement()
                 .extracting(view -> view.raid().getId()).isEqualTo(kept.getId());
@@ -294,7 +294,7 @@ class RaidReadServiceTest {
     void listActiveNearbyWithoutGymsInRadiusReturnsEmptyPageWithoutQueryingRaids() {
         when(gymDirectory.findIdsWithinRadius(7.06, -73.85, 10)).thenReturn(List.of());
 
-        RaidPage<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 10, 0, 8);
+        Page<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 10, 0, 8);
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isZero();

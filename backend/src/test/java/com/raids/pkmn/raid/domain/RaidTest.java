@@ -132,7 +132,7 @@ class RaidTest {
     void bossTypesAreTrimmedAndDeduplicatedPreservingOrder() {
         Raid raid = raid(List.of(" fire ", "fire", "flying"));
 
-        assertThat(raid.getBossTypes()).isEqualTo("fire,flying");
+        assertThat(raid.getBossTypes()).containsExactly("fire", "flying");
     }
 
     @Test
@@ -140,6 +140,13 @@ class RaidTest {
         Raid raid = raid(null);
 
         assertThat(raid.getBossTypes()).isEmpty();
+    }
+
+    @Test
+    void bossTypesParseCsvDiscardingBlankElements() {
+        Raid raid = raid(List.of("fire", "flying"));
+
+        assertThat(raid.getBossTypes()).containsExactly("fire", "flying");
     }
 
     @Test

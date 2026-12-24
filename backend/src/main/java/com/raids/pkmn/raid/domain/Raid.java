@@ -2,6 +2,7 @@ package com.raids.pkmn.raid.domain;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -209,8 +210,19 @@ public class Raid {
         return bossName;
     }
 
-    public String getBossTypes() {
-        return bossTypes;
+    /**
+     * Tipos del jefe desagregados del CSV persistido (inverso de
+     * {@link #normalizeBossTypes}): nulo o en blanco produce lista vacía, y
+     * cada elemento se recorta y se descartan los vacíos.
+     */
+    public List<String> getBossTypes() {
+        if (bossTypes == null || bossTypes.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(bossTypes.split(","))
+                .map(String::trim)
+                .filter(type -> !type.isEmpty())
+                .toList();
     }
 
     public boolean isBossShiny() {

@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.raids.pkmn.gym.application.GymPage;
+import com.raids.pkmn.shared.pagination.Page;
 import com.raids.pkmn.gym.domain.Gym;
 import com.raids.pkmn.gym.domain.GymStatus;
 
@@ -15,7 +15,7 @@ import com.raids.pkmn.gym.domain.GymStatus;
  * Puerto de salida del feature {@code gym} hacia la persistencia: modela la
  * capacidad que el caso de uso necesita (consultas de solo lectura sobre el
  * catálogo precargado), sin conocer Spring Data ni JPA. Devuelve el agregado
- * {@link Gym} y {@link GymPage} propios. Implementado por
+ * {@link Gym} y {@link Page} propios. Implementado por
  * {@link com.raids.pkmn.gym.adapter.out.persistence.GymRepositoryAdapter}.
  */
 public interface GymRepository {
@@ -25,7 +25,7 @@ public interface GymRepository {
      * y búsqueda opcional de texto sobre nombre y dirección (case-insensitive).
      * Ambos filtros son combinables. Solo devuelve gimnasios {@code ACTIVO}.
      */
-    GymPage<Gym> search(String city, String search, int page, int size);
+    Page<Gym> search(String city, String search, int page, int size);
 
     /** Gimnasio con el identificador dado, si existe y es {@code ACTIVO}. */
     Optional<Gym> findById(UUID id);
@@ -50,7 +50,7 @@ public interface GymRepository {
      * km del punto {@code (lat, lng)}, ordenados por cercanía. La búsqueda de
      * texto opcional restringe además nombre y dirección (case-insensitive).
      */
-    GymPage<Gym> searchNearby(double lat, double lng, int radiusKm, String search, int page, int size);
+    Page<Gym> searchNearby(double lat, double lng, int radiusKm, String search, int page, int size);
 
     /** Identificadores de los gimnasios {@code ACTIVO} a distancia Haversine menor o igual a {@code radiusKm} km del punto. */
     List<UUID> findIdsWithinRadius(double lat, double lng, int radiusKm);

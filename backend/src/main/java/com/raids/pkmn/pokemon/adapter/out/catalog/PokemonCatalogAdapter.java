@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import com.raids.pkmn.pokemon.application.port.out.PokemonCatalog;
-import com.raids.pkmn.pokemon.application.port.out.PokemonPage;
+import com.raids.pkmn.shared.pagination.Page;
 import com.raids.pkmn.pokemon.domain.Pokemon;
 
 /**
@@ -20,7 +20,7 @@ import com.raids.pkmn.pokemon.domain.Pokemon;
  * de {@link PokemonDataLoader} en cada operación: el refresco asíncrono del
  * loader reemplaza la lista de forma atómica (campo {@code volatile}) y este
  * adapter la sirve sin requerir el reinicio de la aplicación. El filtrado y
- * el corte de página se hacen con Java Streams y devuelven {@link PokemonPage}
+ * el corte de página se hacen con Java Streams y devuelven {@link Page}
  * propio, sin tipos de Spring Data.
  */
 @Component
@@ -33,12 +33,12 @@ public class PokemonCatalogAdapter implements PokemonCatalog {
     }
 
     @Override
-    public PokemonPage<Pokemon> findAll(int page, int size) {
+    public Page<Pokemon> findAll(int page, int size) {
         return page(dataLoader.getPokemons(), page, size);
     }
 
     @Override
-    public PokemonPage<Pokemon> findAllBySearch(String search, int page, int size) {
+    public Page<Pokemon> findAllBySearch(String search, int page, int size) {
         return page(filter(pokemon -> pokemon.name().toLowerCase().contains(search.toLowerCase())), page, size);
     }
 
@@ -59,13 +59,13 @@ public class PokemonCatalogAdapter implements PokemonCatalog {
         return dataLoader.getPokemons().stream().filter(predicate).toList();
     }
 
-    private PokemonPage<Pokemon> page(List<Pokemon> content, int page, int size) {
+    private Page<Pokemon> page(List<Pokemon> content, int page, int size) {
         int start = page * size;
         if (start >= content.size()) {
-            return new PokemonPage<>(List.of(), page, size, content.size(), totalPages(content.size(), size));
+            return new Page<>(List.of(), page, size, content.size(), totalPages(content.size(), size));
         }
         int end = Math.min(start + size, content.size());
-        return new PokemonPage<>(content.subList(start, end), page, size, content.size(),
+        return new Page<>(content.subList(start, end), page, size, content.size(),
                 totalPages(content.size(), size));
     }
 

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.raids.pkmn.pokemon.application.port.out.PokemonCatalog;
-import com.raids.pkmn.pokemon.application.port.out.PokemonPage;
+import com.raids.pkmn.shared.pagination.Page;
 import com.raids.pkmn.pokemon.domain.Pokemon;
 import com.raids.pkmn.pokemon.domain.PokemonSprites;
 import com.raids.pkmn.pokemon.domain.exception.PokemonNotFoundException;
@@ -29,7 +29,7 @@ class PokemonReadServiceTest {
             new Pokemon(1L, "Pikachu", List.of("electric"), "https://cdn.example.com/1.png",
                     new PokemonSprites("https://cdn.example.com/1.png", "https://cdn.example.com/1-shiny.png"));
 
-    private static final PokemonPage<Pokemon> PAGE = new PokemonPage<>(List.of(POKEMON), 0, 20, 1, 1);
+    private static final Page<Pokemon> PAGE = Page.of(List.of(POKEMON), 0, 20, 1, 1);
 
     private PokemonCatalog pokemonCatalog;
     private PokemonReadService pokemonReadService;
@@ -44,7 +44,7 @@ class PokemonReadServiceTest {
     void searchWithoutFilterDelegatesToFindAll() {
         when(pokemonCatalog.findAll(0, 20)).thenReturn(PAGE);
 
-        PokemonPage<PokemonSummaryView> result = pokemonReadService.search(null, 0, 20);
+        Page<PokemonSummaryView> result = pokemonReadService.search(null, 0, 20);
 
         assertThat(result.content()).containsExactly(
                 new PokemonSummaryView(1L, "Pikachu", List.of("electric"), "https://cdn.example.com/1.png"));
@@ -68,7 +68,7 @@ class PokemonReadServiceTest {
     void searchWithFilterDelegatesToFindAllBySearch() {
         when(pokemonCatalog.findAllBySearch("chari", 0, 20)).thenReturn(PAGE);
 
-        PokemonPage<PokemonSummaryView> result = pokemonReadService.search("chari", 0, 20);
+        Page<PokemonSummaryView> result = pokemonReadService.search("chari", 0, 20);
 
         assertThat(result.content()).hasSize(1);
         verify(pokemonCatalog).findAllBySearch("chari", 0, 20);
