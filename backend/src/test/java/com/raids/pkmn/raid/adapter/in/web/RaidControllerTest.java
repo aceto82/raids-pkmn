@@ -19,6 +19,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,7 @@ import com.raids.pkmn.raid.adapter.out.persistence.RaidJpaRepository;
 import com.raids.pkmn.raid.adapter.in.web.RaidResponse;
 import com.raids.pkmn.raid.application.RaidCreateCommand;
 import com.raids.pkmn.raid.application.RaidWriteService;
+import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;
 
 /**
  * Tests de integración de {@link RaidController} contra un PostgreSQL efímero
@@ -349,6 +351,117 @@ class RaidControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(validRequest(raidTime.plusMinutes(50)))))
                 .andExpect(status().isCreated());
+    }
+
+    // --- Límite de raids activas bajo concurrencia (change harden-creation-limits-concurrency) ---
+
+    /**
+     * Dos creaciones concurrentes del mismo usuario con 19 raids activas: el
+     * límite de 20 no debe ser superable — exactamente una creación tiene
+     * éxito y la otra se rechaza con {@link RaidLimitExceededException}.
+     *
+     * Corre fuera de la transacción del test (cada llamada al servicio commitea
+     * en su propia transacción); las raids sembradas y creadas se limpian al
+     * final, de modo que no deja residuos.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentCreationsBySameUserDoNotExceedActiveRaidLimit() throws Exception {
+        List<UUID> seeded = seedRaidsForUser("test-user", 19);
+
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        List<UUID> created = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<Throwable> rejected = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try {
+            Runnable create = () -> {
+                try {
+                    barrier.await(10, TimeUnit.SECONDS);
+                    RaidResponse response = RaidResponseAssembler.toResponse(
+                            writeService.create(toCommand(validRequest(OffsetDateTime.now().plusHours(1))),
+                                    "test-user"));
+                    created.add(response.id());
+                } catch (Throwable failure) {
+                    rejected.add(failure);
+                }
+            };
+            pool.submit(create);
+            pool.submit(create);
+            // Espera a que ambas peticiones terminen (éxito o rechazo).
+            awaitQuiescence(pool, 2);
+
+            assertThat(created).hasSize(1);
+            assertThat(rejected).hasSize(1);
+            assertThat(rejected.getFirst()).isInstanceOf(RaidLimitExceededException.class);
+        } finally {
+            pool.shutdownNow();
+            TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+            transactionTemplate.executeWithoutResult(status -> {
+                Stream.concat(seeded.stream(), created.stream()).forEach(raidRepository::deleteById);
+            });
+        }
+    }
+
+    /**
+     * Dos usuarios distintos con 19 raids activas cada uno: sus creaciones
+     * concurrentes no se bloquean entre sí y ambas tienen éxito (el límite es
+     * por usuario).
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentCreationsByDifferentUsersBothSucceed() throws Exception {
+        List<UUID> seededFirst = seedRaidsForUser("user-a", 19);
+        List<UUID> seededSecond = seedRaidsForUser("user-b", 19);
+
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        List<UUID> created = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try {
+            Runnable createFirst = () -> runBarrieredCreation(pool, barrier, "user-a", created);
+            Runnable createSecond = () -> runBarrieredCreation(pool, barrier, "user-b", created);
+            pool.submit(createFirst);
+            pool.submit(createSecond);
+            awaitQuiescence(pool, 2);
+
+            assertThat(created).hasSize(2);
+        } finally {
+            pool.shutdownNow();
+            TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+            transactionTemplate.executeWithoutResult(status -> {
+                Stream.concat(Stream.concat(seededFirst.stream(), seededSecond.stream()), created.stream())
+                        .forEach(raidRepository::deleteById);
+            });
+        }
+    }
+
+    private List<UUID> seedRaidsForUser(String username, int count) {
+        List<UUID> ids = new java.util.ArrayList<>();
+        OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
+        for (int minute = 0; minute < count; minute++) {
+            ids.add(saveRaidDirectly(raidTime.plusMinutes(minute), username).getId());
+        }
+        return ids;
+    }
+
+    private void runBarrieredCreation(ExecutorService pool, CyclicBarrier barrier,
+                                      String username, List<UUID> created) {
+        try {
+            barrier.await(10, TimeUnit.SECONDS);
+            RaidResponse response = RaidResponseAssembler.toResponse(
+                    writeService.create(toCommand(validRequest(OffsetDateTime.now().plusHours(1))), username));
+            created.add(response.id());
+        } catch (Exception failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    private static void awaitQuiescence(ExecutorService pool, int tasks) throws InterruptedException {
+        // shutdownNow() interrumpe las tareas vivas; basta esperar a que el
+        // pool termine tras el shutdown para que el test no lea listas parciales.
+        pool.shutdown();
+        if (!pool.awaitTermination(20, TimeUnit.SECONDS)) {
+            pool.shutdownNow();
+        }
     }
 
     // --- Confirmación por usuario (2.3) ---

@@ -53,6 +53,9 @@ public class GymWriteService {
         LocalDate today = LocalDate.now(clock.withZone(QUOTA_ZONE));
         OffsetDateTime from = today.atStartOfDay(QUOTA_ZONE).toOffsetDateTime();
         OffsetDateTime to = today.plusDays(1).atStartOfDay(QUOTA_ZONE).toOffsetDateTime();
+        // Serializa por usuario el conteo y la inserción para que creaciones
+        // concurrentes no superen el máximo (change harden-creation-limits-concurrency).
+        gymRepository.lockCreationLimitForUser(username);
         if (gymRepository.countByCreatedByAndCreatedAtBetween(username, from, to) >= MAX_GYMS_PER_DAY) {
             throw new GymDailyLimitExceededException(MAX_GYMS_PER_DAY);
         }

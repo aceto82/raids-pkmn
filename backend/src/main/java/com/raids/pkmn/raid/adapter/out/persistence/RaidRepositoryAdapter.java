@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import com.raids.pkmn.raid.application.port.out.RaidPage;
@@ -23,9 +24,11 @@ import com.raids.pkmn.raid.domain.Raid;
 public class RaidRepositoryAdapter implements RaidRepository {
 
     private final RaidJpaRepository raidJpaRepository;
+    private final JdbcTemplate jdbcTemplate;
 
-    public RaidRepositoryAdapter(RaidJpaRepository raidJpaRepository) {
+    public RaidRepositoryAdapter(RaidJpaRepository raidJpaRepository, JdbcTemplate jdbcTemplate) {
         this.raidJpaRepository = raidJpaRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -67,6 +70,17 @@ public class RaidRepositoryAdapter implements RaidRepository {
     @Override
     public List<Raid> findAllByRaidTimeAfterAndGymIdIn(OffsetDateTime cutoff, Collection<UUID> gymIds) {
         return raidJpaRepository.findAllByRaidTimeAfterAndGymIdIn(cutoff, gymIds);
+    }
+
+    @Override
+    public void lockCreationLimitForUser(String createdBy) {
+        // Advisory lock transaccional de PostgreSQL (namespace 1 = raids): se
+        // ejecuta con JdbcTemplate porque Hibernate rechaza un SELECT nativo
+        // bajo @Modifying (design de harden-creation-limits-concurrency).
+        // query() y no update(): pgjdbc rechaza executeUpdate() sobre SELECT.
+        jdbcTemplate.query("SELECT pg_advisory_xact_lock(1, hashtext(?))",
+                (org.springframework.jdbc.core.RowCallbackHandler) resultSet -> {
+                }, createdBy);
     }
 
     @Override
