@@ -35,11 +35,15 @@ class PokemonDataLoaderTest {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private PokemonDataLoader newLoader(RestClient.Builder builder) {
+        return newLoader(builder, "classpath:pokemon-types.json");
+    }
+
+    private PokemonDataLoader newLoader(RestClient.Builder builder, String typesResource) {
         return new PokemonDataLoader(new DefaultResourceLoader(), OBJECT_MAPPER,
                 new PokemonProperties(
                         new PokemonProperties.Api(BASE_URL, 2, Duration.ofSeconds(2), Duration.ofSeconds(5),
                                 true, Duration.ofHours(6), 3, Duration.ofMillis(1)),
-                        new PokemonProperties.Data("classpath:test-pokemons.json", "classpath:pokemon-types.json")),
+                        new PokemonProperties.Data("classpath:test-pokemons.json", typesResource)),
                 builder.baseUrl(BASE_URL).build());
     }
 
@@ -196,5 +200,29 @@ class PokemonDataLoaderTest {
         assertThat(first.isAlive()).isFalse();
         assertThat(loader.getPokemons()).hasSize(1);
         server.verify(); // exactamente una obtención del catálogo
+    }
+
+    @Test
+    void loadToleratesNonNumericTypeKeysAndKeepsValidOnes() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
+                .andRespond(withSuccess("""
+                        {"next": null,
+                         "results": [
+                           {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}
+                         ]}
+                        """, MediaType.APPLICATION_JSON));
+
+        // Recurso de tipos con claves válidas y no numéricas mezcladas ("abc").
+        PokemonDataLoader loader = newLoader(builder, "classpath:test-pokemon-types.json");
+        loader.load(); // no lanza: la clave inválida se descarta con un warning
+        loader.refreshFromPokeApi();
+
+        // El refresco lee los tipos del mapa: id 1 válido conserva grass/poison; si la
+        // clave inválida hubiera desechado todo el mapa, los tipos quedarían vacíos.
+        assertThat(loader.getPokemons()).hasSize(1);
+        assertThat(loader.getPokemons().get(0).types()).containsExactly("grass", "poison");
+        server.verify();
     }
 }
