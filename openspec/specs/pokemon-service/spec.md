@@ -89,6 +89,14 @@ El sistema SHALL incorporar los tipos de cada Pokémon a partir de un mapeo est�
 - **WHEN** la aplicación arranca sin PokeAPI disponible y se consulta la lista o el detalle de un Pokémon
 - **THEN** las respuestas incluyen los tipos desde el snapshot empaquetado, sin fallar el arranque
 
+#### Scenario: Claves no numéricas en el recurso de tipos
+- **WHEN** el recurso de tipos empaquetado contiene claves no numéricas junto a claves válidas
+- **THEN** la aplicación arranca sin fallar, descarta las claves no numéricas y conserva los tipos de las claves válidas
+
+#### Scenario: Recurso de tipos ausente o ilegible
+- **WHEN** el recurso de tipos empaquetado no está disponible o no puede leerse
+- **THEN** la aplicación arranca sin fallar y los Pokémon quedan sin tipos, igual que el comportamiento actual
+
 ### Requirement: Refresco periódico del catálogo
 El sistema SHALL refrescar el catálogo de Pokémon periódicamente desde la PokeAPI mientras la aplicación está en ejecución, sin requerir reinicio, y SHALL no ejecutar dos refrescos en paralelo.
 
