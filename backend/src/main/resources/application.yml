@@ -112,4 +112,3 @@ pokemon:
   # en los @Value de PokemonDataLoader; change introduce-configuration-properties).
   data:
     resource: classpath:pokemons.json
-    types-resource: classpath:pokemon-types.json

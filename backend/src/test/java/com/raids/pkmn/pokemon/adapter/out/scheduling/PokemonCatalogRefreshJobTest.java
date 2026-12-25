@@ -31,7 +31,7 @@ class PokemonCatalogRefreshJobTest {
         return new PokemonProperties(
                 new PokemonProperties.Api(BASE_URL, 2, Duration.ofSeconds(2), Duration.ofSeconds(5),
                         refreshEnabled, Duration.ofHours(6), 3, Duration.ofMillis(1)),
-                new PokemonProperties.Data("classpath:test-pokemons.json", "classpath:pokemon-types.json"));
+                new PokemonProperties.Data("classpath:test-pokemons.json"));
     }
 
     private static PokemonDataLoader newLoader(RestClient.Builder builder, PokemonProperties properties) {

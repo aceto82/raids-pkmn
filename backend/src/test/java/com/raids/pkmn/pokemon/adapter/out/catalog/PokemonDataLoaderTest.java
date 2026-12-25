@@ -36,15 +36,11 @@ class PokemonDataLoaderTest {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private PokemonDataLoader newLoader(RestClient.Builder builder) {
-        return newLoader(builder, "classpath:pokemon-types.json");
-    }
-
-    private PokemonDataLoader newLoader(RestClient.Builder builder, String typesResource) {
         return new PokemonDataLoader(new DefaultResourceLoader(), OBJECT_MAPPER,
                 new PokemonProperties(
                         new PokemonProperties.Api(BASE_URL, 2, Duration.ofSeconds(2), Duration.ofSeconds(5),
                                 true, Duration.ofHours(6), 3, Duration.ofMillis(1)),
-                        new PokemonProperties.Data("classpath:test-pokemons.json", typesResource)),
+                        new PokemonProperties.Data("classpath:test-pokemons.json")),
                 builder.baseUrl(BASE_URL).build());
     }
 
@@ -250,24 +246,6 @@ class PokemonDataLoaderTest {
         assertThat(first.isAlive()).isFalse();
         assertThat(loader.getPokemons()).hasSize(1);
         server.verify(); // exactamente una obtención del catálogo
-    }
-
-    @Test
-    void loadToleratesNonNumericTypeKeysAndKeepsValidOnes() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-
-        // Recurso de tipos con claves válidas y no numéricas mezcladas ("abc").
-        PokemonDataLoader loader = newLoader(builder, "classpath:test-pokemon-types.json");
-        loader.load(); // no lanza: la clave inválida se descarta con un warning
-
-        // La tolerancia se observa en el arranque: el recurso defectuoso no impide
-        // cargar el snapshot intacto. Desde el change refresh-pokemon-types-from-pokeapi
-        // el refresco ya no lee el mapa empaquetado (reconstruye los tipos desde /type),
-        // por lo que este test deja de ejercitar el refresco.
-        assertThat(loader.getPokemons()).hasSize(1);
-        assertThat(loader.getPokemons().get(0).types()).containsExactly("grass", "poison");
-        server.verify(); // el arranque no hace llamadas HTTP
     }
 
     @Test

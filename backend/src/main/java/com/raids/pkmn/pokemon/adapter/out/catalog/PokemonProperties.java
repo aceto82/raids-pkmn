@@ -36,9 +36,9 @@ public record PokemonProperties(Api api, Data data) {
     }
 
     /**
-     * @param resource recurso del snapshot de Pokémon (ej. {@code classpath:pokemons.json})
-     * @param typesResource recurso del snapshot de tipos (ej. {@code classpath:pokemon-types.json})
+     * @param resource recurso del snapshot de Pokémon (ej. {@code classpath:pokemons.json});
+     *     cada entrada incluye sus tipos, así que no hace falta un recurso de tipos aparte
      */
-    public record Data(String resource, String typesResource) {
+    public record Data(String resource) {
     }
 }
