@@ -50,6 +50,19 @@ class PokemonCatalogRefreshJobTest {
                            {"name": "pikachu", "url": "https://pokeapi.co/api/v2/pokemon/25/"}
                          ]}
                         """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/type?limit=100&offset=0"))
+                .andRespond(withSuccess("""
+                        {"next": null,
+                         "results": [
+                           {"name": "electric", "url": "https://pokeapi.co/api/v2/type/electric/"}
+                         ]}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/type/electric"))
+                .andRespond(withSuccess("""
+                        {"pokemon": [
+                          {"pokemon": {"name": "pikachu", "url": "https://pokeapi.co/api/v2/pokemon/25/"}, "slot": 1}
+                        ]}
+                        """, MediaType.APPLICATION_JSON));
 
         PokemonProperties properties = properties(true);
         PokemonDataLoader loader = newLoader(builder, properties);
@@ -61,6 +74,8 @@ class PokemonCatalogRefreshJobTest {
         // El catálogo sirve los datos de la PokeAPI (pikachu), no el snapshot (bulbasaur).
         assertThat(loader.getPokemons()).hasSize(1);
         assertThat(loader.getPokemons().get(0).name()).isEqualTo("pikachu");
+        // Los tipos también llegan reconstruidos desde /type en el mismo ciclo.
+        assertThat(loader.getPokemons().get(0).types()).containsExactly("electric");
         server.verify();
     }
 

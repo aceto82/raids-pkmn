@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,9 +41,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * ({@code pokemon.data.resource}) y lo refresca de forma asíncrona desde la PokeAPI después
  * del arranque (change speed-up-pokemon-catalog-loading).
  * <p>
- * El refresco obtiene el Pokédex completo del endpoint {@code /pokemon} de forma paginada y
- * deriva las URLs de los sprites determinísticamente a partir del identificador; al fallar,
- * conserva el snapshot.
+ * El refresco obtiene el Pokédex completo del endpoint {@code /pokemon} de forma paginada,
+ * reconstruye el mapa id→tipos invirtiendo los endpoints {@code /type/*} y deriva las URLs
+ * de los sprites determinísticamente a partir del identificador; catálogo y tipos se
+ * reemplazan como una sola unidad cuando el ciclo completo tiene éxito y, al fallar, se
+ * conserva el estado anterior (change refresh-pokemon-types-from-pokeapi).
  */
 @Component
 public class PokemonDataLoader {
@@ -52,6 +55,9 @@ public class PokemonDataLoader {
     private static final String SPRITES_BASE_URL =
             "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/";
     private static final Pattern POKEMON_URL_ID = Pattern.compile("/pokemon/(\\d+)/?$");
+
+    /** Tamaño de página fijo del listado de tipos (design D4: los 21 tipos actuales caben). */
+    private static final int TYPE_PAGE_SIZE = 100;
 
     private final RestClient restClient;
     private final ResourceLoader resourceLoader;
@@ -66,8 +72,9 @@ public class PokemonDataLoader {
     /** Catálogo en memoria; {@code volatile} para que el refresco asíncrono lo reemplace de forma atómica. */
     private volatile List<Pokemon> pokemons;
     /**
-     * Mapa id→tipos; {@code volatile} por la misma razón que {@code pokemons}: escritura
-     * única en el arranque ({@link #load()}) y lectura desde los hilos de refresco.
+     * Mapa id→tipos; {@code volatile} por la misma razón que {@code pokemons}: se carga
+     * desde el recurso empaquetado en el arranque ({@link #load()}) y el refresco lo
+     * reemplaza junto con el catálogo cuando el ciclo completo tiene éxito.
      */
     private volatile Map<Long, List<String>> typesById = Map.of();
 
@@ -136,7 +143,8 @@ public class PokemonDataLoader {
 
     /**
      * Refresca el catálogo desde la PokeAPI con reintentos y backoff exponencial
-     * (change periodic-pokemon-catalog-refresh): al éxito lo reemplaza de forma atómica;
+     * (change periodic-pokemon-catalog-refresh): al éxito reemplaza de forma atómica el
+     * catálogo y el mapa de tipos como una sola unidad;
      * si se agotan los intentos conserva el último catálogo válido (snapshot empaquetado
      * o refresco anterior) y loguea un warning. La espera entre intentos es
      * interrumpible: si el hilo es interrumpido se restaura su flag y se conserva el
@@ -159,9 +167,18 @@ public class PokemonDataLoader {
         Duration backoff = initialBackoff;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
-                List<Pokemon> fetched = fetchFromPokeApi();
+                // Todo o nada por ciclo (design D2): el listado y la inversión de /type se
+                // construyen en variables locales y ambos campos volatile se asignan juntos
+                // solo al completar el ciclo; cualquier fallo conserva el estado anterior.
+                List<PokeApiRef> refs = fetchPokemonRefs();
+                Map<Long, List<String>> fetchedTypes = fetchTypesFromPokeApi();
+                List<Pokemon> fetched = refs.stream()
+                        .map(ref -> toPokemonInfo(ref, fetchedTypes))
+                        .toList();
+                this.typesById = fetchedTypes;
                 this.pokemons = fetched;
-                log.info("Catálogo de Pokémon refrescado desde PokeAPI: {} registros", fetched.size());
+                log.info("Catálogo de Pokémon refrescado desde PokeAPI: {} registros, {} ids con tipos",
+                        fetched.size(), fetchedTypes.size());
                 return;
             } catch (RuntimeException e) {
                 if (attempt == maxAttempts) {
@@ -208,8 +225,12 @@ public class PokemonDataLoader {
         Thread.ofVirtual().name("pokemon-catalog-refresh").start(this::refreshFromPokeApi);
     }
 
-    private List<Pokemon> fetchFromPokeApi() {
-        List<Pokemon> result = new ArrayList<>();
+    /**
+     * Obtiene el listado paginado de Pokémon desde {@code /pokemon} (referencias
+     * nombre+URL). Un listado vacío se considera fallo del ciclo.
+     */
+    private List<PokeApiRef> fetchPokemonRefs() {
+        List<PokeApiRef> result = new ArrayList<>();
         int offset = 0;
         while (true) {
             PokeApiPage page = restClient.get()
@@ -219,9 +240,7 @@ public class PokemonDataLoader {
             if (page == null || page.results() == null || page.results().isEmpty()) {
                 break;
             }
-            for (PokeApiRef ref : page.results()) {
-                result.add(toPokemonInfo(ref));
-            }
+            result.addAll(page.results());
             if (page.next() == null) {
                 break;
             }
@@ -233,11 +252,61 @@ public class PokemonDataLoader {
         return List.copyOf(result);
     }
 
-    private Pokemon toPokemonInfo(PokeApiRef ref) {
+    /**
+     * Construye el mapa id→tipos invirtiendo los endpoints de tipos de la PokeAPI
+     * (change refresh-pokemon-types-from-pokeapi): lista los tipos ({@code GET /type})
+     * y consulta cada uno ({@code GET /type/{name}}) para invertir la pertenencia
+     * {@code pokemon[]}, ordenando los tipos de cada Pokémon por su {@code slot}.
+     * Un mapa vacío se considera fallo del ciclo (design D3): se lanza
+     * {@link IllegalStateException} para que el refresco reintente el ciclo completo.
+     * Package-private para el test unitario de la inversión.
+     */
+    Map<Long, List<String>> fetchTypesFromPokeApi() {
+        Map<Long, List<PokeApiTypeSlot>> slotsById = new HashMap<>();
+        int offset = 0;
+        while (true) {
+            PokeApiTypePage page = restClient.get()
+                    .uri("/type?limit={limit}&offset={offset}", TYPE_PAGE_SIZE, offset)
+                    .retrieve()
+                    .body(PokeApiTypePage.class);
+            if (page == null || page.results() == null || page.results().isEmpty()) {
+                break;
+            }
+            for (PokeApiRef typeRef : page.results()) {
+                PokeApiTypeDetail detail = restClient.get()
+                        .uri("/type/{name}", typeRef.name())
+                        .retrieve()
+                        .body(PokeApiTypeDetail.class);
+                if (detail == null || detail.pokemon() == null) {
+                    continue;
+                }
+                for (PokeApiTypeMember member : detail.pokemon()) {
+                    Long id = extractId(member.pokemon().url());
+                    slotsById.computeIfAbsent(id, key -> new ArrayList<>())
+                            .add(new PokeApiTypeSlot(member.slot(), typeRef.name()));
+                }
+            }
+            if (page.next() == null) {
+                break;
+            }
+            offset += page.results().size();
+        }
+        if (slotsById.isEmpty()) {
+            throw new IllegalStateException("La PokeAPI no devolvió tipos de Pokémon");
+        }
+        Map<Long, List<String>> typesById = new HashMap<>();
+        slotsById.forEach((id, slots) -> typesById.put(id, slots.stream()
+                .sorted(Comparator.comparingInt(PokeApiTypeSlot::slot))
+                .map(PokeApiTypeSlot::typeName)
+                .toList()));
+        return Map.copyOf(typesById);
+    }
+
+    private Pokemon toPokemonInfo(PokeApiRef ref, Map<Long, List<String>> typesById) {
         Long id = extractId(ref.url());
         String frontDefault = SPRITES_BASE_URL + id + ".png";
         String frontShiny = SPRITES_BASE_URL + "shiny/" + id + ".png";
-        List<String> types = this.typesById.getOrDefault(id, List.of());
+        List<String> types = typesById.getOrDefault(id, List.of());
         return new Pokemon(id, ref.name(), types, frontDefault, new PokemonSprites(frontDefault, frontShiny));
     }
 
@@ -308,5 +377,19 @@ public class PokemonDataLoader {
     }
 
     record PokeApiRef(String name, String url) {
+    }
+
+    record PokeApiTypePage(String next, List<PokeApiRef> results) {
+    }
+
+    /** Detalle de un tipo: pertenencia {@code pokemon[]} con el {@code slot} de cada Pokémon. */
+    record PokeApiTypeDetail(List<PokeApiTypeMember> pokemon) {
+    }
+
+    record PokeApiTypeMember(PokeApiRef pokemon, int slot) {
+    }
+
+    /** Par (slot, nombre de tipo) acumulado en la inversión de {@code /type/*}; se ordena por slot. */
+    private record PokeApiTypeSlot(int slot, String typeName) {
     }
 }
