@@ -133,10 +133,15 @@ public class RaidController {
     /**
      * Stream de eventos SSE (raid_created, raid_attendance_changed,
      * raid_deleted). La reconexión la gestiona el cliente (EventSource nativo).
+     * Si ya se alcanzó el límite global de suscriptores (design D4 del change
+     * harden-sse-broadcast-backpressure), la apertura se rechaza con 503 y el
+     * EventSource reintenta con su backoff.
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream() {
-        return eventStream.subscribe();
+    public ResponseEntity<SseEmitter> stream() {
+        return eventStream.subscribe()
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build());
     }
 
     /** Mapeo campo a campo del DTO web ya validado al comando del caso de uso. */
