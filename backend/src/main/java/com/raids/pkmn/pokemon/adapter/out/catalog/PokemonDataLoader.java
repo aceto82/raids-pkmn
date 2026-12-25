@@ -65,7 +65,11 @@ public class PokemonDataLoader {
 
     /** Catálogo en memoria; {@code volatile} para que el refresco asíncrono lo reemplace de forma atómica. */
     private volatile List<Pokemon> pokemons;
-    private Map<Long, List<String>> typesById = Map.of();
+    /**
+     * Mapa id→tipos; {@code volatile} por la misma razón que {@code pokemons}: escritura
+     * única en el arranque ({@link #load()}) y lectura desde los hilos de refresco.
+     */
+    private volatile Map<Long, List<String>> typesById = Map.of();
 
     /**
      * Guarda anti-solapamiento (change periodic-pokemon-catalog-refresh): el refresco
@@ -240,6 +244,9 @@ public class PokemonDataLoader {
     /**
      * Carga el mapeo estático id→tipos empaquetado. Si el recurso no está disponible,
      * se usa un mapa vacío (los Pokémon quedarían sin tipos, sin fallar el arranque).
+     * Las claves no numéricas se descartan individualmente con un warning (change
+     * harden-pokemon-types-loading): una clave defectuosa no aborta el arranque ni
+     * desecha los tipos del resto.
      */
     private Map<Long, List<String>> loadTypesById() {
         Resource resource = resourceLoader.getResource(typesResourceLocation);
@@ -247,7 +254,14 @@ public class PokemonDataLoader {
             Map<String, List<String>> raw = objectMapper.readValue(inputStream, new TypeReference<>() {
             });
             Map<Long, List<String>> map = new HashMap<>();
-            raw.forEach((key, value) -> map.put(Long.valueOf(key), List.copyOf(value)));
+            raw.forEach((key, value) -> {
+                try {
+                    map.put(Long.valueOf(key), List.copyOf(value));
+                } catch (NumberFormatException e) {
+                    log.warn("Entrada con clave no numérica '{}' descartada del mapa de tipos {}",
+                            key, typesResourceLocation);
+                }
+            });
             return Map.copyOf(map);
         } catch (IOException e) {
             log.warn("No se pudo cargar el mapa de tipos {}: {}", typesResourceLocation, e.getMessage());
