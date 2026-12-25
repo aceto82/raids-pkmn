@@ -650,11 +650,32 @@ class RaidControllerTest {
         RaidResponseAssembler.toResponse(writeService.unconfirm(created.id(), "test-user"));
         writeService.delete(created.id(), "owner");
 
+        // La difusión es asíncrona (escritor en thread virtual por suscriptor):
+        // RaidControllerTest no tiene acceso al emitter del registro, así que se
+        // espera a que el writer entregue el contenido al response del stream con
+        // un deadline.
+        awaitStreamContent(stream, "raid_deleted");
         String content = stream.getResponse().getContentAsString();
         assertThat(content).contains("raid_created");
         assertThat(content).contains("raid_attendance_changed");
         assertThat(content).contains("raid_deleted");
         assertThat(content).contains(created.id().toString());
+    }
+
+    /**
+     * Espera activa (deadline) hasta que el stream async acumule el texto dado.
+     * El contenido se acumula en el emitter en cuanto el writer lo envía, sin
+     * necesidad de completar la respuesta.
+     */
+    private static void awaitStreamContent(MvcResult stream, String expected) throws Exception {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            String content = stream.getResponse().getContentAsString();
+            if (content.contains(expected)) {
+                return;
+            }
+            Thread.sleep(50);
+        }
     }
 
     /**

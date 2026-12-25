@@ -76,6 +76,15 @@ management:
         enabled: true
 
 app:
+  # Stream SSE de raids (change harden-sse-broadcast-backpressure): la cola
+  # acota la entrega por suscriptor y el límite global acota las conexiones
+  # simultáneas de la instancia única del registro. Defaults de SseProperties:
+  # queue-capacity=32 y max-subscribers=500; al alcanzar el límite, abrir el
+  # stream responde 503. Los overrides vía ENV no son necesarios para el
+  # arranque: los defaults del record se aplican si la sección falta.
+  sse:
+    queue-capacity: 32
+    max-subscribers: 500
   security:
     allowed-origins: ${APP_SECURITY_ALLOWED_ORIGINS:http://localhost:4200}
     # Origen explícito del frontend para post_logout_redirect_uri y la redirección
