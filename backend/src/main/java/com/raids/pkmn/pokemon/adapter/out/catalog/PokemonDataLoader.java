@@ -63,20 +63,17 @@ public class PokemonDataLoader {
     private final ResourceLoader resourceLoader;
     private final ObjectMapper objectMapper;
     private final String resourceLocation;
-    private final String typesResourceLocation;
     private final int pageSize;
     private final boolean refreshEnabled;
     private final int maxAttempts;
     private final Duration initialBackoff;
 
-    /** Catálogo en memoria; {@code volatile} para que el refresco asíncrono lo reemplace de forma atómica. */
-    private volatile List<Pokemon> pokemons;
     /**
-     * Mapa id→tipos; {@code volatile} por la misma razón que {@code pokemons}: se carga
-     * desde el recurso empaquetado en el arranque ({@link #load()}) y el refresco lo
-     * reemplaza junto con el catálogo cuando el ciclo completo tiene éxito.
+     * Catálogo en memoria; {@code volatile} para que el refresco asíncrono lo reemplace de
+     * forma atómica. Cada {@link Pokemon} lleva sus tipos, así que no se necesita un mapa
+     * id→tipos aparte: el refresco los reconstruye desde la PokeAPI en el mismo ciclo.
      */
-    private volatile Map<Long, List<String>> typesById = Map.of();
+    private volatile List<Pokemon> pokemons;
 
     /**
      * Guarda anti-solapamiento (change periodic-pokemon-catalog-refresh): el refresco
@@ -104,7 +101,6 @@ public class PokemonDataLoader {
         this.resourceLoader = resourceLoader;
         this.objectMapper = objectMapper;
         this.resourceLocation = properties.data().resource();
-        this.typesResourceLocation = properties.data().typesResource();
         this.pageSize = properties.api().pageSize();
         this.refreshEnabled = properties.api().refreshEnabled();
         this.maxAttempts = Math.max(1, properties.api().maxAttempts());
@@ -127,7 +123,6 @@ public class PokemonDataLoader {
      */
     @PostConstruct
     public void load() {
-        this.typesById = loadTypesById();
         this.pokemons = loadSnapshot();
         log.info("Catálogo de Pokémon cargado desde el snapshot empaquetado: {} registros", this.pokemons.size());
     }
@@ -175,7 +170,6 @@ public class PokemonDataLoader {
                 List<Pokemon> fetched = refs.stream()
                         .map(ref -> toPokemonInfo(ref, fetchedTypes))
                         .toList();
-                this.typesById = fetchedTypes;
                 this.pokemons = fetched;
                 log.info("Catálogo de Pokémon refrescado desde PokeAPI: {} registros, {} ids con tipos",
                         fetched.size(), fetchedTypes.size());
@@ -308,34 +302,6 @@ public class PokemonDataLoader {
         String frontShiny = SPRITES_BASE_URL + "shiny/" + id + ".png";
         List<String> types = typesById.getOrDefault(id, List.of());
         return new Pokemon(id, ref.name(), types, frontDefault, new PokemonSprites(frontDefault, frontShiny));
-    }
-
-    /**
-     * Carga el mapeo estático id→tipos empaquetado. Si el recurso no está disponible,
-     * se usa un mapa vacío (los Pokémon quedarían sin tipos, sin fallar el arranque).
-     * Las claves no numéricas se descartan individualmente con un warning (change
-     * harden-pokemon-types-loading): una clave defectuosa no aborta el arranque ni
-     * desecha los tipos del resto.
-     */
-    private Map<Long, List<String>> loadTypesById() {
-        Resource resource = resourceLoader.getResource(typesResourceLocation);
-        try (InputStream inputStream = resource.getInputStream()) {
-            Map<String, List<String>> raw = objectMapper.readValue(inputStream, new TypeReference<>() {
-            });
-            Map<Long, List<String>> map = new HashMap<>();
-            raw.forEach((key, value) -> {
-                try {
-                    map.put(Long.valueOf(key), List.copyOf(value));
-                } catch (NumberFormatException e) {
-                    log.warn("Entrada con clave no numérica '{}' descartada del mapa de tipos {}",
-                            key, typesResourceLocation);
-                }
-            });
-            return Map.copyOf(map);
-        } catch (IOException e) {
-            log.warn("No se pudo cargar el mapa de tipos {}: {}", typesResourceLocation, e.getMessage());
-            return Map.of();
-        }
     }
 
     private static Long extractId(String url) {
