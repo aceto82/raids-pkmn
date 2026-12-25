@@ -60,7 +60,7 @@ import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;
  * {@code @Transactional} revierte cada caso y el gimnasio y el nivel se toman
  * del catálogo sembrado por Flyway.
  */
-@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
 @AutoConfigureMockMvc
 @Testcontainers
 @Transactional

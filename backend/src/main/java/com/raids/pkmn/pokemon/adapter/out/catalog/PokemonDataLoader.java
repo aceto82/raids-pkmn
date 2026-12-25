@@ -33,6 +33,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.http.HttpClient;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Carga el catálogo de Pokémon al arrancar la aplicación desde el snapshot empaquetado
@@ -58,11 +59,20 @@ public class PokemonDataLoader {
     private final String resourceLocation;
     private final String typesResourceLocation;
     private final int pageSize;
-    private final boolean refreshOnStartup;
+    private final boolean refreshEnabled;
+    private final int maxAttempts;
+    private final Duration initialBackoff;
 
     /** Catálogo en memoria; {@code volatile} para que el refresco asíncrono lo reemplace de forma atómica. */
     private volatile List<Pokemon> pokemons;
     private Map<Long, List<String>> typesById = Map.of();
+
+    /**
+     * Guarda anti-solapamiento (change periodic-pokemon-catalog-refresh): el refresco
+     * inicial (thread virtual del arranque) y el periódico (job) comparten esta guarda;
+     * si ya hay un refresco en curso, la invocación solapada se descarta.
+     */
+    private final AtomicBoolean refreshInProgress = new AtomicBoolean(false);
 
     @Autowired
     public PokemonDataLoader(ResourceLoader resourceLoader,
@@ -75,16 +85,19 @@ public class PokemonDataLoader {
 
     /**
      * Constructor para tests: permite inyectar un {@link RestClient} ya construido
-     * (por ejemplo, enlazado a un MockRestServiceServer).
+     * (por ejemplo, enlazado a un MockRestServiceServer). Público para los tests del
+     * feature fuera de este paquete (p. ej. el job de refresco periódico).
      */
-    PokemonDataLoader(ResourceLoader resourceLoader, ObjectMapper objectMapper, PokemonProperties properties,
+    public PokemonDataLoader(ResourceLoader resourceLoader, ObjectMapper objectMapper, PokemonProperties properties,
                       RestClient restClient) {
         this.resourceLoader = resourceLoader;
         this.objectMapper = objectMapper;
         this.resourceLocation = properties.data().resource();
         this.typesResourceLocation = properties.data().typesResource();
         this.pageSize = properties.api().pageSize();
-        this.refreshOnStartup = properties.api().refreshOnStartup();
+        this.refreshEnabled = properties.api().refreshEnabled();
+        this.maxAttempts = Math.max(1, properties.api().maxAttempts());
+        this.initialBackoff = properties.api().initialBackoff();
         this.restClient = restClient;
     }
 
@@ -102,7 +115,7 @@ public class PokemonDataLoader {
      * por un problema con la API externa.
      */
     @PostConstruct
-    void load() {
+    public void load() {
         this.typesById = loadTypesById();
         this.pokemons = loadSnapshot();
         log.info("Catálogo de Pokémon cargado desde el snapshot empaquetado: {} registros", this.pokemons.size());
@@ -118,18 +131,59 @@ public class PokemonDataLoader {
     }
 
     /**
-     * Refresca el catálogo desde la PokeAPI: al éxito lo reemplaza de forma atómica; al
-     * fallar conserva el snapshot y loguea un warning, sin reintentos (el siguiente
-     * arranque reintenta).
+     * Refresca el catálogo desde la PokeAPI con reintentos y backoff exponencial
+     * (change periodic-pokemon-catalog-refresh): al éxito lo reemplaza de forma atómica;
+     * si se agotan los intentos conserva el último catálogo válido (snapshot empaquetado
+     * o refresco anterior) y loguea un warning. La espera entre intentos es
+     * interrumpible: si el hilo es interrumpido se restaura su flag y se conserva el
+     * catálogo anterior. Una invocación solapada (mientras hay un refresco en curso) se
+     * descarta sin llegar a HTTP.
      */
-    void refreshFromPokeApi() {
+    public void refreshFromPokeApi() {
+        if (!refreshInProgress.compareAndSet(false, true)) {
+            log.debug("Refresco del catálogo ya en curso; se descarta la invocación solapada");
+            return;
+        }
         try {
-            List<Pokemon> fetched = fetchFromPokeApi();
-            this.pokemons = fetched;
-            log.info("Catálogo de Pokémon refrescado desde PokeAPI: {} registros", fetched.size());
-        } catch (RuntimeException e) {
-            log.warn("No se pudo refrescar el catálogo desde PokeAPI ({}); se conserva el snapshot empaquetado",
-                    e.getMessage());
+            refreshWithRetries();
+        } finally {
+            refreshInProgress.set(false);
+        }
+    }
+
+    private void refreshWithRetries() {
+        Duration backoff = initialBackoff;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                List<Pokemon> fetched = fetchFromPokeApi();
+                this.pokemons = fetched;
+                log.info("Catálogo de Pokémon refrescado desde PokeAPI: {} registros", fetched.size());
+                return;
+            } catch (RuntimeException e) {
+                if (attempt == maxAttempts) {
+                    log.warn("No se pudo refrescar el catálogo desde PokeAPI tras {} intentos ({}); "
+                            + "se conserva el catálogo anterior", maxAttempts, e.getMessage());
+                    return;
+                }
+                log.warn("Fallo al refrescar el catálogo desde PokeAPI (intento {}/{}): {}; "
+                        + "se reintenta en {} ms", attempt, maxAttempts, e.getMessage(), backoff.toMillis());
+                if (!sleepInterruptibly(backoff)) {
+                    log.warn("Refresco del catálogo interrumpido; se conserva el catálogo anterior");
+                    return;
+                }
+                backoff = backoff.multipliedBy(2);
+            }
+        }
+    }
+
+    /** Espera interrumpible entre intentos de refresco; {@code false} si el hilo fue interrumpido. */
+    private static boolean sleepInterruptibly(Duration backoff) {
+        try {
+            Thread.sleep(backoff);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         }
     }
 
@@ -137,11 +191,11 @@ public class PokemonDataLoader {
      * Dispara el refresco asíncrono después del arranque: la app sirve el snapshot de
      * inmediato y la PokeAPI actualiza el catálogo en un thread virtual dedicado, fuera
      * del camino crítico (design D2). Se desactiva con
-     * {@code pokemon.api.refresh-on-startup=false} (hermeticidad de tests).
+     * {@code pokemon.api.refresh-enabled=false} (hermeticidad de tests).
      */
     @EventListener(ApplicationReadyEvent.class)
     void refreshAfterStartup() {
-        if (!refreshOnStartup) {
+        if (!refreshEnabled) {
             return;
         }
         // Thread virtual (change harden-backend-robustness): el refresco hace llamadas

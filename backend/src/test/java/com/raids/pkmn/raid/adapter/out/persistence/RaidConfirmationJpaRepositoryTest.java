@@ -30,7 +30,7 @@ import com.raids.pkmn.raid.domain.Raid;
  * sobre el contenedor, {@code @Transactional} revierte cada caso y el gimnasio y
  * el nivel se toman del catálogo sembrado (mismo patrón que {@code RaidControllerTest}).
  */
-@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
 @Testcontainers
 @Transactional
 class RaidConfirmationJpaRepositoryTest {
