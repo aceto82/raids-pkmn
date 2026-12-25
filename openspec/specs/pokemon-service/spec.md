@@ -78,24 +78,36 @@ El sistema SHALL servir el catálogo de Pokémon refrescado desde la PokeAPI a t
 - **WHEN** el refresco asíncrono reemplaza de forma atómica el catálogo en memoria tras el arranque
 - **THEN** la búsqueda, el detalle de Pokémon y la resolución de sprites de raids sirven el catálogo refrescado sin que sea necesario reiniciar la aplicación
 
-### Requirement: Tipos de Pokémon desde mapeo estático
-El sistema SHALL incorporar los tipos de cada Pokémon a partir de un mapeo estático `id→tipos` empaquetado como recurso de la aplicación y SHALL incluirlos en las respuestas de lista y detalle. El snapshot de fallback empaquetado SHALL incluir igualmente los tipos.
+### Requirement: Tipos de Pokémon refrescados desde la PokeAPI
+El sistema SHALL reconstruir el mapa `id→tipos` en cada refresco desde la PokeAPI invirtiendo los endpoints de tipos (`/type`), ordenando los tipos de cada Pokémon por su `slot`, y SHALL reemplazar el catálogo y el mapa de tipos como una sola unidad solo cuando el refresco completo (listado de Pokémon y tipos) tenga éxito. El snapshot empaquetado de tipos SHALL seguir siendo el fallback del arranque sin red, y SHALL incluirse en las respuestas de lista y detalle.
 
-#### Scenario: Tipos en el detalle
-- **WHEN** un usuario autenticado consulta GET `/api/v1/pokemons/1`
-- **THEN** la respuesta incluye los tipos de Bulbasaur como lista de cadenas (`grass` y `poison`)
+#### Scenario: Tipos de un Pokémon nuevo tras el refresco
+- **WHEN** la PokeAPI incorpora un Pokémon cuyo id no estaba en el snapshot empaquetado y el refresco tiene éxito
+- **THEN** la lista y el detalle de ese Pokémon incluyen sus tipos obtenidos de la PokeAPI, sin requerir reinicio ni regenerar el recurso empaquetado
 
-#### Scenario: Fallback sin PokeAPI incluye tipos
+#### Scenario: Tipos ordenados por slot
+- **WHEN** un Pokémon tiene dos tipos y el refresco tiene éxito
+- **THEN** sus tipos se devuelven con el tipo primario (slot 1) primero y el secundario (slot 2) después
+
+#### Scenario: Fallo en los tipos conserva catálogo y tipos anteriores
+- **WHEN** el listado de Pokémon responde pero la obtención de tipos falla, o viceversa, y se agotan los reintentos
+- **THEN** el sistema conserva tanto el catálogo como el mapa de tipos anteriores y los endpoints siguen sirviendo ese estado sin fallar
+
+#### Scenario: Fallback de arranque sin PokeAPI incluye tipos
 - **WHEN** la aplicación arranca sin PokeAPI disponible y se consulta la lista o el detalle de un Pokémon
 - **THEN** las respuestas incluyen los tipos desde el snapshot empaquetado, sin fallar el arranque
 
-#### Scenario: Claves no numéricas en el recurso de tipos
+#### Scenario: Id ausente del union de tipos
+- **WHEN** un Pokémon del listado no aparece en ningún endpoint de tipos durante el refresco
+- **THEN** el refresco tiene éxito y ese Pokémon se sirve con lista de tipos vacía
+
+#### Scenario: Claves no numéricas en el recurso de tipos empaquetado
 - **WHEN** el recurso de tipos empaquetado contiene claves no numéricas junto a claves válidas
 - **THEN** la aplicación arranca sin fallar, descarta las claves no numéricas y conserva los tipos de las claves válidas
 
-#### Scenario: Recurso de tipos ausente o ilegible
+#### Scenario: Recurso de tipos empaquetado ausente o ilegible
 - **WHEN** el recurso de tipos empaquetado no está disponible o no puede leerse
-- **THEN** la aplicación arranca sin fallar y los Pokémon quedan sin tipos, igual que el comportamiento actual
+- **THEN** la aplicación arranca sin fallar y los Pokémon quedan sin tipos hasta que un refresco exitoso los reconstruya
 
 ### Requirement: Refresco periódico del catálogo
 El sistema SHALL refrescar el catálogo de Pokémon periódicamente desde la PokeAPI mientras la aplicación está en ejecución, sin requerir reinicio, y SHALL no ejecutar dos refrescos en paralelo.
