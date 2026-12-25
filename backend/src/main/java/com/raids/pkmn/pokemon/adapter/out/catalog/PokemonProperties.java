@@ -24,11 +24,15 @@ public record PokemonProperties(Api api, Data data) {
      * @param pageSize tamaño de página de los listados de la PokeAPI
      * @param connectTimeout timeout de conexión del {@code RestClient} de la PokeAPI
      * @param readTimeout timeout de lectura del {@code RestClient} de la PokeAPI
-     * @param refreshOnStartup si el refresco asíncrono desde la PokeAPI se activa tras
-     *     el arranque (en tests se desactiva para que el contexto sea hermético)
+     * @param refreshEnabled si el refresco desde la PokeAPI se activa: gobierna tanto el
+     *     refresco inicial tras el arranque como el periódico (en tests se desactiva para
+     *     que el contexto sea hermético)
+     * @param refreshInterval intervalo entre refrescos periódicos del catálogo
+     * @param maxAttempts intentos por ciclo de refresco ante fallos transitorios
+     * @param initialBackoff espera inicial entre intentos; se duplica en cada reintento
      */
     public record Api(String baseUrl, int pageSize, Duration connectTimeout, Duration readTimeout,
-            boolean refreshOnStartup) {
+            boolean refreshEnabled, Duration refreshInterval, int maxAttempts, Duration initialBackoff) {
     }
 
     /**

@@ -18,7 +18,7 @@ import com.raids.pkmn.gym.domain.GymStatus;
  * precargado en estado ACTIVO tras aplicar todas las migraciones sobre
  * PostgreSQL real (Flyway, como en producción).
  */
-@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
 @Testcontainers
 class GymMigrationTest {
 

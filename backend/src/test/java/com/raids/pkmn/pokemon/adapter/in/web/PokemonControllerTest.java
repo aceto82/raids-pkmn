@@ -25,7 +25,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
  * Tests de integración de {@link PokemonController}: listado, búsqueda, detalle,
  * no encontrado y autenticación.
  */
-@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
 @AutoConfigureMockMvc
 @Testcontainers
 class PokemonControllerTest {

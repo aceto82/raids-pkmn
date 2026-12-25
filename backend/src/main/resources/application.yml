@@ -101,9 +101,13 @@ pokemon:
     page-size: 100
     connect-timeout: 2s
     read-timeout: 5s
-    # Refresco asíncrono desde la PokeAPI tras el arranque (change
-    # speed-up-pokemon-catalog-loading); en tests se desactiva vía properties.
-    refresh-on-startup: true
+    # Refresco del catálogo desde la PokeAPI: inicial tras el arranque y periódico
+    # (changes speed-up-pokemon-catalog-loading y periodic-pokemon-catalog-refresh);
+    # en tests se desactiva vía properties.
+    refresh-enabled: true
+    refresh-interval: 6h
+    max-attempts: 3
+    initial-backoff: 5s
   # Recursos del snapshot empaquetado: fuente única de los defaults (antes vivían
   # en los @Value de PokemonDataLoader; change introduce-configuration-properties).
   data:
