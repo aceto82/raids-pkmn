@@ -103,7 +103,9 @@ public class PokemonDataLoader {
         this.resourceLocation = properties.data().resource();
         this.pageSize = properties.api().pageSize();
         this.refreshEnabled = properties.api().refreshEnabled();
-        this.maxAttempts = Math.max(1, properties.api().maxAttempts());
+        // Sin clamp defensivo: la validación de PokemonProperties (@Min(1)) garantiza
+        // maxAttempts >= 1 en el bind de Spring (change harden-configuration-properties-validation).
+        this.maxAttempts = properties.api().maxAttempts();
         this.initialBackoff = properties.api().initialBackoff();
         this.restClient = restClient;
     }
