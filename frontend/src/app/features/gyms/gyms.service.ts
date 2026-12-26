@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { environment } from '@env/environment';
 import type { NearbyFilter } from '@core/geolocation/geolocation.service';
+import { PAGE_SIZE, buildListParams } from '@core/http/list-params';
 import type { Gym, GymStatus } from '@features/gyms/models/gym';
 
 /**
@@ -26,24 +27,15 @@ export class GymsService {
    */
   listGymsRequest(
     page = 0,
-    size = 8,
+    size = PAGE_SIZE,
     search?: string,
     city?: string,
     nearby?: NearbyFilter,
   ): HttpResourceRequest {
-    let params = new HttpParams().set('page', page).set('size', size);
-    if (search) {
-      params = params.set('search', search);
-    }
-    if (nearby) {
-      params = params
-        .set('lat', nearby.lat)
-        .set('lng', nearby.lng)
-        .set('radiusKm', nearby.radiusKm);
-    } else if (city) {
-      params = params.set('city', city);
-    }
-    return { url: `${this.baseUrl}/api/v1/gyms`, params };
+    return {
+      url: `${this.baseUrl}/api/v1/gyms`,
+      params: buildListParams({ page, size, search, city, nearby }),
+    };
   }
 
   /**
