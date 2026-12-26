@@ -1,7 +1,7 @@
 import { computed, inject } from '@angular/core';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 
-import { GeolocationService, type GeoPosition } from './geolocation.service';
+import { GeolocationService, type GeoPosition, type NearbyFilter } from './geolocation.service';
 
 /**
  * Estado del permiso/obtención de ubicación (change add-geolocation-distance-filter):
@@ -48,10 +48,55 @@ const initialState: LocationState = {
 export const LocationStore = signalStore(
   { providedIn: 'root' },
   withState<LocationState>(initialState),
-  withComputed((_store, geolocation = inject(GeolocationService)) => ({
-    /** La geolocalización puede intentarse (API disponible + contexto seguro). */
-    available: computed(() => geolocation.isSupported()),
-  })),
+  withComputed((store, geolocation = inject(GeolocationService)) => {
+    /**
+     * El toggle «Cerca de mí» queda deshabilitado cuando la geolocalización no
+     * está disponible o el permiso fue denegado (requisitos "Permiso denegado"
+     * y "Geolocalización no disponible"); el resto del listado sigue
+     * funcionando. Derivación compartida por los listados de gimnasios y raids
+     * (change deduplicate-raids-gyms-listings): antes estaba duplicada en ambos
+     * componentes con el mismo cuerpo.
+     */
+    const nearbyBlocked = computed(
+      () => !geolocation.isSupported() || store.permission() === 'denied',
+    );
+    /**
+     * Aviso mostrado cuando el filtro de cercanía no puede usarse; `null` si no
+     * aplica (mismo texto que usaban los dos componentes duplicados). La
+     * disponibilidad se lee del servicio, igual que `nearbyBlocked`.
+     */
+    const nearbyWarning = computed<string | null>(() => {
+      if (!geolocation.isSupported()) {
+        return 'La geolocalización no está disponible en este contexto.';
+      }
+      if (store.permission() === 'denied') {
+        return 'No pudimos obtener tu ubicación. Revisa los permisos de ubicación del navegador para usar «Cerca de mí».';
+      }
+      return null;
+    });
+    /**
+     * Filtro de cercanía que viaja en las peticiones de listado: `null` si el
+     * filtro no está activo o aún no hay posición.
+     */
+    const currentNearby = computed<NearbyFilter | null>(() => {
+      const position = store.position();
+      if (!store.enabled() || position === null) {
+        return null;
+      }
+      return {
+        lat: position.latitude,
+        lng: position.longitude,
+        radiusKm: store.radiusKm(),
+      };
+    });
+    return {
+      /** La geolocalización puede intentarse (API disponible + contexto seguro). */
+      available: computed(() => geolocation.isSupported()),
+      nearbyBlocked,
+      nearbyWarning,
+      currentNearby,
+    };
+  }),
   withMethods((store, geolocation = inject(GeolocationService)) => ({
     /**
      * Activa el filtro de cercanía pidiendo la posición al navegador.

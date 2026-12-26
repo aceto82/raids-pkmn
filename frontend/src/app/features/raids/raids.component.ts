@@ -23,7 +23,8 @@ import { RaidsService } from '@features/raids/raids.service';
 import { RaidRealtimeService } from '@core/realtime/raid-realtime.service';
 import { RaidListStore } from '@features/raids/raid-list.store';
 import { LocationStore, RADIUS_OPTIONS_KM } from '@core/geolocation/location.store';
-import type { NearbyFilter } from '@core/geolocation/geolocation.service';
+import { PAGE_SIZE } from '@core/http/list-params';
+import { deriveCities } from '@core/http/cities-resource';
 import { haversineKm } from '@shared/utils/geo-distance';
 import { RaidMapModalComponent, RaidMapModalData } from './raid-map-modal.component';
 import { RaidCardComponent } from './raid-card/raid-card.component';
@@ -35,12 +36,6 @@ import { PagerComponent } from '@shared/ui/pager/pager.component';
  * hora y la expiración no genera evento SSE (change add-raid-persistence-and-realtime).
  */
 const REFRESH_INTERVAL_MS = 60_000;
-
-/**
- * Tamaño de página del listado de raids en servidor (consistente con el de
- * gimnasios; change unify-naming-and-harden-raids).
- */
-const PAGE_SIZE = 8;
 
 /**
  * Pantalla de raids convocadas (change add-raid-persistence-and-realtime):
@@ -91,17 +86,17 @@ export class RaidsComponent implements OnInit, OnDestroy {
   readonly city = signal('');
   readonly totalPages = signal(0);
 
-  /** Ciudades del catálogo para el selector de filtro (change add-city-catalog-and-filters). */
+  /**
+   * Ciudades del catálogo para el selector de filtro (change
+   * add-city-catalog-and-filters). El guard de error compartido vive en
+   * `deriveCities` (change deduplicate-raids-gyms-listings: antes duplicado
+   * con el listado de gimnasios).
+   */
   private readonly citiesResource = httpResource<string[]>(() =>
     this.raidsService.listCitiesRequest(),
   );
-
-  // En error, `value()` lanzaría: se devuelve vacío y `citiesError` avisa.
-  readonly cities = computed<string[]>(() =>
-    this.citiesResource.status() === 'error' ? [] : (this.citiesResource.value() ?? []),
-  );
-
-  readonly citiesError = computed(() => this.citiesResource.status() === 'error');
+  readonly cities = deriveCities(this.citiesResource).cities;
+  readonly citiesError = deriveCities(this.citiesResource).citiesError;
 
   /**
    * Estado de ubicación compartido con el listado de gimnasios (change
@@ -119,39 +114,14 @@ export class RaidsComponent implements OnInit, OnDestroy {
 
   /**
    * El toggle queda deshabilitado cuando la geolocalización no está disponible
-   * o el permiso fue denegado (requisitos "Permiso denegado" y "Geolocalización
-   * no disponible"); el resto del listado sigue funcionando.
+   * o el permiso fue denegado; el aviso y el filtro de cercanía que viaja en la
+   * petición viven en `LocationStore` (change deduplicate-raids-gyms-listings:
+   * antes estaban duplicados con el listado de gimnasios).
    */
-  readonly nearbyBlocked = computed(
-    () => !this.location.available() || this.location.permission() === 'denied',
-  );
+  readonly nearbyBlocked = this.location.nearbyBlocked;
 
   /** Aviso mostrado cuando el filtro de cercanía no puede usarse; `null` si no aplica. */
-  readonly nearbyWarning = computed<string | null>(() => {
-    if (!this.location.available()) {
-      return 'La geolocalización no está disponible en este contexto.';
-    }
-    if (this.location.permission() === 'denied') {
-      return 'No pudimos obtener tu ubicación. Revisa los permisos de ubicación del navegador para usar «Cerca de mí».';
-    }
-    return null;
-  });
-
-  /**
-   * Filtro de cercanía que viaja en la petición: `null` si el filtro no está
-   * activo o aún no hay posición.
-   */
-  private currentNearby(): NearbyFilter | null {
-    const position = this.location.position();
-    if (!this.location.enabled() || position === null) {
-      return null;
-    }
-    return {
-      lat: position.latitude,
-      lng: position.longitude,
-      radiusKm: this.location.radiusKm(),
-    };
-  }
+  readonly nearbyWarning = this.location.nearbyWarning;
 
   /**
    * Petición del listado paginado: se rehace solo cuando cambian página, ciudad
@@ -164,7 +134,7 @@ export class RaidsComponent implements OnInit, OnDestroy {
       this.page(),
       PAGE_SIZE,
       this.city() || undefined,
-      this.currentNearby() ?? undefined,
+      this.location.currentNearby() ?? undefined,
     ),
   );
 

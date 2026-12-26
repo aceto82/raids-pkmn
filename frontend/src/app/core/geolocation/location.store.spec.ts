@@ -94,4 +94,51 @@ describe('LocationStore', () => {
     store.setRadius(10);
     expect(store.radiusKm()).toBe(10);
   });
+
+  // Derivación de cercanía compartida (change deduplicate-raids-gyms-listings):
+  // `nearbyBlocked`, `nearbyWarning` y `currentNearby` antes estaban duplicadas
+  // en `GymsComponent` y `RaidsComponent`.
+  describe('derivación de cercanía', () => {
+    it('con permiso concedido y filtro activo, el bloque es falso y no hay aviso', async () => {
+      await store.activate();
+      expect(store.nearbyBlocked()).toBeFalse();
+      expect(store.nearbyWarning()).toBeNull();
+    });
+
+    it('con permiso denegado, nearbyBlocked es verdadero y nearbyWarning describe el problema', async () => {
+      geolocation.error = { code: 1 };
+      await store.activate();
+      expect(store.nearbyBlocked()).toBeTrue();
+      expect(store.nearbyWarning()).toContain('No pudimos obtener tu ubicación');
+    });
+
+    it('sin soporte de geolocalización, nearbyBlocked es verdadero y el aviso indica que no está disponible', () => {
+      geolocation.supported = false;
+      expect(store.nearbyBlocked()).toBeTrue();
+      expect(store.nearbyWarning()).toBe('La geolocalización no está disponible en este contexto.');
+    });
+
+    it('currentNearby es null con el filtro inactivo aunque exista posición previa', async () => {
+      await store.activate();
+      store.deactivate();
+      expect(store.position()).not.toBeNull();
+      expect(store.currentNearby()).toBeNull();
+    });
+
+    it('currentNearby es null sin posición (fallo de obtención)', async () => {
+      geolocation.error = { code: 1 };
+      await store.activate();
+      expect(store.currentNearby()).toBeNull();
+    });
+
+    it('currentNearby refleja posición y radio activos', async () => {
+      await store.activate();
+      store.setRadius(25);
+      expect(store.currentNearby()).toEqual({
+        lat: 7.06,
+        lng: -73.85,
+        radiusKm: 25,
+      });
+    });
+  });
 });
