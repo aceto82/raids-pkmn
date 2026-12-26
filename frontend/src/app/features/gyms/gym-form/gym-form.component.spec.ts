@@ -125,6 +125,33 @@ describe('GymFormComponent', () => {
     jasmine.clock().uninstall();
   });
 
+  it('no geocodifica si el componente se destruye antes de que venza el debounce', async () => {
+    jasmine.clock().install();
+    fixture.componentInstance.onCoordinateChange({ latitude: 7.1193, longitude: -73.1198 });
+    fixture.destroy();
+    jasmine.clock().tick(900);
+    await Promise.resolve();
+    expect(fixture.componentInstance.form.getRawValue().address).toBe('');
+    jasmine.clock().uninstall();
+  });
+
+  it('no aplica el resultado si el componente se destruye durante la geocodificación', async () => {
+    jasmine.clock().install();
+    let resolveGeocode!: (value: { address: string; city: string }) => void;
+    const pending = new Promise<{ address: string; city: string }>((resolve) => {
+      resolveGeocode = resolve;
+    });
+    (TestBed.inject(GeocodingService).reverseGeocode as jasmine.Spy).and.returnValue(pending);
+    fixture.componentInstance.onCoordinateChange({ latitude: 7.1193, longitude: -73.1198 });
+    jasmine.clock().tick(900);
+    fixture.destroy();
+    resolveGeocode({ address: 'Calle 10 45, Centro', city: 'Bucaramanga' });
+    await pending;
+    expect(fixture.componentInstance.form.getRawValue().address).toBe('');
+    expect(fixture.componentInstance.form.getRawValue().city).toBe('');
+    jasmine.clock().uninstall();
+  });
+
   it('muestra el mensaje del backend cuando se supera la cuota diaria', async () => {
     (gymsService.createGym as jasmine.Spy).and.returnValue(
       throwError(() => ({ error: { detail: 'Límite diario alcanzado' } })),

@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  OnDestroy,
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -47,12 +48,13 @@ import { GymsService, type GymWriteRequest } from '@features/gyms/gyms.service';
   templateUrl: './gym-form.component.html',
   styleUrl: './gym-form.component.scss',
 })
-export class GymFormComponent {
+export class GymFormComponent implements OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly gymsService = inject(GymsService);
   private readonly geolocation = inject(GeolocationService);
   private readonly geocoding = inject(GeocodingService);
   private geocodeTimer: ReturnType<typeof setTimeout> | undefined;
+  private destroyed = false;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
@@ -107,12 +109,18 @@ export class GymFormComponent {
     clearTimeout(this.geocodeTimer);
     this.geocodeTimer = setTimeout(async () => {
       const result = await this.geocoding.reverseGeocode(coordinate.latitude, coordinate.longitude);
-      if (!result) return;
+      if (this.destroyed || !result) return;
       const patch: Partial<{ address: string; city: string }> = {};
       if (this.form.controls.address.pristine) patch.address = result.address;
       if (this.form.controls.city.pristine) patch.city = result.city;
       if (Object.keys(patch).length > 0) this.form.patchValue(patch);
     }, 800);
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    clearTimeout(this.geocodeTimer);
+    this.geocodeTimer = undefined;
   }
 
   constructor() {
