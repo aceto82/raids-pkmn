@@ -20,6 +20,12 @@
 
   @if (gyms.isLoading()) {
     <p class="state">Cargando gimnasios…</p>
+  } @else if (gyms.error()) {
+    <app-list-state
+      variant="error"
+      icon="cloud_off"
+      message="No se pudo cargar la lista de gimnasios."
+    />
   } @else if (gyms.hasValue() && gyms.value().length === 0) {
     <p class="state">No hay gimnasios con este estado.</p>
   } @else {

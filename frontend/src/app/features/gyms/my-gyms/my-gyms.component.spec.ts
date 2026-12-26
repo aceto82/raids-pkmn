@@ -54,6 +54,20 @@ describe('MyGymsComponent', () => {
     expect(text).toContain('ACTIVO');
   });
 
+  it('muestra el estado de error cuando la petición falla', async () => {
+    httpMock.expectOne(`${environment.backendUrl}/api/v1/gyms/mine`).flush(null, {
+      status: 500,
+      statusText: 'Server Error',
+    });
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('No se pudo cargar la lista de tus gimnasios.');
+    // No cae en el estado vacío: el fallo no se confunde con no haber creado nada.
+    expect(text).not.toContain('Todavía no has creado');
+  });
+
   it('muestra un estado vacío sin gimnasios', async () => {
     httpMock.expectOne(`${environment.backendUrl}/api/v1/gyms/mine`).flush([]);
     await Promise.resolve();
