@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.raids.pkmn.raid.domain.RaidConfirmation;
 import com.raids.pkmn.raid.domain.RaidConfirmationId;
@@ -59,8 +60,17 @@ public interface RaidConfirmationJpaRepository extends JpaRepository<RaidConfirm
             """, nativeQuery = true)
     int insertIfAbsent(UUID raidId, String username, OffsetDateTime confirmedAt);
 
-    /** Elimina todas las confirmaciones de un conjunto de raids (limpieza programada). */
-    long deleteByRaidIdIn(Collection<UUID> raidIds);
+    /**
+     * Elimina todas las confirmaciones de las raids cuya hora establecida ocurrió
+     * antes de {@code cutoff} (limpieza de retención, change
+     * fix-cleanup-expired-unbounded-load). La subconsulta sobre {@code raid_time}
+     * resuelve el borrado dentro de la base de datos: la aplicación no materializa
+     * los ids expirados.
+     */
+    @Modifying
+    @Query("delete from RaidConfirmation c where c.raidId in "
+            + "(select r.id from Raid r where r.raidTime < :cutoff)")
+    long deleteByRaidTimeBefore(@Param("cutoff") OffsetDateTime cutoff);
 
     /** Elimina todas las confirmaciones de una raid (borrado por el creador). */
     long deleteByRaidId(UUID raidId);

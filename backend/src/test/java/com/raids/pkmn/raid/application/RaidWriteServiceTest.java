@@ -3,12 +3,12 @@ package com.raids.pkmn.raid.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -381,32 +381,33 @@ class RaidWriteServiceTest {
 
 
     @Test
-    void cleanupExpiredRemovesOnlyExpiredRaidsAndTheirConfirmations() {
-        OffsetDateTime now = FIXED_NOW;
-        Raid expired1 = raid(UUID.randomUUID(), now.minusHours(25), "ana");
-        Raid expired2 = raid(UUID.randomUUID(), now.minusHours(30), "luis");
-        when(raidRepository.findByRaidTimeBefore(any(OffsetDateTime.class)))
-                .thenReturn(List.of(expired1, expired2));
+    void cleanupExpiredDeletesOnlyRaidsExpiredAtTheRetentionCutoff() {
+        // La decisión de qué borrar se toma en la base de datos: el servicio solo
+        // fija el corte (now - 24 h) y delega los dos borrados (confirmaciones
+        // primero, raids después).
+        when(confirmationRepository.deleteByRaidTimeBefore(any(OffsetDateTime.class))).thenReturn(2L);
+        when(raidRepository.deleteByRaidTimeBefore(any(OffsetDateTime.class))).thenReturn(1L);
 
         int removed = writeService.cleanupExpired();
 
-        assertThat(removed).isEqualTo(2);
-        List<UUID> expectedIds = List.of(expired1.getId(), expired2.getId());
-        verify(confirmationRepository).deleteByRaidIdIn(expectedIds);
-        verify(raidRepository).deleteAllById(expectedIds);
-        // El corte es now - 24 horas.
+        assertThat(removed).isEqualTo(1);
         ArgumentCaptor<OffsetDateTime> cutoff = ArgumentCaptor.forClass(OffsetDateTime.class);
-        verify(raidRepository).findByRaidTimeBefore(cutoff.capture());
-        assertThat(cutoff.getValue()).isBetween(now.minusHours(24), now.minusHours(24).plus(1, ChronoUnit.MINUTES));
+        verify(confirmationRepository).deleteByRaidTimeBefore(cutoff.capture());
+        verify(raidRepository).deleteByRaidTimeBefore(cutoff.capture());
+        // El corte es now - 24 horas.
+        assertThat(cutoff.getValue()).isBetween(FIXED_NOW.minusHours(24), FIXED_NOW.minusHours(24).plus(1, ChronoUnit.MINUTES));
+        verifyNoMoreInteractions(confirmationRepository, raidRepository);
     }
 
 
     @Test
     void cleanupExpiredWithNothingToDoChangesNothing() {
-        when(raidRepository.findByRaidTimeBefore(any(OffsetDateTime.class))).thenReturn(List.of());
+        when(confirmationRepository.deleteByRaidTimeBefore(any(OffsetDateTime.class))).thenReturn(0L);
+        when(raidRepository.deleteByRaidTimeBefore(any(OffsetDateTime.class))).thenReturn(0L);
 
         assertThat(writeService.cleanupExpired()).isZero();
-        verify(confirmationRepository, never()).deleteByRaidIdIn(anyList());
-        verify(raidRepository, never()).deleteAllById(anyList());
+        verify(confirmationRepository).deleteByRaidTimeBefore(any(OffsetDateTime.class));
+        verify(raidRepository).deleteByRaidTimeBefore(any(OffsetDateTime.class));
+        verifyNoMoreInteractions(confirmationRepository, raidRepository);
     }
 }
