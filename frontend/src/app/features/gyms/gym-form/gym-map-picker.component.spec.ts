@@ -56,7 +56,7 @@ describe('GymMapPickerComponent', () => {
     fixture.detectChanges();
     await waitForMap();
 
-    const emitSpy = jasmine.createSpy('coordinateChange');
+    const emitSpy = vi.fn();
     fixture.componentRef.instance.coordinateChange.subscribe(emitSpy);
 
     // Leaflet convierte el punto del contenedor a lat/lon; el clic se
@@ -66,9 +66,9 @@ describe('GymMapPickerComponent', () => {
     );
 
     expect(emitSpy).toHaveBeenCalledTimes(1);
-    const { latitude, longitude } = emitSpy.calls.mostRecent().args[0];
-    expect(Number.isFinite(latitude)).toBeTrue();
-    expect(Number.isFinite(longitude)).toBeTrue();
+    const { latitude, longitude } = emitSpy.mock.lastCall![0];
+    expect(Number.isFinite(latitude)).toBeTruthy();
+    expect(Number.isFinite(longitude)).toBeTruthy();
   });
 
   it('libera el mapa y sus listeners al destruirse el componente', async () => {

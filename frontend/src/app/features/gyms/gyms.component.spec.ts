@@ -81,7 +81,7 @@ describe('GymsComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
+        { provide: Router, useValue: { navigate: vi.fn() } },
         // El store de ubicación inyecta el servicio: se falsa para no depender
         // del navegador en los tests del filtro de cercanía.
         { provide: GeolocationService, useValue: geolocation },
@@ -106,7 +106,7 @@ describe('GymsComponent', () => {
     const [request] = listRequests();
     expect(request.request.params.get('page')).toBe('0');
     expect(request.request.params.get('size')).toBe('8');
-    expect(request.request.params.has('search')).toBeFalse();
+    expect(request.request.params.has('search')).toBeFalsy();
 
     request.flush(pageResponse);
     await settle(fixture);
@@ -126,7 +126,7 @@ describe('GymsComponent', () => {
     expect(fixture.componentInstance.gyms()).toEqual([gym]);
     expect(fixture.componentInstance.page()).toBe(2);
     expect(fixture.componentInstance.search()).toBe('parque');
-    expect(fixture.componentInstance.loading()).toBeFalse();
+    expect(fixture.componentInstance.loading()).toBeFalsy();
   });
 
   it('búsqueda: resetea la página a 0, consulta con debounce y actualiza el store', async () => {
@@ -150,7 +150,7 @@ describe('GymsComponent', () => {
     request.flush(pageResponse);
     await settle(fixture);
 
-    expect(store.hasCache()).toBeTrue();
+    expect(store.hasCache()).toBeTruthy();
     expect(fixture.componentInstance.gyms()).toEqual([gym]);
   });
 
@@ -183,7 +183,7 @@ describe('GymsComponent', () => {
     request.flush(null, { status: 500, statusText: 'Server Error' });
     await settle(fixture);
 
-    expect(fixture.componentInstance.error()).toBeTrue();
+    expect(fixture.componentInstance.error()).toBeTruthy();
     // El estado conservado no se toca: se mantiene la última vista válida.
     expect(store.gyms()).toEqual([gym]);
     expect(store.page()).toBe(2);
@@ -211,19 +211,19 @@ describe('GymsComponent', () => {
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
     const [request] = listRequests();
-    expect(request.cancelled).toBeFalse();
+    expect(request.cancelled).toBeFalsy();
 
     fixture.destroy();
 
     // Al destruirse el componente se aborta la petición en vuelo: no hay respuesta que
     // pueda actualizar la lista ni los estados de carga o error.
-    expect(request.cancelled).toBeTrue();
+    expect(request.cancelled).toBeTruthy();
     expect(store.gyms()).toEqual([]);
-    expect(store.hasCache()).toBeFalse();
+    expect(store.hasCache()).toBeFalsy();
   });
 
   it('restauración con scroll: desplaza suavemente a la posición guardada', async () => {
-    const scrollToSpy = spyOn(window, 'scrollTo');
+    const scrollToSpy = vi.spyOn(window, 'scrollTo');
     store.setResults([gym], 0, 5);
     store.setScroll(480);
     const fixture = TestBed.createComponent(GymsComponent);
@@ -231,8 +231,8 @@ describe('GymsComponent', () => {
     flushCities();
     // afterNextRender se resuelve tras el render; whenStable drena las tareas pendientes.
     await fixture.whenStable();
-    expect(scrollToSpy.calls.count()).toBe(1);
-    expect(scrollToSpy.calls.mostRecent().args[0] as ScrollToOptions).toEqual({
+    expect(scrollToSpy.mock.calls.length).toBe(1);
+    expect(scrollToSpy.mock.lastCall![0] as ScrollToOptions).toEqual({
       top: 480,
       behavior: 'smooth',
     });
@@ -290,7 +290,7 @@ describe('GymsComponent', () => {
       );
     await settle(fixture);
 
-    expect(fixture.componentInstance.citiesError()).toBeTrue();
+    expect(fixture.componentInstance.citiesError()).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.cities-error')).not.toBeNull();
   });
 
@@ -320,10 +320,10 @@ describe('GymsComponent', () => {
     expect(request.request.params.get('lat')).toBe('7.06');
     expect(request.request.params.get('lng')).toBe('-73.85');
     expect(request.request.params.get('radiusKm')).toBe('40');
-    expect(request.request.params.has('city')).toBeFalse();
+    expect(request.request.params.has('city')).toBeFalsy();
     // El selector de ciudad queda deshabilitado mientras el filtro está activo.
     const cityField = fixture.nativeElement.querySelector('#gym-city');
-    expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeTrue();
+    expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeTruthy();
     request.flush(pageResponse);
     await settle(fixture);
   });
@@ -359,12 +359,12 @@ describe('GymsComponent', () => {
     const activated = await fixture.componentInstance.onNearbyToggle(true);
     await settle(fixture);
 
-    expect(activated).toBeFalse();
-    expect(fixture.componentInstance.nearbyActive()).toBeFalse();
+    expect(activated).toBeFalsy();
+    expect(fixture.componentInstance.nearbyActive()).toBeFalsy();
     expect(fixture.componentInstance.nearbyWarning()).toContain('No pudimos obtener tu ubicación');
     expect(fixture.nativeElement.querySelector('.nearby-warning')).not.toBeNull();
     const toggle = fixture.nativeElement.querySelector('#gym-nearby input') as HTMLInputElement;
-    expect(toggle.disabled).toBeTrue();
+    expect(toggle.disabled).toBeTruthy();
     // Sin petición con parámetros de ubicación: el listado sin filtro se mantiene.
     expect(listRequests().length).toBe(0);
     expect(fixture.componentInstance.gyms()).toEqual([gym]);
@@ -372,22 +372,22 @@ describe('GymsComponent', () => {
 
   it('cercanía: geolocalización no disponible deshabilita el control sin intentarlo', async () => {
     geolocation.supported = false;
-    const getPosition = spyOn(geolocation, 'getCurrentPosition').and.callThrough();
+    const getPosition = vi.spyOn(geolocation, 'getCurrentPosition');
 
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
     listRequests()[0].flush(pageResponse);
     await settle(fixture);
 
-    expect(fixture.componentInstance.nearbyBlocked()).toBeTrue();
+    expect(fixture.componentInstance.nearbyBlocked()).toBeTruthy();
     expect(fixture.componentInstance.nearbyWarning()).toBe(
       'La geolocalización no está disponible en este contexto.',
     );
     const toggle = fixture.nativeElement.querySelector('#gym-nearby input') as HTMLInputElement;
-    expect(toggle.disabled).toBeTrue();
+    expect(toggle.disabled).toBeTruthy();
 
     const activated = await fixture.componentInstance.onNearbyToggle(true);
-    expect(activated).toBeFalse();
+    expect(activated).toBeFalsy();
     expect(getPosition).not.toHaveBeenCalled();
   });
 
@@ -401,14 +401,14 @@ describe('GymsComponent', () => {
     await fixture.componentInstance.onNearbyToggle(false);
     await settle(fixture);
 
-    expect(fixture.componentInstance.nearbyActive()).toBeFalse();
+    expect(fixture.componentInstance.nearbyActive()).toBeFalsy();
     expect(store.page()).toBe(0);
     const [request] = listRequests();
-    expect(request.request.params.has('lat')).toBeFalse();
-    expect(request.request.params.has('lng')).toBeFalse();
-    expect(request.request.params.has('radiusKm')).toBeFalse();
+    expect(request.request.params.has('lat')).toBeFalsy();
+    expect(request.request.params.has('lng')).toBeFalsy();
+    expect(request.request.params.has('radiusKm')).toBeFalsy();
     const cityField = fixture.nativeElement.querySelector('#gym-city');
-    expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeFalse();
+    expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeFalsy();
     request.flush(pageResponse);
     await settle(fixture);
   });
@@ -427,7 +427,7 @@ describe('GymsComponent', () => {
     listRequests()[0].flush(pageResponse);
     await settle(fixture);
 
-    expect(fixture.componentInstance.mapVisible()).toBeTrue();
+    expect(fixture.componentInstance.mapVisible()).toBeTruthy();
     expect(fixture.nativeElement.querySelector('#gym-map-toggle')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('app-nearby-gyms-map')).not.toBeNull();
   });
@@ -442,7 +442,7 @@ describe('GymsComponent', () => {
     fixture.componentInstance.onMapToggle(false);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-nearby-gyms-map')).toBeNull();
-    expect(fixture.componentInstance.nearbyActive()).toBeTrue();
+    expect(fixture.componentInstance.nearbyActive()).toBeTruthy();
 
     fixture.componentInstance.onMapToggle(true);
     fixture.detectChanges();

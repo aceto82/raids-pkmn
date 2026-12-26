@@ -15,11 +15,11 @@ describe('credentialsInterceptor', () => {
     const result: HttpEvent<unknown> = await firstValueFrom(credentialsInterceptor(request, next));
 
     expect(cloned).toBeDefined();
-    expect(cloned?.withCredentials).toBeTrue();
+    expect(cloned?.withCredentials).toBeTruthy();
     expect(cloned?.url).toBe('/api/v1/gyms');
     // El interceptor clona: la petición original no se modifica.
     expect(cloned).not.toBe(request);
-    expect(request.withCredentials).toBeFalse();
+    expect(request.withCredentials).toBeFalsy();
     expect(result).toBeInstanceOf(HttpResponse);
   });
 });

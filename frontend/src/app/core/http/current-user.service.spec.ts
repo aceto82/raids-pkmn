@@ -20,7 +20,7 @@ describe('CurrentUserService', () => {
     httpMock
       .expectOne(`${environment.backendUrl}/api/v1/me`)
       .flush({ username: 'ana', roles: ['admin', 'user'] });
-    expect(service.isAdmin()).toBeTrue();
+    expect(service.isAdmin()).toBeTruthy();
     expect(service.username()).toBe('ana');
   });
 
@@ -28,7 +28,7 @@ describe('CurrentUserService', () => {
     httpMock
       .expectOne(`${environment.backendUrl}/api/v1/me`)
       .flush({ username: 'luis', roles: ['user'] });
-    expect(service.isAdmin()).toBeFalse();
+    expect(service.isAdmin()).toBeFalsy();
     expect(service.roles()).toEqual(['user']);
   });
 
@@ -37,6 +37,6 @@ describe('CurrentUserService', () => {
       .expectOne(`${environment.backendUrl}/api/v1/me`)
       .flush(null, { status: 401, statusText: 'Unauthorized' });
     expect(service.user()).toBeUndefined();
-    expect(service.isAdmin()).toBeFalse();
+    expect(service.isAdmin()).toBeFalsy();
   });
 });

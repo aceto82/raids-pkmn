@@ -43,7 +43,7 @@ describe('leaflet utils', () => {
 
     map = created!.map;
     // Leaflet añade la clase de contenedor al propio elemento.
-    expect(container.classList.contains('leaflet-container')).toBeTrue();
+    expect(container.classList.contains('leaflet-container')).toBeTruthy();
     // La capa de tiles se añade al mapa.
     expect(container.querySelector('.leaflet-tile-pane')).not.toBeNull();
   });
@@ -54,6 +54,6 @@ describe('leaflet utils', () => {
     const created = await createLeafletMap(container, DEFAULT_CENTER, 15, () => true);
 
     expect(created).toBeNull();
-    expect(container.classList.contains('leaflet-container')).toBeFalse();
+    expect(container.classList.contains('leaflet-container')).toBeFalsy();
   });
 });

@@ -72,8 +72,8 @@ describe('PagerComponent', () => {
     const next = first.nativeElement.querySelector(
       '[aria-label="Página siguiente"]',
     ) as HTMLButtonElement;
-    expect(prev.disabled).toBeTrue();
-    expect(next.disabled).toBeFalse();
+    expect(prev.disabled).toBeTruthy();
+    expect(next.disabled).toBeFalsy();
 
     const last = create(2, 3);
     const lastPrev = last.nativeElement.querySelector(
@@ -82,8 +82,8 @@ describe('PagerComponent', () => {
     const lastNext = last.nativeElement.querySelector(
       '[aria-label="Página siguiente"]',
     ) as HTMLButtonElement;
-    expect(lastPrev.disabled).toBeFalse();
-    expect(lastNext.disabled).toBeTrue();
+    expect(lastPrev.disabled).toBeFalsy();
+    expect(lastNext.disabled).toBeTruthy();
   });
 
   it('emite pageChange con el destino al hacer click en un número', () => {
