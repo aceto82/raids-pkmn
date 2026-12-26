@@ -152,6 +152,71 @@ describe('GymFormComponent', () => {
     jasmine.clock().uninstall();
   });
 
+  it('aborta la geocodificación en vuelo al destruirse', async () => {
+    jasmine.clock().install();
+    const signals: AbortSignal[] = [];
+    (TestBed.inject(GeocodingService).reverseGeocode as jasmine.Spy).and.callFake(
+      (_latitude: number, _longitude: number, signal?: AbortSignal) => {
+        if (signal) signals.push(signal);
+        return new Promise<never>(() => undefined);
+      },
+    );
+    fixture.componentInstance.onCoordinateChange({ latitude: 7.1193, longitude: -73.1198 });
+    jasmine.clock().tick(900);
+    expect(signals.length).toBe(1);
+    expect(signals[0].aborted).toBe(false);
+    fixture.destroy();
+    expect(signals[0].aborted).toBe(true);
+    jasmine.clock().uninstall();
+  });
+
+  it('aborta la geocodificación anterior al fijar una coordenada nueva', async () => {
+    jasmine.clock().install();
+    const signals: AbortSignal[] = [];
+    (TestBed.inject(GeocodingService).reverseGeocode as jasmine.Spy).and.callFake(
+      (_latitude: number, _longitude: number, signal?: AbortSignal) => {
+        if (signal) signals.push(signal);
+        return new Promise<never>(() => undefined);
+      },
+    );
+    fixture.componentInstance.onCoordinateChange({ latitude: 7.1, longitude: -73.1 });
+    jasmine.clock().tick(900);
+    expect(signals.length).toBe(1);
+    fixture.componentInstance.onCoordinateChange({ latitude: 7.2, longitude: -73.2 });
+    expect(signals[0].aborted).toBe(true);
+    jasmine.clock().tick(900);
+    expect(signals.length).toBe(2);
+    expect(signals[1].aborted).toBe(false);
+    jasmine.clock().uninstall();
+  });
+
+  it('no actualiza el formulario si se destruye durante useMyLocation', async () => {
+    let resolvePosition!: (value: { latitude: number; longitude: number }) => void;
+    const pending = new Promise<{ latitude: number; longitude: number }>((resolve) => {
+      resolvePosition = resolve;
+    });
+    (TestBed.inject(GeolocationService).getCurrentPosition as jasmine.Spy).and.returnValue(pending);
+    const locating = fixture.componentInstance.useMyLocation();
+    fixture.destroy();
+    resolvePosition({ latitude: 7.06, longitude: -73.85 });
+    await locating;
+    expect(fixture.componentInstance.form.getRawValue().latitude).toBeNull();
+    expect(fixture.componentInstance.form.getRawValue().longitude).toBeNull();
+  });
+
+  it('no muestra el aviso si se destruye durante useMyLocation con error', async () => {
+    let rejectPosition!: (reason: unknown) => void;
+    const pending = new Promise<{ latitude: number; longitude: number }>((_resolve, reject) => {
+      rejectPosition = reject;
+    });
+    (TestBed.inject(GeolocationService).getCurrentPosition as jasmine.Spy).and.returnValue(pending);
+    const locating = fixture.componentInstance.useMyLocation();
+    fixture.destroy();
+    rejectPosition(new Error('permiso denegado'));
+    await locating;
+    expect(snackBar.open).not.toHaveBeenCalled();
+  });
+
   it('muestra el mensaje del backend cuando se supera la cuota diaria', async () => {
     (gymsService.createGym as jasmine.Spy).and.returnValue(
       throwError(() => ({ error: { detail: 'Límite diario alcanzado' } })),
