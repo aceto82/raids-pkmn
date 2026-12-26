@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-26
+# Refactorización sin cambio de comportamiento: los requisitos de cercanía,
+# ciudad y paginación ya viven en la spec `frontend` y no se modifican.
+skip_specs: true
