@@ -14,6 +14,9 @@ import {
 import { ChangeDetectorRef } from '@angular/core';
 import type { Map as LeafletMap, Marker } from 'leaflet';
 
+import type { LeafletModule } from '@shared/utils/leaflet';
+import { createLeafletMap, DEFAULT_CENTER, defaultIcon } from '@shared/utils/leaflet';
+
 export interface GymCoordinate {
   latitude: number;
   longitude: number;
@@ -47,17 +50,12 @@ export class GymMapPickerComponent implements OnDestroy {
 
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('mapContainer');
   private readonly cdr = inject(ChangeDetectorRef);
+  private leaflet: LeafletModule | null = null;
   private map: LeafletMap | null = null;
   private marker: Marker | null = null;
   private lastEmitted: GymCoordinate | null = null;
   private readonly ready = signal(false);
   private destroyed = false;
-
-  /** Centro por defecto (Bucaramanga) cuando aún no hay coordenada. */
-  private static readonly DEFAULT_CENTER: GymCoordinate = {
-    latitude: 7.1193,
-    longitude: -73.1198,
-  };
 
   constructor() {
     afterNextRender(() => {
@@ -88,32 +86,22 @@ export class GymMapPickerComponent implements OnDestroy {
   }
 
   private async initMap(): Promise<void> {
-    const leafletModule = await import('leaflet');
+    const initial = this.currentCoordinate() ?? DEFAULT_CENTER;
+    const created = await createLeafletMap(
+      this.container().nativeElement,
+      initial,
+      15,
+      () => this.destroyed,
+    );
     // La carga diferida puede resolver con el componente ya destruido: no
     // inicializar el mapa sobre un contenedor desmontado.
-    if (this.destroyed) return;
-    const L = (leafletModule as { default?: typeof import('leaflet') }).default ?? leafletModule;
-    const initial = this.currentCoordinate() ?? GymMapPickerComponent.DEFAULT_CENTER;
-    this.map = L.map(this.container().nativeElement).setView(
-      [initial.latitude, initial.longitude],
-      15,
-    );
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      // Atribución obligatoria de los datos ODbL de OpenStreetMap (el control
-      // de atribución de Leaflet está activo por defecto y además añade su
-      // propio crédito a Leaflet).
-      attribution:
-        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(this.map);
+    if (!created) return;
+    const { L, map } = created;
+    this.leaflet = L;
+    this.map = map;
     this.marker = L.marker([initial.latitude, initial.longitude], {
       draggable: true,
-      icon: L.icon({
-        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-        iconSize: [25, 41],
-        iconAnchor: [12, 41],
-      }),
+      icon: defaultIcon(L),
     }).addTo(this.map);
     this.map.on('click', (event: { latlng: { lat: number; lng: number } }) => {
       this.emit({ latitude: event.latlng.lat, longitude: event.latlng.lng });
