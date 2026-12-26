@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
+import type { Observable } from 'rxjs';
 
 import { environment } from '@env/environment';
 import type { Raid, RaidRealtimeEvent } from '@features/raids/models/raid';
@@ -42,10 +43,13 @@ export class RaidRealtimeService implements OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly authNavigation = inject(AuthNavigationService);
 
+  private readonly eventsSubject = new Subject<RaidRealtimeEvent>();
+  private readonly resyncSubject = new Subject<void>();
+
   /** Eventos del dominio (raid_created, raid_attendance_changed, raid_deleted). */
-  readonly events = new Subject<RaidRealtimeEvent>();
+  readonly events: Observable<RaidRealtimeEvent> = this.eventsSubject.asObservable();
   /** (Re)conexión establecida tras la apertura inicial: re-sincronizar listas. */
-  readonly resync = new Subject<void>();
+  readonly resync: Observable<void> = this.resyncSubject.asObservable();
 
   /** Estado de la conexión al stream (los errores de red los reintenta EventSource;
    * los errores HTTP, el backoff del servicio). */
@@ -64,6 +68,8 @@ export class RaidRealtimeService implements OnDestroy {
   private reconnectDelayMs = RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS;
   /** Evita que una sonda o reintento pendiente actúe después de destruir el servicio. */
   private destroyed = false;
+  /** Sonda de sesión en curso: varios `onerror` seguidos no lanzan fetches duplicados. */
+  private probing = false;
 
   constructor() {
     this.connect();
@@ -89,7 +95,7 @@ export class RaidRealtimeService implements OnDestroy {
       this.isConnected.set(true);
       if (this.hasConnected()) {
         // Reconexión tras una caída: pueden faltar eventos ocurridos offline.
-        this.resync.next();
+        this.resyncSubject.next();
       }
       this.hasConnected.set(true);
     };
@@ -122,8 +128,8 @@ export class RaidRealtimeService implements OnDestroy {
     this.clearReconnectTimer();
     this.source?.close();
     this.source = null;
-    this.events.complete();
-    this.resync.complete();
+    this.eventsSubject.complete();
+    this.resyncSubject.complete();
   }
 
   /**
@@ -135,6 +141,10 @@ export class RaidRealtimeService implements OnDestroy {
    * conserva la reconexión con backoff acotado.
    */
   private probeSession(): void {
+    if (this.probing) {
+      return;
+    }
+    this.probing = true;
     const controller = new AbortController();
     const timeoutId = setTimeout(
       () => controller.abort(),
@@ -164,7 +174,10 @@ export class RaidRealtimeService implements OnDestroy {
         // Sonda fallida (red o timeout): mantener el comportamiento de reconexión.
         this.scheduleReconnect();
       })
-      .finally(() => clearTimeout(timeoutId));
+      .finally(() => {
+        this.probing = false;
+        clearTimeout(timeoutId);
+      });
   }
 
   /** Programa un reintento con backoff exponencial (2 s → ×2 → tope 30 s). */
@@ -201,7 +214,7 @@ export class RaidRealtimeService implements OnDestroy {
         return;
       }
       const realtimeEvent = wrap(payload);
-      this.events.next(realtimeEvent);
+      this.eventsSubject.next(realtimeEvent);
       if (realtimeEvent.type === 'raid_created') {
         this.scheduleNewRaidNotification();
       }
