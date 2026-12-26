@@ -775,6 +775,19 @@ El formulario de gimnasio SHALL permitir elegir la ubicación haciendo clic en u
 - **WHEN** el usuario edita la latitud o la longitud en los campos numéricos
 - **THEN** el mapa reubica el marcador en la coordenada indicada
 
+### Requirement: Liberar el mapa al salir del formulario de gimnasio
+El mapa interactivo del formulario de gimnasio SHALL liberar sus recursos al
+dejarse de usar, y no SHALL inicializarse si la salida ocurre mientras el mapa
+aún se está cargando.
+
+#### Scenario: Salir del formulario con el mapa ya cargado
+- **WHEN** el usuario cierra o navega fuera del formulario con el mapa ya inicializado
+- **THEN** el mapa y sus listeners se liberan y no queda ningún mapa activo
+
+#### Scenario: Salir del formulario mientras el mapa se carga
+- **WHEN** el usuario cierra o navega fuera del formulario antes de que el mapa termine de cargarse
+- **THEN** no se inicializa ningún mapa sobre el contenedor abandonado
+
 #### Scenario: Dirección y ciudad desde la coordenada
 - **WHEN** el usuario fija la ubicación en el mapa y el servicio de geocodificación inversa encuentra una dirección
 - **THEN** el formulario rellena automáticamente la dirección y la ciudad, manteniéndolas editables
