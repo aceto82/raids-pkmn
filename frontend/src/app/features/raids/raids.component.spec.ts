@@ -10,6 +10,7 @@ import { RaidsComponent } from './raids.component';
 import { RaidMapModalComponent } from './raid-map-modal.component';
 import { RaidsService } from '@features/raids/raids.service';
 import { RaidRealtimeService } from '@core/realtime/raid-realtime.service';
+import { RaidListStore } from '@features/raids/raid-list.store';
 import { LocationStore } from '@core/geolocation/location.store';
 import {
   GeolocationService,
@@ -422,6 +423,57 @@ describe('RaidsComponent', () => {
     (fixture.nativeElement.querySelector('.confirm-button') as HTMLButtonElement).click();
 
     expect(dialogOpen).not.toHaveBeenCalled();
+  });
+
+  it('descarta la confirmación en vuelo al destruir el componente', async () => {
+    // La petición queda en vuelo (Subject pendiente) y resuelve después de la
+    // destrucción: si el handler sobreviviera, upsertRaid pondría el conteo en 99.
+    const confirmSubject = new Subject<Raid>();
+    raidsServiceMock.confirmAttendance.and.returnValue(confirmSubject.asObservable());
+    await create();
+
+    (fixture.nativeElement.querySelector('.confirm-button') as HTMLButtonElement).click();
+    fixture.destroy();
+
+    // La respuesta llega tras la destrucción del componente.
+    confirmSubject.next({ ...raid, confirmedCount: 99, confirmedByMe: true });
+    confirmSubject.complete();
+
+    expect(TestBed.inject(RaidListStore).entities()[0]?.confirmedCount).toBe(3);
+  });
+
+  it('descarta el borrado en vuelo al destruir el componente', async () => {
+    // La petición queda en vuelo y resuelve después de la destrucción: el next
+    // del borrado no debe abrir el snackbar sobre un componente destruido.
+    const deleteSubject = new Subject<void>();
+    raidsServiceMock.deleteRaid.and.returnValue(deleteSubject.asObservable());
+    await create([{ ...raid, canDelete: true }]);
+
+    (fixture.nativeElement.querySelector('.delete-button') as HTMLButtonElement).click();
+    fixture.destroy();
+
+    deleteSubject.next();
+    deleteSubject.complete();
+
+    expect(snackBarOpen).not.toHaveBeenCalled();
+  });
+
+  it('ignora el segundo clic en eliminar mientras el borrado está en vuelo', async () => {
+    // El borrado queda en vuelo: un segundo clic no envía otra petición ni
+    // duplica la notificación de resultado.
+    const deleteSubject = new Subject<void>();
+    raidsServiceMock.deleteRaid.and.returnValue(deleteSubject.asObservable());
+    await create([{ ...raid, canDelete: true }]);
+
+    const button = fixture.nativeElement.querySelector('.delete-button') as HTMLButtonElement;
+    button.click();
+    button.click();
+
+    expect(raidsServiceMock.deleteRaid).toHaveBeenCalledTimes(1);
+
+    deleteSubject.next();
+    deleteSubject.complete();
+    expect(snackBarOpen).toHaveBeenCalledTimes(1);
   });
 
   it('limpia el temporizador de refresco al destruir el componente', async () => {

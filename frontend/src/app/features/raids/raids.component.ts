@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnDestroy,
   OnInit,
   computed,
@@ -8,7 +9,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Subscription, fromEvent } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { fromEvent } from 'rxjs';
 import { httpResource } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -75,6 +77,7 @@ export class RaidsComponent implements OnInit, OnDestroy {
   private readonly raidListStore = inject(RaidListStore);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Fuente de verdad del render (decisión D4 de migrate-async-state-to-resource):
@@ -171,10 +174,11 @@ export class RaidsComponent implements OnInit, OnDestroy {
 
   readonly error = computed(() => this.listResource.status() === 'error');
 
-  private readonly subscriptions = new Subscription();
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   /** Raids con una petición de confirmación en vuelo (evita dobles toggles). */
   private readonly pendingToggles = new Set<string>();
+  /** Raids con un borrado en vuelo (evita dobles clics sobre el control de eliminar). */
+  private readonly pendingDeletes = new Set<string>();
 
   constructor() {
     // El recurso solo aporta el fetch: la colección del store manda en el template.
@@ -192,19 +196,25 @@ export class RaidsComponent implements OnInit, OnDestroy {
     // El store es root: se vacía al montar para que la pantalla arranque con
     // estado de carga como antes (design D3).
     this.raidListStore.reset();
-    this.subscriptions.add(this.realtime.events.subscribe((event) => this.onRealtimeEvent(event)));
-    this.subscriptions.add(this.realtime.resync.subscribe(() => this.reload()));
+    // takeUntilDestroyed cancela las suscripciones al destruir el componente:
+    // ningún evento ni refresco sobrevive a la navegación (requisito de la
+    // spec `frontend`, cambio fix-raids-subscriptions-take-until-destroyed).
+    this.realtime.events
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => this.onRealtimeEvent(event));
+    this.realtime.resync.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.reload());
     // Refresco ligero: la expiración de las raids no genera eventos SSE.
     this.startRefreshTimer();
     // El sondeo se pausa con la pestaña oculta y se resincroniza al volver
     // (change harden-frontend-open-findings, design D1).
-    this.subscriptions.add(
-      fromEvent(document, 'visibilitychange').subscribe(() => this.onVisibilityChange()),
-    );
+    fromEvent(document, 'visibilitychange')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.onVisibilityChange());
   }
 
   ngOnDestroy(): void {
-    this.subscriptions.unsubscribe();
+    // Las suscripciones se cancelan con takeUntilDestroyed; solo el temporizador
+    // necesita limpieza manual.
     if (this.refreshTimer !== null) {
       clearInterval(this.refreshTimer);
       this.refreshTimer = null;
@@ -367,7 +377,10 @@ export class RaidsComponent implements OnInit, OnDestroy {
       ? this.raidsService.unconfirmAttendance(raid.id)
       : this.raidsService.confirmAttendance(raid.id);
 
-    request.subscribe({
+    // takeUntilDestroyed: si el componente se destruye con la petición en vuelo,
+    // ningún handler muta el store ni abre el snackbar (requisito de la spec
+    // `frontend`, cambio fix-raids-subscriptions-take-until-destroyed).
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (updated) => {
         this.raidListStore.upsertRaid(updated);
       },
@@ -386,17 +399,31 @@ export class RaidsComponent implements OnInit, OnDestroy {
    */
   deleteRaid(raid: Raid, event: Event): void {
     event.stopPropagation();
+    // Guard de reentrada: un segundo clic sobre el control de eliminar mientras
+    // el borrado está en vuelo no envía otra petición ni toma un snapshot de una
+    // lista ya desactualizada (design D2).
+    if (this.pendingDeletes.has(raid.id)) {
+      return;
+    }
+    this.pendingDeletes.add(raid.id);
     // Snapshot de la lista completa: la restauración devuelve el orden original
     // (design D5; re-insertar la entidad sola con upsert la dejaría al final).
     const previous = this.raidListStore.entities();
     this.raidListStore.removeRaid(raid.id);
-    this.raidsService.deleteRaid(raid.id).subscribe({
-      next: () => this.snackBar.open('Raid eliminada', 'Cerrar', { duration: 4000 }),
-      error: () => {
-        this.raidListStore.setCollection(previous);
-        this.snackBar.open('No se pudo eliminar la raid', 'Cerrar', { duration: 4000 });
-      },
-    });
+    // takeUntilDestroyed: si el componente se destruye con la petición en vuelo,
+    // ningún handler restaura la lista ni abre el snackbar (requisito de la spec
+    // `frontend`, cambio fix-raids-subscriptions-take-until-destroyed).
+    this.raidsService
+      .deleteRaid(raid.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.snackBar.open('Raid eliminada', 'Cerrar', { duration: 4000 }),
+        error: () => {
+          this.raidListStore.setCollection(previous);
+          this.snackBar.open('No se pudo eliminar la raid', 'Cerrar', { duration: 4000 });
+        },
+        complete: () => this.pendingDeletes.delete(raid.id),
+      });
   }
 
   /** Abre el modal con el mapa del gimnasio de la raid. */
