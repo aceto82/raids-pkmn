@@ -1,6 +1,7 @@
 package com.raids.pkmn.raid.adapter.out.directory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -14,40 +15,50 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.raids.pkmn.level.domain.Level;
-import com.raids.pkmn.level.adapter.out.persistence.LevelJpaRepository;
+import com.raids.pkmn.level.application.LevelReadService;
 import com.raids.pkmn.raid.application.port.out.LevelView;
 
 /**
- * Tests unitarios de {@link LevelDirectoryAdapter} (change decouple-raid-service,
- * nivel N2): delegación en el repositorio JPA y mapeo entidad {@code Level} →
- * {@link LevelView} campo a campo.
+ * Tests unitarios de {@link LevelDirectoryAdapter} (change
+ * align-level-directory-with-read-service): delegación en el
+ * {@code LevelReadService} del feature {@code level} y mapeo de su view a la
+ * {@link LevelView} del puerto campo a campo. El filtrado por estado activo se
+ * verifica en {@code LevelReadServiceTest} y {@code LevelRepositoryAdapterTest}.
  */
 @ExtendWith(MockitoExtension.class)
 class LevelDirectoryAdapterTest {
 
     @Mock
-    private LevelJpaRepository levelRepository;
+    private LevelReadService levelReadService;
 
     @InjectMocks
     private LevelDirectoryAdapter adapter;
 
-    private Level level(UUID id, String description) {
-        return new Level(id, description, "icono", "A", 5);
+    private com.raids.pkmn.level.application.LevelView levelView(UUID id, String description) {
+        return new com.raids.pkmn.level.application.LevelView(id, description, "icono", "A");
     }
 
     @Test
-    void existsDelegatesToRepository() {
+    void existsDelegatesToReadService() {
         UUID id = UUID.randomUUID();
-        when(levelRepository.existsById(id)).thenReturn(true);
+        when(levelReadService.exists(id)).thenReturn(true);
 
         assertThat(adapter.exists(id)).isTrue();
+        verify(levelReadService).exists(id);
     }
 
     @Test
-    void findByIdMapsEntityToViewFieldByField() {
+    void existsIsFalseForInactiveLevel() {
+        UUID inactiveId = UUID.randomUUID();
+        when(levelReadService.exists(inactiveId)).thenReturn(false);
+
+        assertThat(adapter.exists(inactiveId)).isFalse();
+    }
+
+    @Test
+    void findByIdMapsReadServiceViewFieldByField() {
         UUID id = UUID.randomUUID();
-        when(levelRepository.findById(id)).thenReturn(Optional.of(level(id, "Nivel 5")));
+        when(levelReadService.findById(id)).thenReturn(Optional.of(levelView(id, "Nivel 5")));
 
         Optional<LevelView> result = adapter.findById(id);
 
@@ -60,25 +71,37 @@ class LevelDirectoryAdapterTest {
     }
 
     @Test
-    void findByIdReturnsEmptyWhenMissing() {
+    void findByIdReturnsEmptyWhenLevelIsMissingOrInactive() {
         UUID missing = UUID.randomUUID();
-        when(levelRepository.findById(missing)).thenReturn(Optional.empty());
+        when(levelReadService.findById(missing)).thenReturn(Optional.empty());
 
         assertThat(adapter.findById(missing)).isEmpty();
     }
 
     @Test
-    void findAllByIdsIndexesByidAndSkipsMissingIds() {
+    void findAllByIdsIndexesByIdAndSkipsMissingAndInactiveIds() {
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
         UUID missing = UUID.randomUUID();
-        when(levelRepository.findAllById(List.of(first, second, missing)))
-                .thenReturn(List.of(level(first, "Nivel 1"), level(second, "Nivel 3")));
+        List<UUID> ids = List.of(first, second, missing);
+        when(levelReadService.findAllByIds(ids))
+                .thenReturn(Map.of(
+                        first, levelView(first, "Nivel 1"),
+                        second, levelView(second, "Nivel 3")));
 
-        Map<UUID, LevelView> result = adapter.findAllByIds(List.of(first, second, missing));
+        Map<UUID, LevelView> result = adapter.findAllByIds(ids);
 
         assertThat(result).containsOnlyKeys(first, second);
         assertThat(result.get(first).description()).isEqualTo("Nivel 1");
         assertThat(result.get(second).description()).isEqualTo("Nivel 3");
+        verify(levelReadService).findAllByIds(ids);
+    }
+
+    @Test
+    void findAllByIdsReturnsEmptyMapWhenNothingIsResolvable() {
+        List<UUID> ids = List.of(UUID.randomUUID());
+        when(levelReadService.findAllByIds(ids)).thenReturn(Map.of());
+
+        assertThat(adapter.findAllByIds(ids)).isEmpty();
     }
 }

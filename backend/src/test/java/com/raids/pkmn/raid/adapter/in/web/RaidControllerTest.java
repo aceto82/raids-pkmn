@@ -19,13 +19,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -33,10 +38,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 
 import tools.jackson.databind.ObjectMapper;
 import com.raids.pkmn.gym.adapter.out.persistence.GymJpaRepository;
@@ -47,6 +48,9 @@ import com.raids.pkmn.raid.adapter.out.persistence.RaidJpaRepository;
 import com.raids.pkmn.raid.adapter.in.web.RaidResponse;
 import com.raids.pkmn.raid.application.RaidCreateCommand;
 import com.raids.pkmn.raid.application.RaidWriteService;
+import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;
+import com.raids.pkmn.support.DatabaseCleanerExtension;
+import com.raids.pkmn.support.SharedPostgres;
 
 /**
  * Tests de integración de {@link RaidController} contra un PostgreSQL efímero
@@ -58,16 +62,19 @@ import com.raids.pkmn.raid.application.RaidWriteService;
  * {@code @Transactional} revierte cada caso y el gimnasio y el nivel se toman
  * del catálogo sembrado por Flyway.
  */
-@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
 @AutoConfigureMockMvc
-@Testcontainers
 @Transactional
+@ExtendWith(DatabaseCleanerExtension.class)
 class RaidControllerTest {
 
-    /** PostgreSQL efímero (misma imagen que el stack de desarrollo); {@code @ServiceConnection} cablea el datasource. */
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0");
+    /** PostgreSQL efímero compartido (misma imagen que el stack de desarrollo). */
+    @DynamicPropertySource
+    static void datasourceProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SharedPostgres.INSTANCE::getJdbcUrl);
+        registry.add("spring.datasource.username", SharedPostgres.INSTANCE::getUsername);
+        registry.add("spring.datasource.password", SharedPostgres.INSTANCE::getPassword);
+    }
 
     private static final RequestPostProcessor AUTHENTICATED =
             SecurityMockMvcRequestPostProcessors.user("test-user");
@@ -96,17 +103,43 @@ class RaidControllerTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     private UUID gymId() {
         return gymRepository.findAll().get(0).getId();
     }
 
+    /** Identificador de un nivel sembrado como activo por Flyway. */
     private UUID levelId() {
-        return levelRepository.findAll().get(0).getId();
+        return levelRepository.findByStatusOrderByOrderAsc("A").stream()
+                .findFirst()
+                .map(level -> level.getId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "El seed de Flyway debe contener al menos un nivel activo"));
+    }
+
+    /**
+     * Identificador de un nivel sembrado como inactivo por Flyway (change
+     * align-level-directory-with-read-service): debe tratarse como inexistente
+     * al crear una raid.
+     */
+    private UUID inactiveLevelId() {
+        return levelRepository.findByStatusOrderByOrderAsc("I").stream()
+                .findFirst()
+                .map(level -> level.getId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "El seed de Flyway debe contener al menos un nivel inactivo"));
     }
 
     private RaidCreateRequest validRequest(OffsetDateTime raidTime) {
         return new RaidCreateRequest(gymId(), 150, "Mewtwo", List.of("psychic", "fighting"),
                 false, true, levelId(), "yellow", false, 1, 2, raidTime);
+    }
+
+    private RaidCreateRequest validRequestWithLevel(UUID levelId, OffsetDateTime raidTime) {
+        return new RaidCreateRequest(gymId(), 150, "Mewtwo", List.of("psychic", "fighting"),
+                false, true, levelId, "yellow", false, 1, 2, raidTime);
     }
 
     private String json(Object body) throws Exception {
@@ -115,7 +148,7 @@ class RaidControllerTest {
 
     private Raid saveRaidDirectly(OffsetDateTime raidTime, String createdBy) {
         return raidRepository.save(new Raid(UUID.randomUUID(), gymId(), createdBy, 150, "Mewtwo",
-                "psychic,fighting", false, true, levelId(), "yellow", false, 1, 2,
+                List.of("psychic", "fighting"), false, true, levelId(), "yellow", false, 1, 2,
                 raidTime, OffsetDateTime.now()));
     }
 
@@ -202,6 +235,12 @@ class RaidControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void listActiveRejectsZeroSizeParameter() throws Exception {
+        mockMvc.perform(get("/api/v1/raids").param("size", "0").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest());
+    }
+
     // --- Publicación validada (2.2) ---
 
     @Test
@@ -260,6 +299,32 @@ class RaidControllerTest {
     }
 
     @Test
+    void createWithInactiveLevelReturnsBadRequestAndDoesNotPersist() throws Exception {
+        RaidCreateRequest request = validRequestWithLevel(
+                inactiveLevelId(), OffsetDateTime.now().plusHours(1));
+
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("nivel")));
+
+        assertThat(raidRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void createWithActiveLevelReturnsCreated() throws Exception {
+        RaidCreateRequest request = validRequestWithLevel(
+                levelId(), OffsetDateTime.now().plusHours(1));
+
+        mockMvc.perform(post("/api/v1/raids").with(AUTHENTICATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.level.id").value(levelId().toString()));
+    }
+
+    @Test
     void createUnauthenticatedReturnsUnauthorized() throws Exception {
         mockMvc.perform(post("/api/v1/raids")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -300,6 +365,117 @@ class RaidControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(validRequest(raidTime.plusMinutes(50)))))
                 .andExpect(status().isCreated());
+    }
+
+    // --- Límite de raids activas bajo concurrencia (change harden-creation-limits-concurrency) ---
+
+    /**
+     * Dos creaciones concurrentes del mismo usuario con 19 raids activas: el
+     * límite de 20 no debe ser superable — exactamente una creación tiene
+     * éxito y la otra se rechaza con {@link RaidLimitExceededException}.
+     *
+     * Corre fuera de la transacción del test (cada llamada al servicio commitea
+     * en su propia transacción); las raids sembradas y creadas se limpian al
+     * final, de modo que no deja residuos.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentCreationsBySameUserDoNotExceedActiveRaidLimit() throws Exception {
+        List<UUID> seeded = seedRaidsForUser("test-user", 19);
+
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        List<UUID> created = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<Throwable> rejected = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try {
+            Runnable create = () -> {
+                try {
+                    barrier.await(10, TimeUnit.SECONDS);
+                    RaidResponse response = RaidResponseAssembler.toResponse(
+                            writeService.create(toCommand(validRequest(OffsetDateTime.now().plusHours(1))),
+                                    "test-user"));
+                    created.add(response.id());
+                } catch (Throwable failure) {
+                    rejected.add(failure);
+                }
+            };
+            pool.submit(create);
+            pool.submit(create);
+            // Espera a que ambas peticiones terminen (éxito o rechazo).
+            awaitQuiescence(pool, 2);
+
+            assertThat(created).hasSize(1);
+            assertThat(rejected).hasSize(1);
+            assertThat(rejected.getFirst()).isInstanceOf(RaidLimitExceededException.class);
+        } finally {
+            pool.shutdownNow();
+            TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+            transactionTemplate.executeWithoutResult(status -> {
+                Stream.concat(seeded.stream(), created.stream()).forEach(raidRepository::deleteById);
+            });
+        }
+    }
+
+    /**
+     * Dos usuarios distintos con 19 raids activas cada uno: sus creaciones
+     * concurrentes no se bloquean entre sí y ambas tienen éxito (el límite es
+     * por usuario).
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentCreationsByDifferentUsersBothSucceed() throws Exception {
+        List<UUID> seededFirst = seedRaidsForUser("user-a", 19);
+        List<UUID> seededSecond = seedRaidsForUser("user-b", 19);
+
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        List<UUID> created = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try {
+            Runnable createFirst = () -> runBarrieredCreation(pool, barrier, "user-a", created);
+            Runnable createSecond = () -> runBarrieredCreation(pool, barrier, "user-b", created);
+            pool.submit(createFirst);
+            pool.submit(createSecond);
+            awaitQuiescence(pool, 2);
+
+            assertThat(created).hasSize(2);
+        } finally {
+            pool.shutdownNow();
+            TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+            transactionTemplate.executeWithoutResult(status -> {
+                Stream.concat(Stream.concat(seededFirst.stream(), seededSecond.stream()), created.stream())
+                        .forEach(raidRepository::deleteById);
+            });
+        }
+    }
+
+    private List<UUID> seedRaidsForUser(String username, int count) {
+        List<UUID> ids = new java.util.ArrayList<>();
+        OffsetDateTime raidTime = OffsetDateTime.now().plusHours(1);
+        for (int minute = 0; minute < count; minute++) {
+            ids.add(saveRaidDirectly(raidTime.plusMinutes(minute), username).getId());
+        }
+        return ids;
+    }
+
+    private void runBarrieredCreation(ExecutorService pool, CyclicBarrier barrier,
+                                      String username, List<UUID> created) {
+        try {
+            barrier.await(10, TimeUnit.SECONDS);
+            RaidResponse response = RaidResponseAssembler.toResponse(
+                    writeService.create(toCommand(validRequest(OffsetDateTime.now().plusHours(1))), username));
+            created.add(response.id());
+        } catch (Exception failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    private static void awaitQuiescence(ExecutorService pool, int tasks) throws InterruptedException {
+        // shutdownNow() interrumpe las tareas vivas; basta esperar a que el
+        // pool termine tras el shutdown para que el test no lea listas parciales.
+        pool.shutdown();
+        if (!pool.awaitTermination(20, TimeUnit.SECONDS)) {
+            pool.shutdownNow();
+        }
     }
 
     // --- Confirmación por usuario (2.3) ---
@@ -482,11 +658,32 @@ class RaidControllerTest {
         RaidResponseAssembler.toResponse(writeService.unconfirm(created.id(), "test-user"));
         writeService.delete(created.id(), "owner");
 
+        // La difusión es asíncrona (escritor en thread virtual por suscriptor):
+        // RaidControllerTest no tiene acceso al emitter del registro, así que se
+        // espera a que el writer entregue el contenido al response del stream con
+        // un deadline.
+        awaitStreamContent(stream, "raid_deleted");
         String content = stream.getResponse().getContentAsString();
         assertThat(content).contains("raid_created");
         assertThat(content).contains("raid_attendance_changed");
         assertThat(content).contains("raid_deleted");
         assertThat(content).contains(created.id().toString());
+    }
+
+    /**
+     * Espera activa (deadline) hasta que el stream async acumule el texto dado.
+     * El contenido se acumula en el emitter en cuanto el writer lo envía, sin
+     * necesidad de completar la respuesta.
+     */
+    private static void awaitStreamContent(MvcResult stream, String expected) throws Exception {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            String content = stream.getResponse().getContentAsString();
+            if (content.contains(expected)) {
+                return;
+            }
+            Thread.sleep(50);
+        }
     }
 
     /**
@@ -581,6 +778,21 @@ class RaidControllerTest {
         mockMvc.perform(get("/api/v1/raids").with(AUTHENTICATED))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].distanceKm").doesNotExist());
+    }
+
+    /**
+     * Humo del limpiador de datos (change share-testcontainers-postgres-singleton):
+     * una escritura fuera de transacción (como los métodos {@code NOT_SUPPORTED}
+     * concurrentes del test) no queda residual tras el {@code @AfterEach}; la tabla
+     * {@code raid} vuelve a estar vacía y {@code gym} al catálogo sembrado.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void raidEscritaFueraDeTransaccionNoQuedaResidual() throws Exception {
+        saveRaidDirectly(OffsetDateTime.now().plusHours(1), "owner");
+
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM raid", Integer.class)).isEqualTo(1);
+        // Sin rollback: el limpiador de datos borra la raid tras el test.
     }
 
     private RaidCreateCommand toCommand(RaidCreateRequest request) {

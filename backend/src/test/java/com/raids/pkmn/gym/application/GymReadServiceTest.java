@@ -19,6 +19,7 @@ import com.raids.pkmn.gym.domain.GpsCoordinates;
 import com.raids.pkmn.gym.domain.Gym;
 import com.raids.pkmn.gym.domain.exception.GymNotFoundException;
 import com.raids.pkmn.shared.geo.GeoDistance;
+import com.raids.pkmn.shared.pagination.Page;
 
 /**
  * Test unitario de {@link GymReadService}: traducción del puerto a views de
@@ -42,9 +43,9 @@ class GymReadServiceTest {
     @Test
     void searchMapsPortPageToViewPageFieldByField() {
         when(gymRepository.search("Barrancabermeja", null, 0, 20))
-                .thenReturn(new GymPage<>(List.of(GYM), 0, 20, 1, 1));
+                .thenReturn(Page.of(List.of(GYM), 0, 20, 1, 1));
 
-        GymPage<GymView> result = gymReadService.search("Barrancabermeja", null, 0, 20);
+        Page<GymView> result = gymReadService.search("Barrancabermeja", null, 0, 20);
 
         assertThat(result.page()).isEqualTo(0);
         assertThat(result.size()).isEqualTo(20);
@@ -129,11 +130,11 @@ class GymReadServiceTest {
     @Test
     void searchNearbyMapsViewsAndAddsDistanceRoundedToTenths() {
         when(gymRepository.searchNearby(7.0, -73.8, 40, null, 0, 20))
-                .thenReturn(new GymPage<>(List.of(GYM), 0, 20, 1, 1));
+                .thenReturn(Page.of(List.of(GYM), 0, 20, 1, 1));
         double expected = GeoDistance.roundToTenths(
                 GeoDistance.kilometersBetween(7.0, -73.8, GYM.getLatitude(), GYM.getLongitude()));
 
-        GymPage<GymView> result = gymReadService.searchNearby(7.0, -73.8, 40, null, 0, 20);
+        Page<GymView> result = gymReadService.searchNearby(7.0, -73.8, 40, null, 0, 20);
 
         assertThat(result.content()).singleElement().satisfies(view -> {
             assertThat(view.id()).isEqualTo(GYM_ID);
@@ -145,7 +146,7 @@ class GymReadServiceTest {
     @Test
     void searchNearbyPassesSearchTermThroughToPort() {
         when(gymRepository.searchNearby(7.0, -73.8, 25, "centro", 1, 10))
-                .thenReturn(new GymPage<>(List.of(), 1, 10, 0, 0));
+                .thenReturn(Page.of(List.of(), 1, 10, 0, 0));
 
         gymReadService.searchNearby(7.0, -73.8, 25, "centro", 1, 10);
 

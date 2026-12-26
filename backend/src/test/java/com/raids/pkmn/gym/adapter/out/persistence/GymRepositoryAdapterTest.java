@@ -16,19 +16,19 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
-import com.raids.pkmn.gym.application.GymPage;
 import com.raids.pkmn.gym.domain.Gym;
 import com.raids.pkmn.gym.domain.GymStatus;
+import com.raids.pkmn.shared.pagination.Page;
+
 
 /**
  * Test unitario de {@link GymRepositoryAdapter}: dispatch de filtros al
- * repositorio JPA, traducción {@code Page} → {@code GymPage} y delegación de
+ * repositorio JPA, traducción de paginación a {@link Page} y delegación de
  * consultas por id. La semántica de los predicados del {@link Specification}
  * queda cubierta por {@code GymControllerTest}.
  */
@@ -46,15 +46,15 @@ class GymRepositoryAdapterTest {
     @BeforeEach
     void setUp() {
         gymJpaRepository = mock(GymJpaRepository.class);
-        adapter = new GymRepositoryAdapter(gymJpaRepository);
+        adapter = new GymRepositoryAdapter(gymJpaRepository, mock(org.springframework.jdbc.core.JdbcTemplate.class));
     }
 
     @Test
     void searchWithoutFiltersDelegatesToFindAllAndTranslatesPage() {
-        Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        org.springframework.data.domain.Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
         when(gymJpaRepository.findByStatus(GymStatus.ACTIVO, PAGE)).thenReturn(expected);
 
-        GymPage<Gym> result = adapter.search(null, null, 0, 20);
+        com.raids.pkmn.shared.pagination.Page<Gym> result = adapter.search(null, null, 0, 20);
 
         assertThat(result.content()).containsExactly(GYM);
         assertThat(result.page()).isEqualTo(0);
@@ -68,7 +68,7 @@ class GymRepositoryAdapterTest {
     void searchWithCityDelegatesToFindByCity() {
         when(gymJpaRepository.findByCityAndStatus("Barrancabermeja", GymStatus.ACTIVO, PAGE)).thenReturn(new PageImpl<>(List.of(GYM)));
 
-        GymPage<Gym> result = adapter.search("Barrancabermeja", null, 0, 20);
+        com.raids.pkmn.shared.pagination.Page<Gym> result = adapter.search("Barrancabermeja", null, 0, 20);
 
         assertThat(result.content()).containsExactly(GYM);
         verify(gymJpaRepository).findByCityAndStatus("Barrancabermeja", GymStatus.ACTIVO, PAGE);
@@ -163,10 +163,10 @@ class GymRepositoryAdapterTest {
 
     @Test
     void searchNearbyWithoutSearchDelegatesToSearchNearbyWithPagedRequest() {
-        Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        org.springframework.data.domain.Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
         when(gymJpaRepository.searchNearby(7.06, -73.85, 40, GymStatus.ACTIVO, PAGE)).thenReturn(expected);
 
-        GymPage<Gym> result = adapter.searchNearby(7.06, -73.85, 40, null, 0, 20);
+        com.raids.pkmn.shared.pagination.Page<Gym> result = adapter.searchNearby(7.06, -73.85, 40, null, 0, 20);
 
         assertThat(result.content()).containsExactly(GYM);
         assertThat(result.totalElements()).isEqualTo(1);
@@ -175,19 +175,55 @@ class GymRepositoryAdapterTest {
 
     @Test
     void searchNearbyWithSearchTermDelegatesToLowercasedPatternQuery() {
-        Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        org.springframework.data.domain.Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
         when(gymJpaRepository.searchNearbyWithSearch(7.06, -73.85, 25, "%centro%", GymStatus.ACTIVO, PAGE))
                 .thenReturn(expected);
 
-        GymPage<Gym> result = adapter.searchNearby(7.06, -73.85, 25, "Centro", 0, 20);
+        com.raids.pkmn.shared.pagination.Page<Gym> result = adapter.searchNearby(7.06, -73.85, 25, "Centro", 0, 20);
 
         assertThat(result.content()).containsExactly(GYM);
         verify(gymJpaRepository).searchNearbyWithSearch(7.06, -73.85, 25, "%centro%", GymStatus.ACTIVO, PAGE);
     }
 
     @Test
+    void searchNearbyEscapesPercentAsLiteral() {
+        org.springframework.data.domain.Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        when(gymJpaRepository.searchNearbyWithSearch(7.06, -73.85, 25, "%100\\%%",
+                GymStatus.ACTIVO, PAGE)).thenReturn(expected);
+
+        adapter.searchNearby(7.06, -73.85, 25, "100%", 0, 20);
+
+        verify(gymJpaRepository).searchNearbyWithSearch(7.06, -73.85, 25, "%100\\%%",
+                GymStatus.ACTIVO, PAGE);
+    }
+
+    @Test
+    void searchNearbyEscapesUnderscoreAsLiteral() {
+        org.springframework.data.domain.Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        when(gymJpaRepository.searchNearbyWithSearch(7.06, -73.85, 25, "%a\\_b%",
+                GymStatus.ACTIVO, PAGE)).thenReturn(expected);
+
+        adapter.searchNearby(7.06, -73.85, 25, "a_b", 0, 20);
+
+        verify(gymJpaRepository).searchNearbyWithSearch(7.06, -73.85, 25, "%a\\_b%",
+                GymStatus.ACTIVO, PAGE);
+    }
+
+    @Test
+    void searchNearbyEscapesBackslashBeforeWildcards() {
+        org.springframework.data.domain.Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        when(gymJpaRepository.searchNearbyWithSearch(7.06, -73.85, 25, "%a\\\\b%",
+                GymStatus.ACTIVO, PAGE)).thenReturn(expected);
+
+        adapter.searchNearby(7.06, -73.85, 25, "a\\b", 0, 20);
+
+        verify(gymJpaRepository).searchNearbyWithSearch(7.06, -73.85, 25, "%a\\\\b%",
+                GymStatus.ACTIVO, PAGE);
+    }
+
+    @Test
     void searchNearbyWithBlankSearchTermUsesPlainNearbyQuery() {
-        Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
+        org.springframework.data.domain.Page<Gym> expected = new PageImpl<Gym>(List.of(GYM), PAGE, 1L);
         when(gymJpaRepository.searchNearby(7.06, -73.85, 40, GymStatus.ACTIVO, PAGE)).thenReturn(expected);
 
         adapter.searchNearby(7.06, -73.85, 40, "   ", 0, 20);

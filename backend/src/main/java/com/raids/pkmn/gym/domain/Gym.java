@@ -10,6 +10,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import com.raids.pkmn.gym.domain.exception.InvalidGymException;
+
 /**
  * Entidad JPA de un gimnasio de Pokémon GO (change migrate-gyms-to-postgres).
  *
@@ -60,10 +62,20 @@ public class Gym {
 
     public Gym(UUID id, String name, String address, String city, double latitude, double longitude,
                GymStatus status, String createdBy, OffsetDateTime createdAt) {
+        if (id == null) {
+            throw new InvalidGymException("El identificador del gimnasio es obligatorio");
+        }
+        requireBoundedText(name, "El nombre del gimnasio es obligatorio", 255);
+        requireBoundedText(address, "La dirección del gimnasio es obligatoria", 255);
+        requireBoundedText(city, "La ciudad del gimnasio es obligatoria", 100);
+        requireCoordinate(latitude, longitude);
+        if (status == null) {
+            throw new InvalidGymException("El estado del gimnasio es obligatorio");
+        }
         this.id = id;
-        this.name = name;
-        this.address = address;
-        this.city = city;
+        this.name = name.trim();
+        this.address = address.trim();
+        this.city = city.trim();
         this.latitude = latitude;
         this.longitude = longitude;
         this.status = status;
@@ -72,15 +84,42 @@ public class Gym {
     }
 
     public void changeStatus(GymStatus status) {
+        if (status == null) {
+            throw new InvalidGymException("El estado del gimnasio es obligatorio");
+        }
         this.status = status;
     }
 
     public void updateDetails(String name, String address, String city, double latitude, double longitude) {
-        this.name = name;
-        this.address = address;
-        this.city = city;
+        requireBoundedText(name, "El nombre del gimnasio es obligatorio", 255);
+        requireBoundedText(address, "La dirección del gimnasio es obligatoria", 255);
+        requireBoundedText(city, "La ciudad del gimnasio es obligatoria", 100);
+        requireCoordinate(latitude, longitude);
+        this.name = name.trim();
+        this.address = address.trim();
+        this.city = city.trim();
         this.latitude = latitude;
         this.longitude = longitude;
+    }
+
+    /** Valida un texto obligatorio dentro de su límite de persistencia y lo deja sin espacios extremos. */
+    private static void requireBoundedText(String value, String requiredMessage, int maxLength) {
+        if (value == null || value.isBlank()) {
+            throw new InvalidGymException(requiredMessage);
+        }
+        if (value.trim().length() > maxLength) {
+            throw new InvalidGymException(requiredMessage + " no puede superar " + maxLength + " caracteres");
+        }
+    }
+
+    /** Valida coordenadas finitas dentro de los rangos geográficos (espeja el borde web). */
+    private static void requireCoordinate(double latitude, double longitude) {
+        if (!Double.isFinite(latitude) || latitude < -90 || latitude > 90) {
+            throw new InvalidGymException("La latitud debe estar entre -90 y 90");
+        }
+        if (!Double.isFinite(longitude) || longitude < -180 || longitude > 180) {
+            throw new InvalidGymException("La longitud debe estar entre -180 y 180");
+        }
     }
 
     public UUID getId() {

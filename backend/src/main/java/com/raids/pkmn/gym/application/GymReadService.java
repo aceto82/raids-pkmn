@@ -15,6 +15,7 @@ import com.raids.pkmn.gym.domain.Gym;
 import com.raids.pkmn.gym.domain.GymStatus;
 import com.raids.pkmn.gym.domain.exception.GymNotFoundException;
 import com.raids.pkmn.shared.geo.GeoDistance;
+import com.raids.pkmn.shared.pagination.Page;
 
 /**
  * Caso de uso de lectura de gimnasios: búsqueda paginada por ciudad y
@@ -37,9 +38,9 @@ public class GymReadService {
      * y búsqueda opcional de texto sobre nombre y dirección (case-insensitive).
      * Ambos filtros son combinables.
      */
-    public GymPage<GymView> search(String city, String search, int page, int size) {
-        GymPage<Gym> result = gymRepository.search(city, search, page, size);
-        return new GymPage<>(
+    public Page<GymView> search(String city, String search, int page, int size) {
+        Page<Gym> result = gymRepository.search(city, search, page, size);
+        return Page.of(
                 result.content().stream().map(GymReadService::toView).toList(),
                 result.page(), result.size(), result.totalElements(), result.totalPages());
     }
@@ -51,9 +52,9 @@ public class GymReadService {
      * nombre y dirección. Cada vista incluye {@code distanceKm} con la distancia
      * redondeada a 1 decimal.
      */
-    public GymPage<GymView> searchNearby(double lat, double lng, int radiusKm, String search, int page, int size) {
-        GymPage<Gym> result = gymRepository.searchNearby(lat, lng, radiusKm, search, page, size);
-        return new GymPage<>(
+    public Page<GymView> searchNearby(double lat, double lng, int radiusKm, String search, int page, int size) {
+        Page<Gym> result = gymRepository.searchNearby(lat, lng, radiusKm, search, page, size);
+        return Page.of(
                 result.content().stream().map(gym -> toView(gym, lat, lng)).toList(),
                 result.page(), result.size(), result.totalElements(), result.totalPages());
     }

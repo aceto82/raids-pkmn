@@ -7,7 +7,7 @@ import com.raids.pkmn.raid.application.RaidDetailView;
 import com.raids.pkmn.raid.application.port.out.GymView;
 import com.raids.pkmn.raid.application.port.out.LevelView;
 import com.raids.pkmn.raid.application.port.out.PokemonView;
-import com.raids.pkmn.raid.application.port.out.RaidPage;
+import com.raids.pkmn.shared.pagination.Page;
 import com.raids.pkmn.raid.domain.Raid;
 
 /**
@@ -27,7 +27,7 @@ public final class RaidResponseAssembler {
                 view.confirmedByMe(), view.canDelete(), view.distanceKm());
     }
 
-    public static RaidPageResponse toPageResponse(RaidPage<RaidDetailView> page) {
+    public static RaidPageResponse toPageResponse(Page<RaidDetailView> page) {
         return new RaidPageResponse(
                 page.content().stream().map(RaidResponseAssembler::toResponse).toList(),
                 page.totalPages(), page.totalElements(), page.page(), page.size());

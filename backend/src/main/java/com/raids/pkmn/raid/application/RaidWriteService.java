@@ -1,8 +1,7 @@
 package com.raids.pkmn.raid.application;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.Arrays;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -43,19 +42,22 @@ public class RaidWriteService {
     private final LevelDirectory levelDirectory;
     private final PokemonDirectory pokemonDirectory;
     private final RaidEventPublisher eventPublisher;
+    private final Clock clock;
 
     public RaidWriteService(RaidRepository raidRepository,
                             RaidConfirmationRepository confirmationRepository,
                             GymDirectory gymDirectory,
                             LevelDirectory levelDirectory,
                             PokemonDirectory pokemonDirectory,
-                            RaidEventPublisher eventPublisher) {
+                            RaidEventPublisher eventPublisher,
+                            Clock clock) {
         this.raidRepository = raidRepository;
         this.confirmationRepository = confirmationRepository;
         this.gymDirectory = gymDirectory;
         this.levelDirectory = levelDirectory;
         this.pokemonDirectory = pokemonDirectory;
         this.eventPublisher = eventPublisher;
+        this.clock = clock;
     }
 
     /**
@@ -66,7 +68,7 @@ public class RaidWriteService {
      */
     @Transactional
     public RaidDetailView create(RaidCreateCommand command, String username) {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(clock);
         RaidSchedule.validatePublication(command.raidTime(), now);
         if (!gymDirectory.exists(command.gymId())) {
             throw new UnknownGymException();
@@ -74,6 +76,9 @@ public class RaidWriteService {
         if (!levelDirectory.exists(command.levelId())) {
             throw new UnknownLevelException();
         }
+        // Serializa por usuario el conteo y la inserción para que creaciones
+        // concurrentes no superen el máximo (change harden-creation-limits-concurrency).
+        raidRepository.lockCreationLimitForUser(username);
         if (raidRepository.countByCreatedByAndRaidTimeAfter(
                 username, now.minus(RaidSchedule.ACTIVE_WINDOW)) >= MAX_ACTIVE_RAIDS_PER_USER) {
             throw new RaidLimitExceededException(MAX_ACTIVE_RAIDS_PER_USER);
@@ -84,7 +89,7 @@ public class RaidWriteService {
                 username,
                 command.bossId(),
                 command.bossName(),
-                String.join(",", command.bossTypes() == null ? List.of() : command.bossTypes()),
+                command.bossTypes(),
                 command.bossShiny(),
                 command.bossDark(),
                 command.levelId(),
@@ -117,7 +122,7 @@ public class RaidWriteService {
         Raid raid = requireActiveRaid(raidId);
         int inserted;
         try {
-            inserted = confirmationRepository.insertIfAbsent(raidId, username, OffsetDateTime.now());
+            inserted = confirmationRepository.insertIfAbsent(raidId, username, OffsetDateTime.now(clock));
         } catch (DataIntegrityViolationException ex) {
             // La única violación de integridad posible en esta sentencia es la FK
             // de raid_id (la raid fue borrada a mitad de vuelo): el conflicto de PK
@@ -170,22 +175,15 @@ public class RaidWriteService {
      */
     @Transactional
     public int cleanupExpired() {
-        OffsetDateTime cutoff = OffsetDateTime.now().minus(RaidSchedule.RETENTION);
-        List<UUID> expiredIds = raidRepository.findByRaidTimeBefore(cutoff).stream()
-                .map(Raid::getId)
-                .toList();
-        if (expiredIds.isEmpty()) {
-            return 0;
-        }
-        confirmationRepository.deleteByRaidIdIn(expiredIds);
-        raidRepository.deleteAllById(expiredIds);
-        return expiredIds.size();
+        OffsetDateTime cutoff = OffsetDateTime.now(clock).minus(RaidSchedule.RETENTION);
+        confirmationRepository.deleteByRaidTimeBefore(cutoff);
+        return (int) raidRepository.deleteByRaidTimeBefore(cutoff);
     }
 
     private Raid requireActiveRaid(UUID raidId) {
         Raid raid = raidRepository.findById(raidId)
                 .orElseThrow(() -> new RaidNotFoundException(raidId));
-        if (!raid.isActive(OffsetDateTime.now())) {
+        if (!raid.isActive(OffsetDateTime.now(clock))) {
             throw new RaidNotFoundException("La raid no está activa o no existe");
         }
         return raid;
@@ -201,17 +199,8 @@ public class RaidWriteService {
         PokemonView pokemon = pokemonDirectory.findById(raid.getBossId()).orElse(null);
         int confirmedCount = (int) (raid.getInitialConfirmed() + confirmationRepository.countByRaidId(raid.getId()));
         boolean confirmedByMe = confirmationRepository.existsByRaidIdAndUsername(raid.getId(), username);
-        return new RaidDetailView(raid, gym, level, pokemon, splitTypes(raid.getBossTypes()),
+        return new RaidDetailView(raid, gym, level, pokemon, raid.getBossTypes(),
                 confirmedCount, confirmedByMe, raid.canBeDeletedBy(username), null);
     }
 
-    private List<String> splitTypes(String bossTypes) {
-        if (bossTypes == null || bossTypes.isBlank()) {
-            return List.of();
-        }
-        return Arrays.stream(bossTypes.split(","))
-                .map(String::trim)
-                .filter(type -> !type.isEmpty())
-                .toList();
-    }
 }

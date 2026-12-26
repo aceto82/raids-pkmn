@@ -30,27 +30,18 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 
 import com.raids.pkmn.security.ReturnUrlFilter;
 import com.raids.pkmn.support.MockAuthorizationServer;
+import com.raids.pkmn.support.SharedPostgres;
 
 /**
  * Tests de integración de la seguridad: acceso sin sesión, redirección al login,
  * establecimiento de sesión tras el callback, CORS con credenciales y logout.
  */
-@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
 @AutoConfigureMockMvc
-@Testcontainers
 class KeycloakSecurityConfigTest {
-
-    /** PostgreSQL efímero (misma imagen que el stack de desarrollo); {@code @ServiceConnection} cablea el datasource. */
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0");
 
     private static final String FRONTEND_ORIGIN = "http://localhost:4200";
 
@@ -64,6 +55,9 @@ class KeycloakSecurityConfigTest {
 
     @DynamicPropertySource
     static void oauth2Properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SharedPostgres.INSTANCE::getJdbcUrl);
+        registry.add("spring.datasource.username", SharedPostgres.INSTANCE::getUsername);
+        registry.add("spring.datasource.password", SharedPostgres.INSTANCE::getPassword);
         registry.add("spring.security.oauth2.client.registration.keycloak.client-id",
                 () -> MockAuthorizationServer.CLIENT_ID);
         registry.add("spring.security.oauth2.client.registration.keycloak.client-secret", () -> "test-secret");

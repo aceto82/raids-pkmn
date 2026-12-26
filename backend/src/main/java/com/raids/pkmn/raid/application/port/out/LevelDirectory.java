@@ -12,19 +12,27 @@ import java.util.UUID;
  * Devuelve {@link LevelView}, view propia de {@code raid}, de modo que ni este
  * puerto ni {@code RaidService} conocen la entidad {@code Level}. Implementado por
  * {@link com.raids.pkmn.raid.adapter.out.directory.LevelDirectoryAdapter}, que delega en el
- * repositorio JPA del feature {@code level} y mapea entidad → view.
+ * {@code LevelReadService} del feature {@code level} y mapea su view → view. Las tres
+ * capacidades resuelven solo niveles con estado activo: un nivel inactivo es
+ * indistinguible de uno inexistente.
  */
 public interface LevelDirectory {
 
-    /** Indica si existe un nivel con el identificador dado. */
+    /**
+     * Indica si existe un nivel activo con el identificador dado. Los niveles
+     * inactivos se tratan como inexistentes.
+     */
     boolean exists(UUID levelId);
 
-    /** View del nivel con el identificador dado, si existe. */
+    /**
+     * View del nivel activo con el identificador dado, si existe. Los niveles
+     * inactivos se tratan como inexistentes.
+     */
     Optional<LevelView> findById(UUID levelId);
 
     /**
-     * Views de los niveles con los identificadores dados, indexadas por su id.
-     * Los ids inexistentes simplemente no aparecen en el mapa.
+     * Views de los niveles activos con los identificadores dados, indexadas por su
+     * id. Los ids inexistentes o inactivos simplemente no aparecen en el mapa.
      */
     Map<UUID, LevelView> findAllByIds(Collection<UUID> levelIds);
 }

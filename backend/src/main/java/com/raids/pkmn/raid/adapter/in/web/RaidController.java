@@ -61,8 +61,9 @@ public class RaidController {
      * Raids activas (hora establecida + 20 minutos posterior a ahora) paginadas
      * en servidor, con el conteo de confirmados y el indicador de confirmación
      * del usuario actual. El tamaño de página se recorta a
-     * {@link Pagination#MAX_PAGE_SIZE} y los parámetros negativos se rechazan
-     * con 400 (change unify-naming-and-harden-raids).
+     * {@link Pagination#MAX_PAGE_SIZE} y los parámetros inválidos (página
+     * negativa o tamaño menor que 1) se rechazan con 400 (change
+     * unify-naming-and-harden-raids, reject-zero-page-size).
      *
      * Además acepta el filtro opcional de cercanía {@code lat}, {@code lng} y
      * {@code radiusKm} (change add-geolocation-distance-filter): los tres son
@@ -78,7 +79,7 @@ public class RaidController {
             @RequestParam(name = "lng", required = false) @DecimalMin("-180") @DecimalMax("180") Double lng,
             @RequestParam(name = "radiusKm", required = false) Integer radiusKm,
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
-            @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(0) int size,
+            @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(1) int size,
             Principal principal) {
         NearbyFilterValidator.validate(lat, lng, radiusKm);
         if (lat != null) {
@@ -132,10 +133,15 @@ public class RaidController {
     /**
      * Stream de eventos SSE (raid_created, raid_attendance_changed,
      * raid_deleted). La reconexión la gestiona el cliente (EventSource nativo).
+     * Si ya se alcanzó el límite global de suscriptores (design D4 del change
+     * harden-sse-broadcast-backpressure), la apertura se rechaza con 503 y el
+     * EventSource reintenta con su backoff.
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream() {
-        return eventStream.subscribe();
+    public ResponseEntity<SseEmitter> stream() {
+        return eventStream.subscribe()
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build());
     }
 
     /** Mapeo campo a campo del DTO web ya validado al comando del caso de uso. */

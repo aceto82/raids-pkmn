@@ -12,28 +12,29 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 
+import com.raids.pkmn.support.SharedPostgres;
 
 /**
  * Tests de integración de {@link PokemonController}: listado, búsqueda, detalle,
  * no encontrado y autenticación.
  */
-@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
 @AutoConfigureMockMvc
-@Testcontainers
 class PokemonControllerTest {
 
-    /** PostgreSQL efímero (misma imagen que el stack de desarrollo); {@code @ServiceConnection} cablea el datasource. */
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0");
+    /** PostgreSQL efímero compartido (misma imagen que el stack de desarrollo). */
+    @DynamicPropertySource
+    static void datasourceProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SharedPostgres.INSTANCE::getJdbcUrl);
+        registry.add("spring.datasource.username", SharedPostgres.INSTANCE::getUsername);
+        registry.add("spring.datasource.password", SharedPostgres.INSTANCE::getPassword);
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -67,6 +68,13 @@ class PokemonControllerTest {
     @Test
     void listPokemonsWithNegativeSizeReturnsBadRequest() throws Exception {
         mockMvc.perform(get("/api/v1/pokemons?size=-5").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void listPokemonsWithZeroSizeReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/pokemons?size=0").with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").exists());
     }

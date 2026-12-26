@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 
@@ -51,9 +52,13 @@ public interface RaidJpaRepository extends JpaRepository<Raid, UUID> {
     long countByCreatedByAndRaidTimeAfter(String createdBy, OffsetDateTime cutoff);
 
     /**
-     * Raids cuya hora establecida ocurrió antes de {@code cutoff} (limpieza de
-     * retención de 24 horas). El servicio elimina primero sus confirmaciones y
-     * después las raids, de forma portable entre motores.
+     * Elimina las raids cuya hora establecida ocurrió antes de {@code cutoff}
+     * (limpieza de retención de 24 horas, change fix-cleanup-expired-unbounded-load).
+     * El servicio elimina primero las confirmaciones de esas raids y después las
+     * raids, de forma portable entre motores. El borrado se resuelve en la base
+     * de datos: la aplicación no materializa las raids ni sus identificadores.
      */
-    List<Raid> findByRaidTimeBefore(OffsetDateTime cutoff);
+    @Modifying
+    @Query("delete from Raid r where r.raidTime < :cutoff")
+    long deleteByRaidTimeBefore(@Param("cutoff") OffsetDateTime cutoff);
 }
