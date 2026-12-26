@@ -26,11 +26,11 @@ El repositorio SHALL incluir un workflow de CI que ejecute los quality gates del
 - **THEN** usa las versiones exactas del lockfile (`--frozen-lockfile`), de modo que CI y entorno local resuelven los mismos paquetes
 
 ### Requirement: Los tests unitarios corren headless sin configuración adicional del proyecto
-El workflow SHALL ejecutar la suite de tests unitarios del frontend como una única ejecución supervisada (watch desactivado) sobre un browser headless que el runner aprovisiona por sí mismo: SHALL descargar Chrome en el runner y cablearlo al ejecutor de tests mediante la variable de entorno `CHROME_BIN`, sin exigir cambios en la configuración de tests del proyecto (builder de `angular.json` o `karma.conf`).
+El workflow SHALL ejecutar la suite de tests unitarios del frontend como una única ejecución supervisada (watch desactivado) en un solo proceso Node sobre un DOM emulado (`jsdom`), sin aprovisionar ningún browser: el workflow SHALL NOT descargar Chrome ni cablear `CHROME_BIN`, ni exigir cambios en la configuración de tests del proyecto más allá del builder de tests de `angular.json`.
 
 #### Scenario: Suite en un runner limpio
 - **WHEN** el workflow ejecuta los tests en un runner sin navegador instalado previamente
-- **THEN** descarga Chrome, lo cablea vía `CHROME_BIN` y la suite se ejecuta completa en modo headless con el launcher `ChromeHeadlessNoSandbox` del builder de test (sin servidor X ni sandbox del sistema)
+- **THEN** la suite se ejecuta completa en un solo proceso Node sobre `jsdom`, sin descargar ni usar ningún browser
 
 #### Scenario: Ejecución supervisada
 - **WHEN** el paso de tests se ejecuta en CI
