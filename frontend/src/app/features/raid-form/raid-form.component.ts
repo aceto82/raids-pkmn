@@ -317,8 +317,7 @@ export class RaidFormComponent {
         next: () => this.router.navigate(['/raids']),
         error: (e: unknown) => {
           const message =
-            (e as { error?: { message?: string } })?.error?.message ??
-            'No se pudo publicar la raid';
+            (e as { error?: { detail?: string } })?.error?.detail ?? 'No se pudo publicar la raid';
           this.snackBar.open(message, 'Cerrar', { duration: 6000 });
         },
       });

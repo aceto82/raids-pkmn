@@ -70,6 +70,9 @@ public class KeycloakSecurityConfig {
 
     private static final String API_PATTERN = "/api/**";
     private static final String ACTUATOR_HEALTH_PATTERN = "/actuator/health/**";
+    private static final String API_DOCS_PATTERN = "/v3/api-docs/**";
+    private static final String SWAGGER_UI_PATTERN = "/swagger-ui/**";
+    private static final String SWAGGER_UI_HTML = "/swagger-ui.html";
     private static final String LOGOUT_PATH = "/logout";
     private static final String LOGIN_PATH = "/oauth2/authorization/keycloak";
     private static final String CALLBACK_PATH = "/oauth2/callback";
@@ -92,6 +95,14 @@ public class KeycloakSecurityConfig {
                         // /actuator/health a secas; el resto de Actuator ni está expuesto
                         // (management.endpoints.web.exposure.include=health).
                         .requestMatchers(PathPatternRequestMatcher.pathPattern(ACTUATOR_HEALTH_PATTERN))
+                        .permitAll()
+                        // Documentación OpenAPI pública (change add-openapi-and-problem-detail):
+                        // el contrato de la API se puede consultar sin sesión, igual que el
+                        // health check; la API misma (/api/**) sigue autenticada.
+                        .requestMatchers(
+                                PathPatternRequestMatcher.pathPattern(API_DOCS_PATTERN),
+                                PathPatternRequestMatcher.pathPattern(SWAGGER_UI_PATTERN),
+                                PathPatternRequestMatcher.pathPattern(SWAGGER_UI_HTML))
                         .permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2

@@ -166,9 +166,7 @@ export class GymFormComponent {
       }
     } catch (e: unknown) {
       const message =
-        (e as { error?: { message?: string; detail?: string } })?.error?.message ??
-        (e as { error?: { detail?: string } })?.error?.detail ??
-        'No se pudo guardar el gimnasio';
+        (e as { error?: { detail?: string } })?.error?.detail ?? 'No se pudo guardar el gimnasio';
       this.snackBar.open(message, 'Cerrar', { duration: 6000 });
     } finally {
       this.submitting.set(false);

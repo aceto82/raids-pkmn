@@ -39,6 +39,14 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Documentación OpenAPI (change add-openapi-and-problem-detail): la
+             línea 3.x de springdoc soporta Spring Boot 4 / Framework 7; el BOM
+             de Boot no gestiona esta dependencia, por eso la versión explícita. -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>3.3.1</version>
+        </dependency>
         <!-- spring-data-commons (Page, Pageable, Specification) llega transitivamente. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -68,7 +68,7 @@ class GlobalExceptionHandlerTest {
 
     /**
      * Una excepción inesperada del servicio debe responder 500 con la forma
-     * {@code ErrorResponse} y un mensaje genérico: el mensaje interno de la
+     * {@code ProblemDetail} y un mensaje genérico: el mensaje interno de la
      * excepción no se filtra al cliente (diseño D7).
      */
     @Test
@@ -80,7 +80,7 @@ class GlobalExceptionHandlerTest {
                         .with(SecurityMockMvcRequestPostProcessors.user("test-user")))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500))
-                .andExpect(jsonPath("$.message").value("Error interno del servidor"));
+                .andExpect(jsonPath("$.detail").value("Error interno del servidor"));
     }
 
     /**
@@ -98,7 +98,7 @@ class GlobalExceptionHandlerTest {
     /**
      * Un invariante de dominio de raid incumplido (change
      * add-domain-invariants-raid-gym) responde 400 con su mensaje en la forma
-     * {@code ErrorResponse}: no se degrada al 500 genérico del catch-all.
+     * {@code ProblemDetail}: no se degrada al 500 genérico del catch-all.
      */
     @Test
     void invalidRaidDomainExceptionReturns400WithDomainMessage() throws Exception {
@@ -112,7 +112,7 @@ class GlobalExceptionHandlerTest {
                         .content(validRaidBody()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("La ronda debe estar entre 1 y 6"));
+                .andExpect(jsonPath("$.detail").value("La ronda debe estar entre 1 y 6"));
     }
 
     /**
@@ -131,7 +131,44 @@ class GlobalExceptionHandlerTest {
                         .content(validRaidBody()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("La latitud debe estar entre -90 y 90"));
+                .andExpect(jsonPath("$.detail").value("La latitud debe estar entre -90 y 90"));
+    }
+
+    /**
+     * Varias violaciones de validación de cuerpo (change
+     * add-openapi-and-problem-detail): 400 con {@code detail} igual al primer
+     * mensaje y la extensión {@code errors} con una entrada por cada violación
+     * (campo + mensaje), en vez de quedarse en la primera.
+     */
+    @Test
+    void invalidBodyReportsEveryValidationViolation() throws Exception {
+        String body = "{\n"
+                + "  \"gymId\": \"" + UUID.randomUUID() + "\",\n"
+                + "  \"bossId\": 0,\n"
+                + "  \"bossName\": \"Dratini\",\n"
+                + "  \"bossTypes\": [\"dragon\"],\n"
+                + "  \"bossShiny\": false,\n"
+                + "  \"bossDark\": false,\n"
+                + "  \"levelId\": \"" + UUID.randomUUID() + "\",\n"
+                + "  \"gymColor\": \"yellow\",\n"
+                + "  \"weatherBoosted\": false,\n"
+                + "  \"round\": 99,\n"
+                + "  \"initialConfirmed\": 1,\n"
+                + "  \"raidTime\": \"" + OffsetDateTime.now().plusMinutes(30) + "\"\n"
+                + "}";
+
+        mockMvc.perform(post("/api/v1/raids")
+                        .with(SecurityMockMvcRequestPostProcessors.user("test-user"))
+                        .with(principal("test-user"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").isNotEmpty())
+                .andExpect(jsonPath("$.errors").isArray())
+                .andExpect(jsonPath("$.errors.length()").value(2))
+                .andExpect(jsonPath("$.errors[?(@.field == 'bossId')].message").isNotEmpty())
+                .andExpect(jsonPath("$.errors[?(@.field == 'round')].message").isNotEmpty());
     }
 
     /**
