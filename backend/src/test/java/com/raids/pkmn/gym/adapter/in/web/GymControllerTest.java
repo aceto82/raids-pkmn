@@ -18,21 +18,22 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.raids.pkmn.gym.application.CreateGymCommand;
 import com.raids.pkmn.gym.application.GymWriteService;
 import com.raids.pkmn.gym.domain.exception.GymDailyLimitExceededException;
+import com.raids.pkmn.support.DatabaseCleanerExtension;
+import com.raids.pkmn.support.SharedPostgres;
 
 /**
  * Tests de integración de {@link GymController}: listado paginado con tope de
@@ -41,13 +42,16 @@ import com.raids.pkmn.gym.domain.exception.GymDailyLimitExceededException;
  */
 @SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
 @AutoConfigureMockMvc
-@Testcontainers
+@ExtendWith(DatabaseCleanerExtension.class)
 class GymControllerTest {
 
-    /** PostgreSQL efímero (misma imagen que el stack de desarrollo); {@code @ServiceConnection} cablea el datasource. */
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0");
+    /** PostgreSQL efímero compartido (misma imagen que el stack de desarrollo). */
+    @DynamicPropertySource
+    static void datasourceProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SharedPostgres.INSTANCE::getJdbcUrl);
+        registry.add("spring.datasource.username", SharedPostgres.INSTANCE::getUsername);
+        registry.add("spring.datasource.password", SharedPostgres.INSTANCE::getPassword);
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -387,6 +391,25 @@ class GymControllerTest {
         assertThat(totalElements(body)).isEqualTo(1);
 
         deleteSeededGym("Gym 100%", 7.06396, -73.83995);
+    }
+
+    /**
+     * Humo del limpiador de datos (change share-testcontainers-postgres-singleton):
+     * una inserción por {@link JdbcTemplate} sin limpieza manual no queda residual
+     * tras el {@code @AfterEach}; la tabla {@code gym} vuelve al catálogo sembrado.
+     */
+    @Test
+    void gymInsertadoSinLimpiezaManualNoQuedaResidual() throws Exception {
+        insertGym("Gym Residual", "Calle Residual", 7.06, -73.85);
+
+        byte[] body = mockMvc.perform(
+                        get("/api/v1/gyms?search=Gym Residual").with(AUTHENTICATED))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(contentNames(body)).containsExactly("Gym Residual");
+        assertThat(totalElements(body)).isEqualTo(1);
+
+        // Sin deleteSeededGym: el limpiador de datos borra la fila tras el test.
     }
 
     private List<String> contentNames(byte[] body) throws Exception {
