@@ -325,6 +325,33 @@ describe('RaidRealtimeService', () => {
     expect(FakeEventSource.instances.length).toBe(2);
   });
 
+  it('no lanza una segunda sonda mientras la primera está en curso', async () => {
+    let resolveFetch!: (response: Response) => void;
+    fetchSpy.and.callFake(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    startService();
+    source.open();
+    source.fail();
+    source.fail();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Al resolverse la sonda se libera el flag: un nuevo error vuelve a sondear.
+    resolveFetch(new Response(null, { status: 503 }));
+    await flushMicrotasks();
+    source.fail();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('expone events y resync como Observable, no como Subject', () => {
+    startService();
+    expect(service.events).not.toBeInstanceOf(Subject);
+    expect(service.resync).not.toBeInstanceOf(Subject);
+  });
+
   it('no programa reintentos cuando la conexión queda en CONNECTING', () => {
     startService();
     source.open();
