@@ -7,6 +7,12 @@
 
   @if (gyms.isLoading()) {
     <p class="state">Cargando tus gimnasios…</p>
+  } @else if (gyms.error()) {
+    <app-list-state
+      variant="error"
+      icon="cloud_off"
+      message="No se pudo cargar la lista de tus gimnasios."
+    />
   } @else if (gyms.hasValue() && gyms.value().length === 0) {
     <p class="state">Todavía no has creado ningún gimnasio.</p>
   } @else {
