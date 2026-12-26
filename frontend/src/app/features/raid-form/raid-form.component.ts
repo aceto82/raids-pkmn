@@ -26,7 +26,7 @@ import type { Gym } from '@features/gyms/models/gym';
 import type { Level } from '@features/levels/models/level';
 import type { Pokemon } from '@features/pokemons/models/pokemon';
 import type { GymColor } from '@features/raid-form/models/raid-form';
-import { POKEMON_TYPE_COLORS, typeIconUrl } from '@shared/utils/pokemon-type-colors';
+import { pokemonTypeColor, typeIconUrl } from '@shared/utils/pokemon-type-colors';
 import { GymSelectionService } from '@features/gyms/gym-selection.service';
 import { LevelService } from '@features/levels/level.service';
 import { buildOsmEmbedUrl } from '@shared/utils/osm';
@@ -200,11 +200,11 @@ export class RaidFormComponent {
   /** Primer tipo del jefe: da color al panel, la marca de agua y el tinte. */
   firstType = computed(() => this.pokemon()?.types?.[0] ?? '');
 
-  firstTypeColor = computed(() => this.colorOf(this.firstType()));
+  firstTypeColor = computed(() => pokemonTypeColor(this.firstType()));
 
   panelColor = computed(() => {
     const type = this.firstType();
-    return type ? this.colorOf(type) : 'var(--rp-surface-strong)';
+    return type ? pokemonTypeColor(type) : 'var(--rp-surface-strong)';
   });
 
   /**
@@ -215,10 +215,6 @@ export class RaidFormComponent {
     const type = this.firstType();
     return type ? typeIconUrl(type) : '';
   });
-
-  private colorOf(type: string): string {
-    return (POKEMON_TYPE_COLORS as Record<string, string>)[type] ?? '#919AA2';
-  }
 
   /**
    * Sprite del jefe: ilustración oficial shiny si el toggler está activo,
