@@ -151,7 +151,9 @@ export class RaidsComponent implements OnInit, OnDestroy {
   private readonly pendingDeletes = new Set<string>();
 
   constructor() {
-    // El recurso solo aporta el fetch: la colección del store manda en el template.
+    // Excepción documentada de `effect()` (change document-effect-state-sync-exception):
+    // el recurso solo aporta el fetch y el store admite mutaciones imperativas (SSE,
+    // optimistas con rollback) que una derivación sobrescribiría.
     effect(() => {
       if (!this.listResource.hasValue()) {
         return;

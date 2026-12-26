@@ -245,6 +245,8 @@ export class GymsComponent {
         }),
       );
 
+    // Excepción documentada de `effect()` (change document-effect-state-sync-exception):
+    // sincroniza `httpResource → store` para la cache de restore entre navegaciones.
     // La respuesta fresca del servidor reemplaza el estado conservado. La página se lee
     // de la propia respuesta (`pageNumber`) para no depender de la señal local.
     effect(() => {
