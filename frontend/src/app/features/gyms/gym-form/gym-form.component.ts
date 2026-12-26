@@ -133,6 +133,8 @@ export class GymFormComponent implements OnDestroy {
   }
 
   constructor() {
+    // Excepción documentada de `effect()` (change document-effect-state-sync-exception):
+    // side-effect legítimo, escribe el `FormGroup` imperativo desde la señal async.
     effect(() => {
       const gym = this.editingGym();
       if (!gym) return;

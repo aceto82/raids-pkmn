@@ -115,8 +115,9 @@ export class PokemonSearchComponent {
         this.term.set(value);
       });
 
-    // El detalle se emite cuando el recurso lo resuelve; si falla se emite `null`,
-    // el mismo contrato que tenía la suscripción manual anterior.
+    // Excepción documentada de `effect()` (change document-effect-state-sync-exception):
+    // side-effect legítimo, emite el detalle al padre cuando el recurso lo resuelve;
+    // si falla se emite `null`, el mismo contrato que tenía la suscripción manual anterior.
     effect(() => {
       if (this.detailId() === null) {
         return;
