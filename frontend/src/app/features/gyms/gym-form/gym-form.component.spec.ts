@@ -1,9 +1,11 @@
+import { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { of, throwError } from 'rxjs';
+import { MockedObject } from 'vitest';
 
 import { GeolocationService } from '@core/geolocation/geolocation.service';
 import { GeocodingService } from '@core/geolocation/geocoding.service';
@@ -13,10 +15,12 @@ import { GymFormComponent } from './gym-form.component';
 describe('GymFormComponent', () => {
   let fixture: ComponentFixture<GymFormComponent>;
   let gymsService: GymsService;
-  let snackBar: jasmine.SpyObj<MatSnackBar>;
+  let snackBar: MockedObject<MatSnackBar>;
 
   beforeEach(() => {
-    snackBar = jasmine.createSpyObj<MatSnackBar>('MatSnackBar', ['open']);
+    snackBar = {
+      open: vi.fn(),
+    } as unknown as MockedObject<MatSnackBar>;
     TestBed.configureTestingModule({
       imports: [GymFormComponent, HttpClientTestingModule],
       providers: [
@@ -27,15 +31,15 @@ describe('GymFormComponent', () => {
         {
           provide: GeocodingService,
           useValue: {
-            reverseGeocode: jasmine
-              .createSpy('reverseGeocode')
-              .and.resolveTo({ address: 'Calle 10 45, Centro', city: 'Bucaramanga' }),
+            reverseGeocode: vi
+              .fn()
+              .mockResolvedValue({ address: 'Calle 10 45, Centro', city: 'Bucaramanga' }),
           },
         },
         {
           provide: GeolocationService,
           useValue: {
-            getCurrentPosition: jasmine.createSpy('getCurrentPosition').and.resolveTo({
+            getCurrentPosition: vi.fn().mockResolvedValue({
               latitude: 7.06,
               longitude: -73.85,
             }),
@@ -45,13 +49,13 @@ describe('GymFormComponent', () => {
     });
     fixture = TestBed.createComponent(GymFormComponent);
     gymsService = TestBed.inject(GymsService);
-    spyOn(gymsService, 'createGym').and.returnValue(
+    vi.spyOn(gymsService, 'createGym').mockReturnValue(
       of({ id: '1' } as unknown as import('@features/gyms/models/gym').Gym),
     );
-    spyOn(gymsService, 'updateGym').and.returnValue(
+    vi.spyOn(gymsService, 'updateGym').mockReturnValue(
       of({ id: '1' } as unknown as import('@features/gyms/models/gym').Gym),
     );
-    spyOn(TestBed.inject(Router), 'navigate').and.returnValue(Promise.resolve(true));
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValue(Promise.resolve(true));
     fixture.detectChanges();
   });
 
@@ -88,9 +92,9 @@ describe('GymFormComponent', () => {
       longitude: -73.1198,
     });
     expect(snackBar.open).toHaveBeenCalledWith(
-      jasmine.stringContaining('pendiente de aprobación'),
+      expect.stringContaining('pendiente de aprobación'),
       'Cerrar',
-      jasmine.anything(),
+      expect.anything(),
     );
   });
 
@@ -105,36 +109,128 @@ describe('GymFormComponent', () => {
   });
 
   it('rellena dirección y ciudad al fijar la coordenada en el mapa', async () => {
-    jasmine.clock().install();
+    vi.useFakeTimers();
     fixture.componentInstance.onCoordinateChange({ latitude: 7.1193, longitude: -73.1198 });
-    jasmine.clock().tick(900);
+    vi.advanceTimersByTime(900);
     await Promise.resolve();
     expect(fixture.componentInstance.form.getRawValue().address).toBe('Calle 10 45, Centro');
     expect(fixture.componentInstance.form.getRawValue().city).toBe('Bucaramanga');
-    jasmine.clock().uninstall();
+    vi.useRealTimers();
   });
 
   it('no sobrescribe una dirección editada manualmente', async () => {
-    jasmine.clock().install();
+    vi.useFakeTimers();
     fixture.componentInstance.form.patchValue({ address: 'Mi dirección' });
     fixture.componentInstance.form.controls.address.markAsDirty();
     fixture.componentInstance.onCoordinateChange({ latitude: 7.1193, longitude: -73.1198 });
-    jasmine.clock().tick(900);
+    vi.advanceTimersByTime(900);
     await Promise.resolve();
     expect(fixture.componentInstance.form.getRawValue().address).toBe('Mi dirección');
-    jasmine.clock().uninstall();
+    vi.useRealTimers();
+  });
+
+  it('no geocodifica si el componente se destruye antes de que venza el debounce', async () => {
+    vi.useFakeTimers();
+    fixture.componentInstance.onCoordinateChange({ latitude: 7.1193, longitude: -73.1198 });
+    fixture.destroy();
+    vi.advanceTimersByTime(900);
+    await Promise.resolve();
+    expect(fixture.componentInstance.form.getRawValue().address).toBe('');
+    vi.useRealTimers();
+  });
+
+  it('no aplica el resultado si el componente se destruye durante la geocodificación', async () => {
+    vi.useFakeTimers();
+    let resolveGeocode!: (value: { address: string; city: string }) => void;
+    const pending = new Promise<{ address: string; city: string }>((resolve) => {
+      resolveGeocode = resolve;
+    });
+    (TestBed.inject(GeocodingService).reverseGeocode as Mock).mockReturnValue(pending);
+    fixture.componentInstance.onCoordinateChange({ latitude: 7.1193, longitude: -73.1198 });
+    vi.advanceTimersByTime(900);
+    fixture.destroy();
+    resolveGeocode({ address: 'Calle 10 45, Centro', city: 'Bucaramanga' });
+    await pending;
+    expect(fixture.componentInstance.form.getRawValue().address).toBe('');
+    expect(fixture.componentInstance.form.getRawValue().city).toBe('');
+    vi.useRealTimers();
+  });
+
+  it('aborta la geocodificación en vuelo al destruirse', async () => {
+    vi.useFakeTimers();
+    const signals: AbortSignal[] = [];
+    (TestBed.inject(GeocodingService).reverseGeocode as Mock).mockImplementation(
+      (_latitude: number, _longitude: number, signal?: AbortSignal) => {
+        if (signal) signals.push(signal);
+        return new Promise<never>(() => undefined);
+      },
+    );
+    fixture.componentInstance.onCoordinateChange({ latitude: 7.1193, longitude: -73.1198 });
+    vi.advanceTimersByTime(900);
+    expect(signals.length).toBe(1);
+    expect(signals[0].aborted).toBe(false);
+    fixture.destroy();
+    expect(signals[0].aborted).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('aborta la geocodificación anterior al fijar una coordenada nueva', async () => {
+    vi.useFakeTimers();
+    const signals: AbortSignal[] = [];
+    (TestBed.inject(GeocodingService).reverseGeocode as Mock).mockImplementation(
+      (_latitude: number, _longitude: number, signal?: AbortSignal) => {
+        if (signal) signals.push(signal);
+        return new Promise<never>(() => undefined);
+      },
+    );
+    fixture.componentInstance.onCoordinateChange({ latitude: 7.1, longitude: -73.1 });
+    vi.advanceTimersByTime(900);
+    expect(signals.length).toBe(1);
+    fixture.componentInstance.onCoordinateChange({ latitude: 7.2, longitude: -73.2 });
+    expect(signals[0].aborted).toBe(true);
+    vi.advanceTimersByTime(900);
+    expect(signals.length).toBe(2);
+    expect(signals[1].aborted).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('no actualiza el formulario si se destruye durante useMyLocation', async () => {
+    let resolvePosition!: (value: { latitude: number; longitude: number }) => void;
+    const pending = new Promise<{ latitude: number; longitude: number }>((resolve) => {
+      resolvePosition = resolve;
+    });
+    (TestBed.inject(GeolocationService).getCurrentPosition as Mock).mockReturnValue(pending);
+    const locating = fixture.componentInstance.useMyLocation();
+    fixture.destroy();
+    resolvePosition({ latitude: 7.06, longitude: -73.85 });
+    await locating;
+    expect(fixture.componentInstance.form.getRawValue().latitude).toBeNull();
+    expect(fixture.componentInstance.form.getRawValue().longitude).toBeNull();
+  });
+
+  it('no muestra el aviso si se destruye durante useMyLocation con error', async () => {
+    let rejectPosition!: (reason: unknown) => void;
+    const pending = new Promise<{ latitude: number; longitude: number }>((_resolve, reject) => {
+      rejectPosition = reject;
+    });
+    (TestBed.inject(GeolocationService).getCurrentPosition as Mock).mockReturnValue(pending);
+    const locating = fixture.componentInstance.useMyLocation();
+    fixture.destroy();
+    rejectPosition(new Error('permiso denegado'));
+    await locating;
+    expect(snackBar.open).not.toHaveBeenCalled();
   });
 
   it('muestra el mensaje del backend cuando se supera la cuota diaria', async () => {
-    (gymsService.createGym as jasmine.Spy).and.returnValue(
-      throwError(() => ({ error: { message: 'Límite diario alcanzado' } })),
+    (gymsService.createGym as Mock).mockReturnValue(
+      throwError(() => ({ error: { detail: 'Límite diario alcanzado' } })),
     );
     fillValidForm();
     await fixture.componentInstance.onSubmit();
     expect(snackBar.open).toHaveBeenCalledWith(
       'Límite diario alcanzado',
       'Cerrar',
-      jasmine.anything(),
+      expect.anything(),
     );
     expect(fixture.componentInstance.form.value.name).toBe('Parque Central');
   });

@@ -10,6 +10,7 @@ import { firstValueFrom } from 'rxjs';
 
 import type { Gym, GymStatus } from '@features/gyms/models/gym';
 import { GymsService } from '@features/gyms/gyms.service';
+import { ListStateComponent } from '@shared/ui/list-state/list-state.component';
 
 /**
  * Panel de administración de gimnasios (rol `admin`): lista filtrada por
@@ -20,7 +21,13 @@ import { GymsService } from '@features/gyms/gyms.service';
   selector: 'app-admin-gyms',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatCardModule, MatFormFieldModule, MatSelectModule],
+  imports: [
+    MatButtonModule,
+    MatCardModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    ListStateComponent,
+  ],
   templateUrl: './admin-gyms.component.html',
   styleUrl: './admin-gyms.component.scss',
 })

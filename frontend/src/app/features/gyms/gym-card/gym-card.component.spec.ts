@@ -1,3 +1,4 @@
+import { Mock } from 'vitest';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -7,8 +8,8 @@ import type { Gym } from '@features/gyms/models/gym';
 import { GymCardComponent } from './gym-card.component';
 
 describe('GymCardComponent', () => {
-  let clipboardCopy: jasmine.Spy;
-  let snackBarOpen: jasmine.Spy;
+  let clipboardCopy: Mock;
+  let snackBarOpen: Mock;
 
   const gym: Gym = {
     id: 'gym-1',
@@ -20,8 +21,8 @@ describe('GymCardComponent', () => {
   };
 
   beforeEach(() => {
-    clipboardCopy = jasmine.createSpy('copy').and.returnValue(true);
-    snackBarOpen = jasmine.createSpy('open');
+    clipboardCopy = vi.fn().mockReturnValue(true);
+    snackBarOpen = vi.fn();
     TestBed.configureTestingModule({
       imports: [GymCardComponent],
       providers: [
@@ -73,8 +74,10 @@ describe('GymCardComponent', () => {
     const button = fixture.nativeElement.querySelector('.meta-copy') as HTMLElement;
     expect(button.getAttribute('aria-label')).toBe('Copiar coordenadas');
     button.click();
-    expect(clipboardCopy).toHaveBeenCalledOnceWith('1.5, -2.25');
-    expect(snackBarOpen).toHaveBeenCalledOnceWith('Coordenadas copiadas al portapapeles');
+    expect(clipboardCopy).toHaveBeenCalledTimes(1);
+    expect(clipboardCopy).toHaveBeenCalledWith('1.5, -2.25');
+    expect(snackBarOpen).toHaveBeenCalledTimes(1);
+    expect(snackBarOpen).toHaveBeenCalledWith('Coordenadas copiadas al portapapeles');
     expect(emitted.length).toBe(0);
   });
 

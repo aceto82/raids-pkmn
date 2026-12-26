@@ -6,13 +6,14 @@ import { RouterLink } from '@angular/router';
 
 import type { Gym } from '@features/gyms/models/gym';
 import { GymsService } from '@features/gyms/gyms.service';
+import { ListStateComponent } from '@shared/ui/list-state/list-state.component';
 
 /** Vista "Mis gyms": gimnasios creados por el usuario, con su estado. */
 @Component({
   selector: 'app-my-gyms',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatCardModule, RouterLink],
+  imports: [MatButtonModule, MatCardModule, RouterLink, ListStateComponent],
   templateUrl: './my-gyms.component.html',
   styleUrl: './my-gyms.component.scss',
 })

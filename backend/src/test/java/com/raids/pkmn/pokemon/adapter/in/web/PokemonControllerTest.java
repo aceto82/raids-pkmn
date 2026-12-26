@@ -62,21 +62,21 @@ class PokemonControllerTest {
     void listPokemonsWithNegativePageReturnsBadRequest() throws Exception {
         mockMvc.perform(get("/api/v1/pokemons?page=-1").with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
     void listPokemonsWithNegativeSizeReturnsBadRequest() throws Exception {
         mockMvc.perform(get("/api/v1/pokemons?size=-5").with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
     void listPokemonsWithZeroSizeReturnsBadRequest() throws Exception {
         mockMvc.perform(get("/api/v1/pokemons?size=0").with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
@@ -125,7 +125,7 @@ class PokemonControllerTest {
         mockMvc.perform(get("/api/v1/pokemons/999999").with(AUTHENTICATED))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test

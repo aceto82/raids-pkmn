@@ -13,8 +13,9 @@ import com.raids.pkmn.gym.domain.GymStatus;
 
 /**
  * Puerto de salida del feature {@code gym} hacia la persistencia: modela la
- * capacidad que el caso de uso necesita (consultas de solo lectura sobre el
- * catálogo precargado), sin conocer Spring Data ni JPA. Devuelve el agregado
+ * capacidad que los casos de uso necesitan (consultas sobre el catálogo,
+ * creación y moderación de gimnasios), sin conocer Spring Data ni JPA.
+ * Devuelve el agregado
  * {@link Gym} y {@link Page} propios. Implementado por
  * {@link com.raids.pkmn.gym.adapter.out.persistence.GymRepositoryAdapter}.
  */

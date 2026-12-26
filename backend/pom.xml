@@ -39,6 +39,14 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Documentación OpenAPI (change add-openapi-and-problem-detail): la
+             línea 3.x de springdoc soporta Spring Boot 4 / Framework 7; el BOM
+             de Boot no gestiona esta dependencia, por eso la versión explícita. -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>3.3.1</version>
+        </dependency>
         <!-- spring-data-commons (Page, Pageable, Specification) llega transitivamente. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -141,6 +149,61 @@
                     <goals>
                         <goal>report</goal>
                     </goals>
+                </execution>
+                <!-- Gate de cobertura (change add-backend-coverage-gate): se
+                     declara después de report para correr tras la generación del
+                     reporte en la misma fase; mvn test (local y CI) lo hace
+                     cumplir sin pasos adicionales. La clase de arranque queda
+                     excluida de la medición. -->
+                <execution>
+                    <id>check</id>
+                    <phase>test</phase>
+                    <goals>
+                        <goal>check</goal>
+                    </goals>
+                    <configuration>
+                        <excludes>
+                            <exclude>**/*Application.class</exclude>
+                        </excludes>
+                        <rules>
+                            <!-- Cobertura global: umbrales calibrados sobre la
+                                 cobertura medida tras los tests nuevos. -->
+                            <rule>
+                                <element>BUNDLE</element>
+                                <limits>
+                                    <limit>
+                                        <counter>LINE</counter>
+                                        <value>COVEREDRATIO</value>
+                                        <minimum>0.90</minimum>
+                                    </limit>
+                                    <limit>
+                                        <counter>BRANCH</counter>
+                                        <value>COVEREDRATIO</value>
+                                        <minimum>0.75</minimum>
+                                    </limit>
+                                </limits>
+                            </rule>
+                            <!-- Piso por paquete solo para los paquetes de dominio
+                                 (en enumeración explícita: los patrones de includes
+                                 de una regla se aplican a rutas de clase). -->
+                            <rule>
+                                <element>PACKAGE</element>
+                                <includes>
+                                    <include>com/raids/pkmn/raid/domain/**</include>
+                                    <include>com/raids/pkmn/gym/domain/**</include>
+                                    <include>com/raids/pkmn/level/domain/**</include>
+                                    <include>com/raids/pkmn/pokemon/domain/**</include>
+                                </includes>
+                                <limits>
+                                    <limit>
+                                        <counter>LINE</counter>
+                                        <value>COVEREDRATIO</value>
+                                        <minimum>0.85</minimum>
+                                    </limit>
+                                </limits>
+                            </rule>
+                        </rules>
+                    </configuration>
                 </execution>
             </executions>
         </plugin>

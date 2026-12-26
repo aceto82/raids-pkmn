@@ -29,7 +29,7 @@ describe('HeaderComponent', () => {
           provide: ThemeService,
           useValue: {
             theme: signal<'light' | 'dark'>('dark'),
-            toggle: jasmine.createSpy('toggle'),
+            toggle: vi.fn(),
           },
         },
         { provide: RaidRealtimeService, useValue: { isOffline: offline } },

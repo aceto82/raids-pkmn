@@ -1,3 +1,4 @@
+import { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -71,9 +72,9 @@ describe('RaidFormComponent - clima potenciado, nombre del jefe y snackbar', () 
             getPokemonRequest: (id: number) => ({ url: `/api/v1/pokemons/${id}` }),
           },
         },
-        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
-        { provide: MatSnackBar, useValue: { open: jasmine.createSpy('open') } },
-        { provide: RaidsService, useValue: { createRaid: jasmine.createSpy('createRaid') } },
+        { provide: Router, useValue: { navigate: vi.fn() } },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: RaidsService, useValue: { createRaid: vi.fn() } },
         provideNoopAnimations(),
       ],
     });
@@ -98,7 +99,7 @@ describe('RaidFormComponent - clima potenciado, nombre del jefe y snackbar', () 
       toggles.querySelectorAll('mat-checkbox label') as NodeListOf<Element>,
     ).map((l) => l.textContent?.trim());
     expect(checkboxLabels).toEqual(['Shiny', 'Oscuro', 'Clima potenciado']);
-    expect(component.weatherControl.value).toBeFalse();
+    expect(component.weatherControl.value).toBeFalsy();
 
     // El checkbox de clima ya no está en la rejilla del formulario y no existe
     // ningún campo de texto para el clima.
@@ -153,11 +154,11 @@ describe('RaidFormComponent - clima potenciado, nombre del jefe y snackbar', () 
     const pending = TestBed.createComponent(RaidFormComponent);
     pending.detectChanges();
     const request = httpMock.expectOne((r) => r.url.endsWith('/api/v1/levels'));
-    expect(request.cancelled).toBeFalse();
+    expect(request.cancelled).toBeFalsy();
 
     // El usuario abandona la pantalla antes de que responda: no queda petición huérfana.
     pending.destroy();
-    expect(request.cancelled).toBeTrue();
+    expect(request.cancelled).toBeTruthy();
 
     const fixture = await createFixtureWithLevels([level]);
     // Las opciones del `mat-select` se renderizan de forma lazy al abrirse; la señal que
@@ -218,22 +219,22 @@ describe('RaidFormComponent - clima potenciado, nombre del jefe y snackbar', () 
     // Sin nivel, sin color y con una hora que no cumple el formato HH:MM:
     // el formulario es inválido.
     component.timeControl.setValue('9:30');
-    expect(component.form.valid).toBeFalse();
+    expect(component.form.valid).toBeFalsy();
 
     component.onSubmit();
     fixture.detectChanges();
 
     // markAllAsTouched: todos los campos quedan marcados como tocados.
-    expect(component.levelIdControl.touched).toBeTrue();
-    expect(component.gymColorControl.touched).toBeTrue();
-    expect(component.timeControl.touched).toBeTrue();
+    expect(component.levelIdControl.touched).toBeTruthy();
+    expect(component.gymColorControl.touched).toBeTruthy();
+    expect(component.timeControl.touched).toBeTruthy();
     // El error de formato de la hora (que sí tiene mensaje en la plantilla) es visible.
     expect(fixture.nativeElement.querySelector('mat-error')?.textContent).toContain(
       'La hora debe tener el formato HH:MM',
     );
 
     // No se creó ninguna raid.
-    const createRaid = TestBed.inject(RaidsService).createRaid as unknown as jasmine.Spy;
+    const createRaid = TestBed.inject(RaidsService).createRaid as unknown as Mock;
     expect(createRaid).not.toHaveBeenCalled();
   });
 });
@@ -293,9 +294,9 @@ describe('RaidFormComponent - validaciones de ronda y confirmados', () => {
             getPokemonRequest: (id: number) => ({ url: `/api/v1/pokemons/${id}` }),
           },
         },
-        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
-        { provide: MatSnackBar, useValue: { open: jasmine.createSpy('open') } },
-        { provide: RaidsService, useValue: { createRaid: jasmine.createSpy('createRaid') } },
+        { provide: Router, useValue: { navigate: vi.fn() } },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: RaidsService, useValue: { createRaid: vi.fn() } },
         provideNoopAnimations(),
       ],
     });
@@ -308,8 +309,8 @@ describe('RaidFormComponent - validaciones de ronda y confirmados', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.roundControl.value).toBe(1);
     expect(fixture.componentInstance.confirmedControl.value).toBe(1);
-    expect(fixture.componentInstance.roundControl.valid).toBeTrue();
-    expect(fixture.componentInstance.confirmedControl.valid).toBeTrue();
+    expect(fixture.componentInstance.roundControl.valid).toBeTruthy();
+    expect(fixture.componentInstance.confirmedControl.valid).toBeTruthy();
   });
 
   it('la card del jefe muestra número, tipos, panel y sin corazón', () => {
@@ -365,12 +366,12 @@ describe('RaidFormComponent - validaciones de ronda y confirmados', () => {
     const component = fixture.componentInstance;
     makeFormValid(component);
     fixture.detectChanges();
-    expect(submitButton(fixture).disabled).toBeFalse();
+    expect(submitButton(fixture).disabled).toBeFalsy();
 
     component.roundControl.setValue(0);
     fixture.detectChanges();
-    expect(component.roundControl.hasError('min')).toBeTrue();
-    expect(submitButton(fixture).disabled).toBeTrue();
+    expect(component.roundControl.hasError('min')).toBeTruthy();
+    expect(submitButton(fixture).disabled).toBeTruthy();
   });
 
   it('ronda 7 es inválida (máximo 6) y deshabilita "Crear raid"', () => {
@@ -382,8 +383,8 @@ describe('RaidFormComponent - validaciones de ronda y confirmados', () => {
 
     component.roundControl.setValue(7);
     fixture.detectChanges();
-    expect(component.roundControl.hasError('max')).toBeTrue();
-    expect(submitButton(fixture).disabled).toBeTrue();
+    expect(component.roundControl.hasError('max')).toBeTruthy();
+    expect(submitButton(fixture).disabled).toBeTruthy();
   });
 
   it('ronda 6 es válida', () => {
@@ -393,7 +394,7 @@ describe('RaidFormComponent - validaciones de ronda y confirmados', () => {
     makeFormValid(component);
     component.roundControl.setValue(6);
     fixture.detectChanges();
-    expect(component.roundControl.valid).toBeTrue();
+    expect(component.roundControl.valid).toBeTruthy();
   });
 
   it('confirmados 0 es inválido (mínimo 1) y deshabilita "Crear raid"', () => {
@@ -405,8 +406,8 @@ describe('RaidFormComponent - validaciones de ronda y confirmados', () => {
 
     component.confirmedControl.setValue(0);
     fixture.detectChanges();
-    expect(component.confirmedControl.hasError('min')).toBeTrue();
-    expect(submitButton(fixture).disabled).toBeTrue();
+    expect(component.confirmedControl.hasError('min')).toBeTruthy();
+    expect(submitButton(fixture).disabled).toBeTruthy();
   });
 
   it('confirmados 21 es inválido (máximo 20) y deshabilita "Crear raid"', () => {
@@ -418,8 +419,8 @@ describe('RaidFormComponent - validaciones de ronda y confirmados', () => {
 
     component.confirmedControl.setValue(21);
     fixture.detectChanges();
-    expect(component.confirmedControl.hasError('max')).toBeTrue();
-    expect(submitButton(fixture).disabled).toBeTrue();
+    expect(component.confirmedControl.hasError('max')).toBeTruthy();
+    expect(submitButton(fixture).disabled).toBeTruthy();
   });
 
   it('confirmados 20 es válido', () => {
@@ -429,7 +430,7 @@ describe('RaidFormComponent - validaciones de ronda y confirmados', () => {
     makeFormValid(component);
     component.confirmedControl.setValue(20);
     fixture.detectChanges();
-    expect(component.confirmedControl.valid).toBeTrue();
+    expect(component.confirmedControl.valid).toBeTruthy();
   });
 
   it('un valor no numérico (texto pegado) invalida ronda y confirmados', () => {
@@ -445,9 +446,9 @@ describe('RaidFormComponent - validaciones de ronda y confirmados', () => {
     component.confirmedControl.setValue('3abc' as unknown as number);
     fixture.detectChanges();
 
-    expect(component.roundControl.hasError('notNumeric')).toBeTrue();
-    expect(component.confirmedControl.hasError('notNumeric')).toBeTrue();
-    expect(submitButton(fixture).disabled).toBeTrue();
+    expect(component.roundControl.hasError('notNumeric')).toBeTruthy();
+    expect(component.confirmedControl.hasError('notNumeric')).toBeTruthy();
+    expect(submitButton(fixture).disabled).toBeTruthy();
   });
 });
 
@@ -463,14 +464,14 @@ describe('RaidFormComponent - crear raid', () => {
 
   const level: Level = { id: 'nivel-3', description: 'Nivel 3', icon: 'star', status: 'A' };
 
-  let createRaid: jasmine.Spy;
-  let navigate: jasmine.Spy;
-  let snackBarOpen: jasmine.Spy;
+  let createRaid: Mock;
+  let navigate: Mock;
+  let snackBarOpen: Mock;
 
   beforeEach(() => {
-    createRaid = jasmine.createSpy('createRaid').and.returnValue(of({ id: 'raid-1' }));
-    navigate = jasmine.createSpy('navigate');
-    snackBarOpen = jasmine.createSpy('open');
+    createRaid = vi.fn().mockReturnValue(of({ id: 'raid-1' }));
+    navigate = vi.fn();
+    snackBarOpen = vi.fn();
     TestBed.configureTestingModule({
       imports: [RaidFormComponent],
       providers: [
@@ -521,7 +522,7 @@ describe('RaidFormComponent - crear raid', () => {
 
     const button = fixture.nativeElement.querySelector('.create-button') as HTMLButtonElement;
     expect(button).toBeTruthy();
-    expect(button.disabled).toBeTrue();
+    expect(button.disabled).toBeTruthy();
   });
 
   it('sin jefe seleccionado los botones permanecen deshabilitados aunque el resto del formulario sea válido', async () => {
@@ -534,13 +535,13 @@ describe('RaidFormComponent - crear raid', () => {
     component.timeControl.setValue('15:30');
     fixture.detectChanges();
 
-    expect(component.form.valid).toBeTrue();
+    expect(component.form.valid).toBeTruthy();
     const submit = fixture.nativeElement.querySelector(
       'button[type="submit"]',
     ) as HTMLButtonElement;
     const createButton = fixture.nativeElement.querySelector('.create-button') as HTMLButtonElement;
-    expect(submit.disabled).toBeTrue();
-    expect(createButton.disabled).toBeTrue();
+    expect(submit.disabled).toBeTruthy();
+    expect(createButton.disabled).toBeTruthy();
 
     // Aunque se invoque directamente, la creación corta sin efecto por la
     // ausencia de jefe.
@@ -555,12 +556,12 @@ describe('RaidFormComponent - crear raid', () => {
     fixture.detectChanges();
     expect(
       (fixture.nativeElement.querySelector('.create-button') as HTMLButtonElement).disabled,
-    ).toBeFalse();
+    ).toBeFalsy();
 
     component.createRaid();
 
     expect(createRaid).toHaveBeenCalledTimes(1);
-    const request = createRaid.calls.mostRecent().args[0] as RaidCreateRequest;
+    const request = createRaid.mock.lastCall![0] as RaidCreateRequest;
     expect(request.gymId).toBe(gym.id);
     expect(request.levelId).toBe(level.id);
     expect(request.bossId).toBe(150);
@@ -582,14 +583,14 @@ describe('RaidFormComponent - crear raid', () => {
     component.timeControl.setValue('9:5');
     fixture.detectChanges();
 
-    expect(component.timeControl.hasError('pattern')).toBeTrue();
-    expect(component.form.valid).toBeFalse();
+    expect(component.timeControl.hasError('pattern')).toBeTruthy();
+    expect(component.form.valid).toBeFalsy();
     const submit = fixture.nativeElement.querySelector(
       'button[type="submit"]',
     ) as HTMLButtonElement;
     const createButton = fixture.nativeElement.querySelector('.create-button') as HTMLButtonElement;
-    expect(submit.disabled).toBeTrue();
-    expect(createButton.disabled).toBeTrue();
+    expect(submit.disabled).toBeTruthy();
+    expect(createButton.disabled).toBeTruthy();
 
     // Aunque se invoque directamente, no se crea ninguna raid.
     component.createRaid();
@@ -600,7 +601,7 @@ describe('RaidFormComponent - crear raid', () => {
     // `Router.navigate` resuelve `false` cuando la navegación no llega a realizarse
     // (cancelada o fallida): la publicación tuvo éxito pero el usuario se queda en
     // el formulario y el botón no puede quedarse bloqueado.
-    navigate.and.resolveTo(false);
+    navigate.mockResolvedValue(false);
     const fixture = await createFixtureWithLevels([level]);
     const component = fixture.componentInstance;
     fillValidForm(component);
@@ -611,22 +612,22 @@ describe('RaidFormComponent - crear raid', () => {
 
     expect(createRaid).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(['/raids']);
-    expect(component.creating()).toBeFalse();
+    expect(component.creating()).toBeFalsy();
     const createButton = fixture.nativeElement.querySelector('.create-button') as HTMLButtonElement;
-    expect(createButton.disabled).toBeFalse();
+    expect(createButton.disabled).toBeFalsy();
 
     // Reintento disponible: el botón vuelve a aceptar una nueva creación.
-    createRaid.and.returnValue(of({ id: 'raid-2' }));
+    createRaid.mockReturnValue(of({ id: 'raid-2' }));
     component.createRaid();
     expect(createRaid).toHaveBeenCalledTimes(2);
   });
 
   it('muestra el error del backend y permanece en el formulario si la creación es rechazada', async () => {
-    createRaid.and.returnValue(
+    createRaid.mockReturnValue(
       throwError(() => ({
         status: 400,
         error: {
-          message: 'La hora de la raid no puede ser anterior a la hora actual del servidor',
+          detail: 'La hora de la raid no puede ser anterior a la hora actual del servidor',
         },
       })),
     );
@@ -637,9 +638,9 @@ describe('RaidFormComponent - crear raid', () => {
     component.createRaid();
 
     expect(snackBarOpen).toHaveBeenCalled();
-    const args = snackBarOpen.calls.mostRecent().args;
+    const args = snackBarOpen.mock.lastCall!;
     expect(args[0]).toContain('anterior a la hora actual');
     expect(navigate).not.toHaveBeenCalled();
-    expect(component.creating()).toBeFalse();
+    expect(component.creating()).toBeFalsy();
   });
 });

@@ -11,7 +11,7 @@ describe('GeocodingService', () => {
   });
 
   function stubFetch(body: unknown) {
-    spyOn(globalThis, 'fetch').and.returnValue(
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(
       Promise.resolve({
         ok: true,
         json: () => Promise.resolve(body),
@@ -43,7 +43,37 @@ describe('GeocodingService', () => {
   });
 
   it('resuelve null ante error de red', async () => {
-    spyOn(globalThis, 'fetch').and.returnValue(Promise.reject(new Error('red')));
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(Promise.reject(new Error('red')));
     expect(await service.reverseGeocode(0, 0)).toBeNull();
+  });
+
+  it('reenvía el AbortSignal al fetch', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ address: { road: 'Cra 1', town: 'Floridablanca' } }),
+      } as Response),
+    );
+    const controller = new AbortController();
+    await service.reverseGeocode(7.1, -73.1, controller.signal);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ signal: controller.signal }),
+    );
+  });
+
+  it('resuelve null cuando la petición se aborta', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_url: RequestInfo | URL, options?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('The operation was aborted.', 'AbortError')),
+          );
+        }),
+    );
+    const controller = new AbortController();
+    const pending = service.reverseGeocode(7.1, -73.1, controller.signal);
+    controller.abort();
+    expect(await pending).toBeNull();
   });
 });

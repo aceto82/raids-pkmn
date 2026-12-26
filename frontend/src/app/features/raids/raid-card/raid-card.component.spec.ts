@@ -1,3 +1,4 @@
+import { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Clipboard } from '@angular/cdk/clipboard';
@@ -38,8 +39,8 @@ describe('RaidCardComponent', () => {
   };
 
   let fixture: ComponentFixture<RaidCardComponent>;
-  let clipboardCopy: jasmine.Spy;
-  let snackBarOpen: jasmine.Spy;
+  let clipboardCopy: Mock;
+  let snackBarOpen: Mock;
 
   function create(overrides: Partial<Raid> = {}): ComponentFixture<RaidCardComponent> {
     const created = TestBed.createComponent(RaidCardComponent);
@@ -50,8 +51,8 @@ describe('RaidCardComponent', () => {
   }
 
   beforeEach(() => {
-    clipboardCopy = jasmine.createSpy('copy');
-    snackBarOpen = jasmine.createSpy('open');
+    clipboardCopy = vi.fn();
+    snackBarOpen = vi.fn();
     TestBed.configureTestingModule({
       imports: [RaidCardComponent],
       providers: [
@@ -92,8 +93,8 @@ describe('RaidCardComponent', () => {
     create();
 
     const footer = fixture.nativeElement.querySelector('.raid-footer') as HTMLElement;
-    expect(footer.children[0].classList.contains('raid-progress-row')).toBeTrue();
-    expect(footer.children[1].classList.contains('raid-footer-top')).toBeTrue();
+    expect(footer.children[0].classList.contains('raid-progress-row')).toBeTruthy();
+    expect(footer.children[1].classList.contains('raid-footer-top')).toBeTruthy();
     expect(footer.querySelector('.raid-progress-row .confirm-button')).not.toBeNull();
   });
 
@@ -277,7 +278,7 @@ describe('RaidCardComponent', () => {
     expect(button.textContent).not.toContain('Quitar confirmación');
     expect(button.getAttribute('aria-label')).toBe('Quitar confirmación');
     expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(button.classList.contains('confirmed')).toBeTrue();
+    expect(button.classList.contains('confirmed')).toBeTruthy();
   });
 
   it('copia el texto formateado de la raid y muestra un aviso', () => {
@@ -285,7 +286,8 @@ describe('RaidCardComponent', () => {
 
     (fixture.nativeElement.querySelector('.copy-button') as HTMLButtonElement).click();
 
-    expect(clipboardCopy).toHaveBeenCalledOnceWith(
+    expect(clipboardCopy).toHaveBeenCalledTimes(1);
+    expect(clipboardCopy).toHaveBeenCalledWith(
       '*RAID POKEMON GO BARRANCABERMEJA*\nNivel: Nivel 5\nJefe: Mewtwo oscuro\nLugar: Av. Siempreviva 742\nGimnasio: Gimnasio Norte 💛\nHora: 3:30 PM\nCoordenadas: 7.06, -73.85\nRonda: 1\nConfirmados: 2\nConfirma tu asistencia',
     );
     expect(snackBarOpen).toHaveBeenCalled();
@@ -296,7 +298,7 @@ describe('RaidCardComponent', () => {
 
     (fixture.nativeElement.querySelector('.copy-button') as HTMLButtonElement).click();
 
-    const copied = clipboardCopy.calls.mostRecent().args[0] as string;
+    const copied = clipboardCopy.mock.lastCall![0] as string;
     expect(copied).not.toContain('Nivel:');
     expect(copied).toContain('Jefe: Mewtwo oscuro');
   });

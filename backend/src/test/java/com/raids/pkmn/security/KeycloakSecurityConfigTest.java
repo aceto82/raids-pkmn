@@ -98,6 +98,23 @@ class KeycloakSecurityConfigTest {
     }
 
     /**
+     * Documentación OpenAPI pública sin sesión (change
+     * add-openapi-and-problem-detail, spec {@code api-documentation}): el
+     * documento se sirve sin redirigir al login, mientras la API misma
+     * (/api/**) sigue requiriendo autenticación.
+     */
+    @Test
+    void apiDocsAreAccessibleWithoutSessionButApiRemainsProtected() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openapi").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/raids']").exists());
+
+        mockMvc.perform(get("/api/v1/gyms"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    /**
      * El resto de la superficie de Actuator no es pública: sin sesión no se sirven
      * datos operativos (la respuesta no es 200; hoy, redirección al login).
      */
@@ -130,6 +147,39 @@ class KeycloakSecurityConfigTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, FRONTEND_ORIGIN))
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true"));
+    }
+
+    /**
+     * Headers de seguridad explícitos (change harden-security-headers, spec
+     * backend-api-security): el conjunto se fija en KeycloakSecurityConfig y se
+     * verifica aquí; un cambio de defaults en una versión futura de Spring Security
+     * que altere este conjunto debe hacer fallar este test.
+     */
+    @Test
+    void securityHeadersAreExplicitOnHttpResponse() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().string("Permissions-Policy", "camera=(), microphone=(), geolocation=()"))
+                .andExpect(header().string("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate"))
+                .andExpect(header().string("X-XSS-Protection", "0"))
+                // HSTS solo sobre HTTPS y sin CSP (ausencia deliberada, design D2/D3).
+                .andExpect(header().doesNotExist("Strict-Transport-Security"))
+                .andExpect(header().doesNotExist("Content-Security-Policy"));
+    }
+
+    /**
+     * HSTS solo se emite sobre HTTPS (change harden-security-headers, design D2):
+     * MockMvc propaga {@code request.isSecure()} mediante {@code secure(true)}, que
+     * es lo que comprueba el {@code SecureRequestMatcher} del HstsHeaderWriter.
+     */
+    @Test
+    void hstsHeaderIsSentOnlyOverHttps() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms").secure(true))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Strict-Transport-Security", "max-age=31536000 ; includeSubDomains"));
     }
 
     @Test

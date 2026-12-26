@@ -33,7 +33,7 @@ import com.raids.pkmn.raid.application.RaidWriteService;
  * Tests de las restricciones de Bean Validation del cuerpo de creación de
  * raids (change add-raid-request-validation): los cuerpos que incumplen las
  * restricciones de {@link RaidCreateRequest} se rechazan con 400 y
- * {@code ErrorResponse}, sin llegar a invocar al servicio.
+ * {@code ProblemDetail}, sin llegar a invocar al servicio.
  *
  * Slice {@code @WebMvcTest} con el servicio mockeado: no necesita la base de
  * datos de desarrollo (a diferencia de {@link RaidControllerTest}, que
@@ -85,7 +85,7 @@ class RaidCreateRequestValidationTest {
     }
 
     /**
-     * Un cuerpo inválido debe responder 400 con la forma {@code ErrorResponse}
+     * Un cuerpo inválido debe responder 400 con la forma {@code ProblemDetail}
      * estándar de la API y no debe llegar a invocarse el servicio.
      */
     private void expectRejected(Map<String, Object> body) throws Exception {
@@ -95,7 +95,7 @@ class RaidCreateRequestValidationTest {
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").isNotEmpty());
+                .andExpect(jsonPath("$.detail").isNotEmpty());
         verifyNoInteractions(writeService, readService);
     }
 

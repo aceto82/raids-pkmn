@@ -20,8 +20,8 @@ describe('GymsService', () => {
     expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/gyms`);
     expect(params.get('page')).toBe('0');
     expect(params.get('size')).toBe('8');
-    expect(params.has('search')).toBeFalse();
-    expect(params.has('city')).toBeFalse();
+    expect(params.has('search')).toBeFalsy();
+    expect(params.has('city')).toBeFalsy();
   });
 
   it('listGymsRequest incluye la búsqueda cuando se proporciona', () => {
@@ -74,7 +74,7 @@ describe('GymsService', () => {
     });
     const params = descriptor.params as HttpParams;
 
-    expect(params.has('city')).toBeFalse();
+    expect(params.has('city')).toBeFalsy();
     expect(params.get('radiusKm')).toBe('10');
   });
 

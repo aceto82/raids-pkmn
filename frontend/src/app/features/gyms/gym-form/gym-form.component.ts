@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  OnDestroy,
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -47,12 +48,14 @@ import { GymsService, type GymWriteRequest } from '@features/gyms/gyms.service';
   templateUrl: './gym-form.component.html',
   styleUrl: './gym-form.component.scss',
 })
-export class GymFormComponent {
+export class GymFormComponent implements OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly gymsService = inject(GymsService);
   private readonly geolocation = inject(GeolocationService);
   private readonly geocoding = inject(GeocodingService);
   private geocodeTimer: ReturnType<typeof setTimeout> | undefined;
+  private geocodeAbort: AbortController | undefined;
+  private destroyed = false;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
@@ -105,14 +108,28 @@ export class GymFormComponent {
    */
   private scheduleReverseGeocode(coordinate: GymCoordinate): void {
     clearTimeout(this.geocodeTimer);
+    this.geocodeAbort?.abort();
+    const abort = new AbortController();
+    this.geocodeAbort = abort;
     this.geocodeTimer = setTimeout(async () => {
-      const result = await this.geocoding.reverseGeocode(coordinate.latitude, coordinate.longitude);
-      if (!result) return;
+      const result = await this.geocoding.reverseGeocode(
+        coordinate.latitude,
+        coordinate.longitude,
+        abort.signal,
+      );
+      if (this.destroyed || !result) return;
       const patch: Partial<{ address: string; city: string }> = {};
       if (this.form.controls.address.pristine) patch.address = result.address;
       if (this.form.controls.city.pristine) patch.city = result.city;
       if (Object.keys(patch).length > 0) this.form.patchValue(patch);
     }, 800);
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.geocodeAbort?.abort();
+    clearTimeout(this.geocodeTimer);
+    this.geocodeTimer = undefined;
   }
 
   constructor() {
@@ -132,9 +149,12 @@ export class GymFormComponent {
   async useMyLocation(): Promise<void> {
     try {
       const position = await this.geolocation.getCurrentPosition();
+      if (this.destroyed) return;
       this.form.patchValue({ latitude: position.latitude, longitude: position.longitude });
     } catch {
-      this.snackBar.open('No se pudo obtener tu ubicación', 'Cerrar', { duration: 6000 });
+      if (!this.destroyed) {
+        this.snackBar.open('No se pudo obtener tu ubicación', 'Cerrar', { duration: 6000 });
+      }
     }
   }
 
@@ -166,9 +186,7 @@ export class GymFormComponent {
       }
     } catch (e: unknown) {
       const message =
-        (e as { error?: { message?: string; detail?: string } })?.error?.message ??
-        (e as { error?: { detail?: string } })?.error?.detail ??
-        'No se pudo guardar el gimnasio';
+        (e as { error?: { detail?: string } })?.error?.detail ?? 'No se pudo guardar el gimnasio';
       this.snackBar.open(message, 'Cerrar', { duration: 6000 });
     } finally {
       this.submitting.set(false);

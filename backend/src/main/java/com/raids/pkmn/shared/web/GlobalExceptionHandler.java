@@ -1,11 +1,13 @@
 package com.raids.pkmn.shared.web;
 
+import java.util.List;
+
 import jakarta.validation.ConstraintViolationException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -28,13 +30,19 @@ import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;
 import com.raids.pkmn.raid.domain.exception.RaidNotFoundException;
 import com.raids.pkmn.raid.domain.exception.UnknownGymException;
 import com.raids.pkmn.raid.domain.exception.UnknownLevelException;
-import com.raids.pkmn.shared.response.ErrorResponse;
 
 /**
- * Manejo global de errores de la API (change harden-pagination-and-exception-handling):
+ * Manejo global de errores de la API (change harden-pagination-and-exception-handling,
+ * migrado a {@code ProblemDetail} en change add-openapi-and-problem-detail):
  * sustituye a los tres {@code @RestControllerAdvice} por feature (gym, pokemon y
  * raid), que duplicaban boilerplate y gobernaban toda la aplicación por accidente
  * (ninguno estaba acotado con {@code basePackages}/{@code assignableTypes}).
+ *
+ * Todo error responde con un cuerpo {@code ProblemDetail} (RFC 9457): {@code status}
+ * con el código HTTP y {@code detail} con el mensaje legible (el frontend lee
+ * {@code error.detail} para el snackbar). Los handlers de validación añaden además
+ * la extensión {@code errors} con todas las violaciones ({@code field} +
+ * {@code message}).
  *
  * <ul>
  *   <li>404 para las excepciones de "no encontrado" de las tres features.</li>
@@ -62,25 +70,21 @@ public class GlobalExceptionHandler {
     private static final String UNEXPECTED_ERROR_MESSAGE = "Error interno del servidor";
 
     @ExceptionHandler({GymNotFoundException.class, PokemonNotFoundException.class, RaidNotFoundException.class})
-    public ResponseEntity<ErrorResponse> handleNotFound(RuntimeException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage()));
+    public ResponseEntity<ProblemDetail> handleNotFound(RuntimeException ex) {
+        return problem(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     /**
      * Cuerpo de petición que incumple las restricciones de Bean Validation: 400
-     * con el mensaje de la primera violación, en la misma forma
-     * {@code ErrorResponse} que el resto de errores de la API (el frontend lee
-     * {@code error.message} para el snackbar).
+     * con el mensaje de la primera violación en {@code detail} y la extensión
+     * {@code errors} con todas las violaciones detectadas (campo + mensaje).
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidRequestBody(MethodArgumentNotValidException ex) {
-        String message = ex.getBindingResult().getFieldErrors().stream()
-                .findFirst()
-                .map(error -> error.getDefaultMessage())
-                .orElse(INVALID_BODY_MESSAGE);
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), message));
+    public ResponseEntity<ProblemDetail> handleInvalidRequestBody(MethodArgumentNotValidException ex) {
+        List<FieldError> errors = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> new FieldError(error.getField(), error.getDefaultMessage()))
+                .toList();
+        return validationProblem(errors, INVALID_BODY_MESSAGE);
     }
 
     /**
@@ -88,28 +92,28 @@ public class GlobalExceptionHandler {
      * valida los parámetros de los controllers con
      * {@link HandlerMethodValidationException} (Framework 6.1+); esta excepción
      * hereda de {@code ResponseStatusException}, así que sin handler explícito la
-     * respuesta perdería el shape {@code ErrorResponse}.
+     * respuesta perdería el shape {@code ProblemDetail}.
      */
     @ExceptionHandler(HandlerMethodValidationException.class)
-    public ResponseEntity<ErrorResponse> handleMethodValidation(HandlerMethodValidationException ex) {
-        String message = ex.getParameterValidationResults().stream()
-                .flatMap(result -> result.getResolvableErrors().stream())
-                .findFirst()
-                .map(MessageSourceResolvable::getDefaultMessage)
-                .orElse(INVALID_PARAMS_MESSAGE);
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), message));
+    public ResponseEntity<ProblemDetail> handleMethodValidation(HandlerMethodValidationException ex) {
+        List<FieldError> errors = ex.getParameterValidationResults().stream()
+                .map(result -> new FieldError(
+                        result.getMethodParameter().getParameterName(),
+                        result.getResolvableErrors().stream()
+                                .findFirst()
+                                .map(org.springframework.context.MessageSourceResolvable::getDefaultMessage)
+                                .orElse(null)))
+                .toList();
+        return validationProblem(errors, INVALID_PARAMS_MESSAGE);
     }
 
     /** Validación de métodos fuera de controllers (p. ej. servicios {@code @Validated}): 400. */
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ErrorResponse> handleConstraintViolation(ConstraintViolationException ex) {
-        String message = ex.getConstraintViolations().stream()
-                .findFirst()
-                .map(violation -> violation.getMessage())
-                .orElse(INVALID_PARAMS_MESSAGE);
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), message));
+    public ResponseEntity<ProblemDetail> handleConstraintViolation(ConstraintViolationException ex) {
+        List<FieldError> errors = ex.getConstraintViolations().stream()
+                .map(violation -> new FieldError(violation.getPropertyPath().toString(), violation.getMessage()))
+                .toList();
+        return validationProblem(errors, INVALID_PARAMS_MESSAGE);
     }
 
     /**
@@ -118,16 +122,14 @@ public class GlobalExceptionHandler {
      * (change unify-naming-and-harden-raids).
      */
     @ExceptionHandler(RaidLimitExceededException.class)
-    public ResponseEntity<ErrorResponse> handleRaidLimitExceeded(RaidLimitExceededException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(new ErrorResponse(HttpStatus.CONFLICT.value(), ex.getMessage()));
+    public ResponseEntity<ProblemDetail> handleRaidLimitExceeded(RaidLimitExceededException ex) {
+        return problem(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     /** Límite diario de creación de gimnasios alcanzado: 429. */
     @ExceptionHandler(GymDailyLimitExceededException.class)
-    public ResponseEntity<ErrorResponse> handleGymDailyLimitExceeded(GymDailyLimitExceededException ex) {
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                .body(new ErrorResponse(HttpStatus.TOO_MANY_REQUESTS.value(), ex.getMessage()));
+    public ResponseEntity<ProblemDetail> handleGymDailyLimitExceeded(GymDailyLimitExceededException ex) {
+        return problem(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
     }
 
     /**
@@ -138,16 +140,14 @@ public class GlobalExceptionHandler {
      * del contenedor (change harden-backend-robustness).
      */
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(new ErrorResponse(HttpStatus.FORBIDDEN.value(), ex.getMessage()));
+    public ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedException ex) {
+        return problem(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
     /** Validaciones de negocio de raids (horario y referencias inexistentes): 400. */
     @ExceptionHandler({InvalidRaidScheduleException.class, UnknownGymException.class, UnknownLevelException.class})
-    public ResponseEntity<ErrorResponse> handleInvalidRaidRequest(RuntimeException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
+    public ResponseEntity<ProblemDetail> handleInvalidRaidRequest(RuntimeException ex) {
+        return problem(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     /**
@@ -157,23 +157,20 @@ public class GlobalExceptionHandler {
      * el borde HTTP en vez del 500 genérico.
      */
     @ExceptionHandler(InvalidRaidException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidRaid(InvalidRaidException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
+    public ResponseEntity<ProblemDetail> handleInvalidRaid(InvalidRaidException ex) {
+        return problem(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     /** Invariantes de dominio incumplidos al crear o moderar un gimnasio: 400. */
     @ExceptionHandler(InvalidGymException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidGym(InvalidGymException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
+    public ResponseEntity<ProblemDetail> handleInvalidGym(InvalidGymException ex) {
+        return problem(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     /** Parámetros de consulta inválidos del filtro de cercanía: 400 con mensaje descriptivo. */
     @ExceptionHandler(InvalidQueryParameterException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidQueryParameter(InvalidQueryParameterException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), ex.getMessage()));
+    public ResponseEntity<ProblemDetail> handleInvalidQueryParameter(InvalidQueryParameterException ex) {
+        return problem(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     /**
@@ -186,20 +183,36 @@ public class GlobalExceptionHandler {
      * conservan ese status en vez de degradarse a 500 (change harden-backend-robustness).
      */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleUnexpectedException(Exception ex) {
+    public ResponseEntity<ProblemDetail> handleUnexpectedException(Exception ex) {
         Integer status = ex instanceof org.springframework.web.ErrorResponse frameworkException
                 ? frameworkException.getStatusCode().value()
                 : frameworkRequestStatus(ex);
         if (status == null) {
             log.error("Excepción inesperada al procesar una petición", ex);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), UNEXPECTED_ERROR_MESSAGE));
+            return problem(HttpStatus.INTERNAL_SERVER_ERROR, UNEXPECTED_ERROR_MESSAGE);
         }
         if (status >= 400 && status < 500) {
-            return ResponseEntity.status(status).body(new ErrorResponse(status, INVALID_REQUEST_MESSAGE));
+            return problem(HttpStatus.valueOf(status), INVALID_REQUEST_MESSAGE);
         }
         log.error("Excepción de framework con status {} al procesar una petición", status, ex);
-        return ResponseEntity.status(status).body(new ErrorResponse(status, UNEXPECTED_ERROR_MESSAGE));
+        return problem(HttpStatus.valueOf(status), UNEXPECTED_ERROR_MESSAGE);
+    }
+
+    private static ResponseEntity<ProblemDetail> problem(HttpStatus status, String detail) {
+        return ResponseEntity.status(status).body(ProblemDetail.forStatusAndDetail(status, detail));
+    }
+
+    /**
+     * 400 de validación: {@code detail} con el primer mensaje (el frontend lo
+     * muestra tal cual) y la extensión {@code errors} con todas las violaciones.
+     */
+    private static ResponseEntity<ProblemDetail> validationProblem(List<FieldError> errors, String fallbackMessage) {
+        String detail = errors.isEmpty() || errors.getFirst().message() == null
+                ? fallbackMessage
+                : errors.getFirst().message();
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+        problem.setProperty("errors", errors);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
     }
 
     /**
@@ -221,5 +234,9 @@ public class GlobalExceptionHandler {
             return HttpStatus.NOT_ACCEPTABLE.value();
         }
         return null;
+    }
+
+    /** Violación de validación expuesta en la extensión {@code errors}. */
+    private record FieldError(String field, String message) {
     }
 }
