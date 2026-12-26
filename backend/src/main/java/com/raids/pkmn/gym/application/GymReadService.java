@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.raids.pkmn.gym.application.port.out.GymRepository;
 import com.raids.pkmn.gym.domain.GpsCoordinates;
@@ -25,6 +26,7 @@ import com.raids.pkmn.shared.pagination.Page;
  * Spring Data, JPA ni web.
  */
 @Service
+@Transactional(readOnly = true)
 public class GymReadService {
 
     private final GymRepository gymRepository;
