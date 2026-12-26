@@ -7,7 +7,9 @@ describe('ThemeService', () => {
 
   /** Mockea `prefers-color-scheme` e inyecta una instancia fresca del servicio. */
   const injectWithPreference = (prefersDark: boolean): ThemeService => {
-    spyOn(window, 'matchMedia').and.callFake(() => ({ matches: prefersDark }) as MediaQueryList);
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      () => ({ matches: prefersDark }) as MediaQueryList,
+    );
     TestBed.configureTestingModule({});
     return TestBed.inject(ThemeService);
   };

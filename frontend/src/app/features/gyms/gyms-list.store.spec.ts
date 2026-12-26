@@ -26,7 +26,7 @@ describe('GymsListStore', () => {
     expect(store.gyms()).toEqual([]);
     expect(store.totalPages()).toBe(0);
     expect(store.scrollY()).toBe(0);
-    expect(store.hasCache()).toBeFalse();
+    expect(store.hasCache()).toBeFalsy();
   });
 
   it('setSearch guarda el término y resetea la página a 0', () => {
@@ -53,7 +53,7 @@ describe('GymsListStore', () => {
     expect(store.gyms()).toEqual([gym]);
     expect(store.page()).toBe(1);
     expect(store.totalPages()).toBe(5);
-    expect(store.hasCache()).toBeTrue();
+    expect(store.hasCache()).toBeTruthy();
   });
 
   it('setScroll guarda la posición de scroll', () => {

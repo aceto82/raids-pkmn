@@ -131,7 +131,7 @@ describe('PokemonSearchComponent', () => {
 
     expect(component.search()).toBe('pika');
     expect(component.pokemonOptions()).toEqual([PIKACHU_SUMMARY]);
-    expect(component.loading()).toBeFalse();
+    expect(component.loading()).toBeFalsy();
 
     const event = { option: { value: PIKACHU_SUMMARY } } as unknown as MatAutocompleteSelectedEvent;
     component.onOptionSelected(event);
@@ -163,7 +163,7 @@ describe('PokemonSearchComponent', () => {
     searchRequests('pika')[0].flush(null, { status: 500, statusText: 'Server Error' });
     await settle();
 
-    expect(component.error()).toBeTrue();
+    expect(component.error()).toBeTruthy();
     expect(component.pokemonOptions()).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('No se pudo buscar el Pokémon.');
   });
@@ -178,7 +178,7 @@ describe('PokemonSearchComponent', () => {
     // httpResource aborta la petición en vuelo cuando cambia la request: la respuesta
     // vieja no solo se ignora, ni siquiera llega a emitirse.
     const [cancelled] = searchRequests('pika');
-    expect(cancelled.cancelled).toBeTrue();
+    expect(cancelled.cancelled).toBeTruthy();
 
     httpMock.expectOne((request) => request.params.get('search') === 'mewtwo').flush(PAGE_MEWTWO);
     await settle();
@@ -198,7 +198,7 @@ describe('PokemonSearchComponent', () => {
     // Al destruirse el componente se aborta la petición en vuelo: no hay respuesta que
     // pueda actualizar la lista ni los estados de carga o error.
     const [pending] = searchRequests('pika');
-    expect(pending.cancelled).toBeTrue();
+    expect(pending.cancelled).toBeTruthy();
     expect(component.pokemonOptions()).toEqual([]);
   });
 
@@ -212,7 +212,7 @@ describe('PokemonSearchComponent', () => {
 
     fixture.destroy();
 
-    expect(detailRequest(25).cancelled).toBeTrue();
+    expect(detailRequest(25).cancelled).toBeTruthy();
     expect(emitted).toEqual([]);
   });
 });

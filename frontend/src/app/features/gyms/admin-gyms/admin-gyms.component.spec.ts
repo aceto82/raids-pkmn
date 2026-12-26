@@ -31,7 +31,7 @@ describe('AdminGymsComponent', () => {
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
-        { provide: MatSnackBar, useValue: { open: jasmine.createSpy('open') } },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
       ],
     });
     fixture = TestBed.createComponent(AdminGymsComponent);
@@ -69,7 +69,7 @@ describe('AdminGymsComponent', () => {
 
   it('aprueba un gimnasio cambiando su estado a ACTIVO', async () => {
     httpMock.expectOne(`${environment.backendUrl}/api/v1/gyms/admin`).flush([]);
-    spyOn(gymsService, 'changeStatus').and.returnValue(of({ ...gym, status: 'ACTIVO' }));
+    vi.spyOn(gymsService, 'changeStatus').mockReturnValue(of({ ...gym, status: 'ACTIVO' }));
     const pending = fixture.componentInstance.changeStatus(gym, 'ACTIVO');
     await pending;
     fixture.detectChanges();

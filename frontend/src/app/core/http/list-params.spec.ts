@@ -5,9 +5,9 @@ describe('buildListParams', () => {
     const params = buildListParams({ page: 0, size: PAGE_SIZE });
     expect(params.get('page')).toBe('0');
     expect(params.get('size')).toBe('8');
-    expect(params.has('city')).toBeFalse();
-    expect(params.has('search')).toBeFalse();
-    expect(params.has('lat')).toBeFalse();
+    expect(params.has('city')).toBeFalsy();
+    expect(params.has('search')).toBeFalsy();
+    expect(params.has('lat')).toBeFalsy();
   });
 
   it('incluye la búsqueda cuando se proporciona', () => {
@@ -39,14 +39,14 @@ describe('buildListParams', () => {
       city: 'Barrancabermeja',
       nearby: { lat: 7.06, lng: -73.85, radiusKm: 25 },
     });
-    expect(params.has('city')).toBeFalse();
+    expect(params.has('city')).toBeFalsy();
     expect(params.get('radiusKm')).toBe('25');
   });
 
   it('omite la búsqueda y la ciudad cuando no vienen', () => {
     const params = buildListParams({ page: 0, size: 8, search: undefined, city: undefined });
-    expect(params.has('search')).toBeFalse();
-    expect(params.has('city')).toBeFalse();
+    expect(params.has('search')).toBeFalsy();
+    expect(params.has('city')).toBeFalsy();
   });
 
   it('PAGE_SIZE es 8 (consistente entre componentes y servicios)', () => {

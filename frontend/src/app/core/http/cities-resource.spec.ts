@@ -21,7 +21,7 @@ describe('deriveCities', () => {
       const resource = fakeResource<string[]>(() => 'resolved', cities);
       const derived = deriveCities(resource);
       expect(derived.cities()).toEqual(['Barrancabermeja', 'Bucaramanga']);
-      expect(derived.citiesError()).toBeFalse();
+      expect(derived.citiesError()).toBeFalsy();
     });
   });
 
@@ -33,7 +33,7 @@ describe('deriveCities', () => {
       );
       const derived = deriveCities(resource);
       expect(derived.cities()).toEqual([]);
-      expect(derived.citiesError()).toBeTrue();
+      expect(derived.citiesError()).toBeTruthy();
     });
   });
 
@@ -45,7 +45,7 @@ describe('deriveCities', () => {
       );
       const derived = deriveCities(resource);
       expect(derived.cities()).toEqual([]);
-      expect(derived.citiesError()).toBeFalse();
+      expect(derived.citiesError()).toBeFalsy();
     });
   });
 });

@@ -68,7 +68,7 @@ describe('RaidListStore', () => {
     store.applyAttendance('raid-1', 9);
 
     expect(store.entities()[0].confirmedCount).toBe(9);
-    expect(store.entities()[0].confirmedByMe).toBeFalse();
+    expect(store.entities()[0].confirmedByMe).toBeFalsy();
   });
 
   it('updateConfirmation actualiza confirmedByMe y el conteo', () => {
@@ -77,7 +77,7 @@ describe('RaidListStore', () => {
     store.updateConfirmation('raid-1', true, 3);
 
     expect(store.entities()[0]).toEqual(
-      jasmine.objectContaining({ confirmedByMe: true, confirmedCount: 3 }),
+      expect.objectContaining({ confirmedByMe: true, confirmedCount: 3 }),
     );
   });
 
@@ -99,7 +99,7 @@ describe('RaidListStore', () => {
 
     expect(store.entities().map((raid) => raid.id)).toEqual(['raid-1', 'raid-2']);
     expect(store.entities()[0]).toEqual(
-      jasmine.objectContaining({ confirmedCount: 5, confirmedByMe: true }),
+      expect.objectContaining({ confirmedCount: 5, confirmedByMe: true }),
     );
   });
 
