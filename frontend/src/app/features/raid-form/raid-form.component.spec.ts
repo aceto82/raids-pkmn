@@ -626,7 +626,7 @@ describe('RaidFormComponent - crear raid', () => {
       throwError(() => ({
         status: 400,
         error: {
-          message: 'La hora de la raid no puede ser anterior a la hora actual del servidor',
+          detail: 'La hora de la raid no puede ser anterior a la hora actual del servidor',
         },
       })),
     );

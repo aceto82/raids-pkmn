@@ -98,6 +98,23 @@ class KeycloakSecurityConfigTest {
     }
 
     /**
+     * Documentación OpenAPI pública sin sesión (change
+     * add-openapi-and-problem-detail, spec {@code api-documentation}): el
+     * documento se sirve sin redirigir al login, mientras la API misma
+     * (/api/**) sigue requiriendo autenticación.
+     */
+    @Test
+    void apiDocsAreAccessibleWithoutSessionButApiRemainsProtected() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openapi").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/raids']").exists());
+
+        mockMvc.perform(get("/api/v1/gyms"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    /**
      * El resto de la superficie de Actuator no es pública: sin sesión no se sirven
      * datos operativos (la respuesta no es 200; hoy, redirección al login).
      */

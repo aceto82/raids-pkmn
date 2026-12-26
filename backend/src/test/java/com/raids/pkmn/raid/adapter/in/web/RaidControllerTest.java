@@ -262,7 +262,7 @@ class RaidControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(validRequest(OffsetDateTime.now().minusMinutes(5)))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
@@ -271,7 +271,7 @@ class RaidControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(validRequest(OffsetDateTime.now().plusHours(4)))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
@@ -283,7 +283,7 @@ class RaidControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(request)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString("gimnasio")));
+                .andExpect(jsonPath("$.detail").value(containsString("gimnasio")));
     }
 
     @Test
@@ -295,7 +295,7 @@ class RaidControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(request)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString("nivel")));
+                .andExpect(jsonPath("$.detail").value(containsString("nivel")));
     }
 
     @Test
@@ -307,7 +307,7 @@ class RaidControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(request)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString("nivel")));
+                .andExpect(jsonPath("$.detail").value(containsString("nivel")));
 
         assertThat(raidRepository.findAll()).isEmpty();
     }
@@ -356,7 +356,7 @@ class RaidControllerTest {
                         .content(json(validRequest(raidTime.plusMinutes(40)))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
-                .andExpect(jsonPath("$.message").isNotEmpty());
+                .andExpect(jsonPath("$.detail").isNotEmpty());
 
         // Tras eliminar una raid propia se libera plaza y la nueva se crea.
         mockMvc.perform(delete("/api/v1/raids/" + createdId).with(AUTHENTICATED))
@@ -573,7 +573,7 @@ class RaidControllerTest {
     void confirmMissingRaidReturnsNotFound() throws Exception {
         mockMvc.perform(post("/api/v1/raids/{id}/confirm", UUID.randomUUID()).with(AUTHENTICATED))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
@@ -604,7 +604,7 @@ class RaidControllerTest {
         mockMvc.perform(delete("/api/v1/raids/{id}", raid.getId()).with(otherUser))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403))
-                .andExpect(jsonPath("$.message", containsString("Solo el creador")));
+                .andExpect(jsonPath("$.detail", containsString("Solo el creador")));
 
         assertThat(raidRepository.findById(raid.getId())).isPresent();
     }
@@ -753,7 +753,7 @@ class RaidControllerTest {
         mockMvc.perform(get("/api/v1/raids?lat=7.06396&lng=-73.83995&radiusKm=30")
                         .with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
@@ -761,14 +761,14 @@ class RaidControllerTest {
         mockMvc.perform(get("/api/v1/raids?lat=95&lng=-73.83995&radiusKm=40")
                         .with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
     void listActiveWithIncompleteDistanceParamsReturnsBadRequest() throws Exception {
         mockMvc.perform(get("/api/v1/raids?lat=7.06396").with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test

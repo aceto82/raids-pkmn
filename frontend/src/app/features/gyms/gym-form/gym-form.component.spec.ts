@@ -127,7 +127,7 @@ describe('GymFormComponent', () => {
 
   it('muestra el mensaje del backend cuando se supera la cuota diaria', async () => {
     (gymsService.createGym as jasmine.Spy).and.returnValue(
-      throwError(() => ({ error: { message: 'Límite diario alcanzado' } })),
+      throwError(() => ({ error: { detail: 'Límite diario alcanzado' } })),
     );
     fillValidForm();
     await fixture.componentInstance.onSubmit();

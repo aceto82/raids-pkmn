@@ -80,21 +80,21 @@ class GymControllerTest {
     void listGymsWithNegativePageReturnsBadRequest() throws Exception {
         mockMvc.perform(get("/api/v1/gyms?page=-1").with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
     void listGymsWithNegativeSizeReturnsBadRequest() throws Exception {
         mockMvc.perform(get("/api/v1/gyms?size=-5").with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
     void listGymsWithZeroSizeReturnsBadRequest() throws Exception {
         mockMvc.perform(get("/api/v1/gyms?size=0").with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
@@ -151,7 +151,7 @@ class GymControllerTest {
         mockMvc.perform(get("/api/v1/gyms?lat=7.06396&lng=-73.83995&radiusKm=30")
                         .with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
@@ -159,14 +159,14 @@ class GymControllerTest {
         mockMvc.perform(get("/api/v1/gyms?lat=95&lng=-73.83995&radiusKm=40")
                         .with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
     void listGymsWithIncompleteDistanceParamsReturnsBadRequest() throws Exception {
         mockMvc.perform(get("/api/v1/gyms?lat=7.06396").with(AUTHENTICATED))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
