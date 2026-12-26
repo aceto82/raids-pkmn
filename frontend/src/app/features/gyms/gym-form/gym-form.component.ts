@@ -54,6 +54,7 @@ export class GymFormComponent implements OnDestroy {
   private readonly geolocation = inject(GeolocationService);
   private readonly geocoding = inject(GeocodingService);
   private geocodeTimer: ReturnType<typeof setTimeout> | undefined;
+  private geocodeAbort: AbortController | undefined;
   private destroyed = false;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -107,8 +108,15 @@ export class GymFormComponent implements OnDestroy {
    */
   private scheduleReverseGeocode(coordinate: GymCoordinate): void {
     clearTimeout(this.geocodeTimer);
+    this.geocodeAbort?.abort();
+    const abort = new AbortController();
+    this.geocodeAbort = abort;
     this.geocodeTimer = setTimeout(async () => {
-      const result = await this.geocoding.reverseGeocode(coordinate.latitude, coordinate.longitude);
+      const result = await this.geocoding.reverseGeocode(
+        coordinate.latitude,
+        coordinate.longitude,
+        abort.signal,
+      );
       if (this.destroyed || !result) return;
       const patch: Partial<{ address: string; city: string }> = {};
       if (this.form.controls.address.pristine) patch.address = result.address;
@@ -119,6 +127,7 @@ export class GymFormComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.geocodeAbort?.abort();
     clearTimeout(this.geocodeTimer);
     this.geocodeTimer = undefined;
   }
@@ -140,9 +149,12 @@ export class GymFormComponent implements OnDestroy {
   async useMyLocation(): Promise<void> {
     try {
       const position = await this.geolocation.getCurrentPosition();
+      if (this.destroyed) return;
       this.form.patchValue({ latitude: position.latitude, longitude: position.longitude });
     } catch {
-      this.snackBar.open('No se pudo obtener tu ubicación', 'Cerrar', { duration: 6000 });
+      if (!this.destroyed) {
+        this.snackBar.open('No se pudo obtener tu ubicación', 'Cerrar', { duration: 6000 });
+      }
     }
   }
 

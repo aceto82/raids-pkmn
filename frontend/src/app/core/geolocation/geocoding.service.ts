@@ -24,14 +24,21 @@ interface NominatimResponse {
  * Convierte una coordenada en dirección y ciudad. Respeta la política de uso
  * de Nominatim (máx. ~1 petición/segundo): el llamante aplica debounce y
  * solo consulta al fijar la coordenada. Sin respuesta válida, resuelve `null`.
+ *
+ * El `signal` opcional permite cancelar la petición (p. ej. al destruir el
+ * llamante o al fijar una coordenada nueva): un abort resuelve `null`.
  */
 @Injectable({ providedIn: 'root' })
 export class GeocodingService {
-  async reverseGeocode(latitude: number, longitude: number): Promise<GeocodedAddress | null> {
+  async reverseGeocode(
+    latitude: number,
+    longitude: number,
+    signal?: AbortSignal,
+  ): Promise<GeocodedAddress | null> {
     try {
       const response = await fetch(
         `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`,
-        { headers: { Accept: 'application/json' } },
+        { headers: { Accept: 'application/json' }, signal },
       );
       if (!response.ok) return null;
       const data = (await response.json()) as NominatimResponse;
