@@ -1,0 +1,50 @@
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+.pager-number {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--rp-radius-sm);
+  background: transparent;
+  color: var(--rp-text-muted);
+  font:
+    500 14px 'Inter',
+    'Roboto',
+    sans-serif;
+  cursor: pointer;
+}
+.pager-number:hover {
+  color: var(--rp-text);
+}
+.pager-number.active {
+  background: var(--rp-surface-strong);
+  color: var(--rp-text);
+}
+.pager-dash {
+  width: 40px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--rp-outline);
+}
+.pager-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--rp-text-muted);
+  cursor: pointer;
+}
+.pager-chevron:hover:not(:disabled) {
+  color: var(--rp-text);
+}
+.pager-chevron:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

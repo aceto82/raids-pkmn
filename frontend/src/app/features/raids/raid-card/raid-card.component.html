@@ -1,0 +1,131 @@
+<mat-card
+  class="raid-card"
+  matRipple
+  tabindex="0"
+  (click)="openMap.emit(raid())"
+  (keydown.enter)="openMap.emit(raid())"
+  [style.--rp-boss-tint]="bossTint()"
+  [attr.aria-label]="'Raid de ' + raid().bossName + ' en ' + raid().gym.name"
+>
+  <div class="raid-boss">
+    <div class="raid-boss-info">
+      <div class="raid-boss-title">
+        <h2 class="raid-boss-name">{{ raid().bossName }}</h2>
+        @if (raid().bossShiny) {
+          <span class="badge badge-shiny" matTooltip="Shiny" aria-label="Shiny">✨</span>
+        }
+        @if (raid().bossDark) {
+          <span class="badge" matTooltip="Oscuro" aria-label="Oscuro">Osc</span>
+        }
+        @if (raid().weatherBoosted) {
+          <span
+            class="badge badge-weather"
+            matTooltip="Potenciado por el clima"
+            aria-label="Potenciado por el clima"
+          >
+            <img class="badge-icon" src="assets/weather-boost.svg" alt="" aria-hidden="true" />
+          </span>
+        }
+      </div>
+      <div class="raid-types">
+        @for (type of raid().bossTypes; track type) {
+          <app-type-pill [type]="type" />
+        }
+      </div>
+      <div class="raid-boss-meta">
+        <span class="chip">{{ raid().level?.description ?? 'Nivel' }}</span>
+        <span class="chip">Ronda {{ raid().round }}</span>
+      </div>
+    </div>
+    <div class="raid-sprite-panel" [style.background]="panelColor()">
+      @if (spriteUrl(); as src) {
+        <img class="raid-sprite" [src]="src" [alt]="raid().bossName" loading="lazy" />
+      } @else {
+        <mat-icon class="raid-sprite-fallback" aria-hidden="true">pest_control</mat-icon>
+      }
+    </div>
+  </div>
+
+  <div class="raid-gym">
+    <span class="gym-icon-chip">
+      <mat-icon class="gym-icon" [style.color]="gymColorHex()" aria-hidden="true">place</mat-icon>
+    </span>
+    <div class="raid-gym-text">
+      <span class="raid-gym-name">{{ raid().gym.name }}</span>
+      <span class="raid-gym-address">{{ raid().gym.address }}</span>
+    </div>
+  </div>
+
+  <div class="raid-footer">
+    <div class="raid-progress-row">
+      <div class="raid-progress-top">
+        <mat-icon class="meta-icon" aria-hidden="true">group</mat-icon>
+        <div
+          class="progress-track"
+          role="progressbar"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="maxConfirmed"
+          [attr.aria-valuenow]="raid().confirmedCount"
+          [attr.aria-valuetext]="confirmedText()"
+          [attr.aria-label]="confirmedText()"
+        >
+          <div class="progress-fill" [style.width.%]="progressPercent()"></div>
+        </div>
+        <button
+          mat-icon-button
+          type="button"
+          class="confirm-button"
+          [class.confirmed]="raid().confirmedByMe"
+          [matTooltip]="raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'"
+          [attr.aria-label]="raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'"
+          [attr.aria-pressed]="raid().confirmedByMe"
+          (click)="toggleConfirm.emit({ raid: raid(), event: $event })"
+        >
+          <mat-icon>{{ raid().confirmedByMe ? 'remove_circle' : 'add_circle' }}</mat-icon>
+        </button>
+      </div>
+      <span class="progress-count">{{ confirmedShort() }}</span>
+    </div>
+    <div class="raid-footer-top">
+      <span class="meta-item">
+        <mat-icon class="meta-icon" aria-hidden="true">schedule</mat-icon>
+        {{ raid().raidTime | date: 'h:mm a' }}
+      </span>
+      <!-- Distancia al punto del filtro de cercanía (change
+           add-geolocation-distance-filter): solo existe cuando el filtro
+           está activo; sin él la tarjeta mantiene su presentación actual.
+           Reutiliza la clase meta-item existente para no crecer el budget
+           de estilos del componente. -->
+      @if (distanceLabel(); as distance) {
+        <span class="meta-item meta-distance" matTooltip="Distancia a tu ubicación">
+          <mat-icon class="meta-icon" aria-hidden="true">near_me</mat-icon>
+          {{ distance }}
+        </span>
+      }
+      <div class="raid-footer-actions">
+        <button
+          mat-icon-button
+          type="button"
+          class="copy-button"
+          matTooltip="Copiar"
+          aria-label="Copiar"
+          (click)="copy(); $event.stopPropagation()"
+        >
+          <mat-icon>content_copy</mat-icon>
+        </button>
+        @if (raid().canDelete) {
+          <button
+            mat-icon-button
+            type="button"
+            class="delete-button"
+            matTooltip="Eliminar raid"
+            aria-label="Eliminar raid"
+            (click)="delete.emit({ raid: raid(), event: $event })"
+          >
+            <mat-icon>delete</mat-icon>
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+</mat-card>

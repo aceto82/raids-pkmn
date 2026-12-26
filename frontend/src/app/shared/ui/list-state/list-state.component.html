@@ -1,0 +1,13 @@
+@if (variant() === 'loading') {
+  <div class="state">
+    <mat-spinner diameter="40" class="spinner"></mat-spinner>
+  </div>
+} @else {
+  <div class="state" [class.error]="variant() === 'error'" [class.empty]="variant() === 'empty'">
+    <mat-icon class="state-icon" aria-hidden="true">{{ icon() }}</mat-icon>
+    <p>{{ message() }}</p>
+    @if (hint()) {
+      <p class="state-hint">{{ hint() }}</p>
+    }
+  </div>
+}
