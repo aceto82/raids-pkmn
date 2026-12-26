@@ -92,4 +92,18 @@ describe('NearbyGymsMapComponent', () => {
     expect(markerIcons().length).toBe(0);
     expect(circleMarkers().length).toBe(1);
   });
+
+  it('no inicializa el mapa si se destruye antes de que cargue Leaflet', async () => {
+    fixture = TestBed.createComponent(NearbyGymsMapComponent);
+    fixture.componentRef.setInput('userPosition', userPosition);
+    fixture.componentRef.setInput('gyms', gyms);
+    fixture.detectChanges();
+    // El import diferido de Leaflet aún no resolvió: destruir ya no debe
+    // crear el mapa sobre el contenedor desmontado.
+    fixture.destroy();
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(fixture.nativeElement.querySelector('.leaflet-container')).toBeNull();
+  });
 });

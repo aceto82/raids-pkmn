@@ -11,6 +11,8 @@ import {
 } from '@angular/core';
 import type { LayerGroup, Map as LeafletMap } from 'leaflet';
 
+import type { LeafletModule } from '@shared/utils/leaflet';
+import { createLeafletMap, DEFAULT_CENTER, defaultIcon } from '@shared/utils/leaflet';
 import type { GeoPosition } from '@core/geolocation/geolocation.service';
 import type { Gym } from '@features/gyms/models/gym';
 
@@ -40,16 +42,11 @@ export class NearbyGymsMapComponent implements OnDestroy {
   readonly gyms = input<readonly Gym[]>([]);
 
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('mapContainer');
-  private leaflet: typeof import('leaflet') | null = null;
+  private leaflet: LeafletModule | null = null;
   private map: LeafletMap | null = null;
   private markersLayer: LayerGroup | null = null;
   private readonly ready = signal(false);
-
-  /** Centro por defecto (Bucaramanga) cuando aún no hay ni usuario ni gimnasios. */
-  private static readonly DEFAULT_CENTER: GeoPosition = {
-    latitude: 7.1193,
-    longitude: -73.1198,
-  };
+  private destroyed = false;
 
   /** Zoom cuando solo hay un punto que mostrar. */
   private static readonly SINGLE_POINT_ZOOM = 15;
@@ -68,6 +65,7 @@ export class NearbyGymsMapComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.map?.remove();
     this.map = null;
     this.markersLayer = null;
@@ -75,20 +73,19 @@ export class NearbyGymsMapComponent implements OnDestroy {
   }
 
   private async initMap(): Promise<void> {
-    const leafletModule = await import('leaflet');
-    const L = (leafletModule as { default?: typeof import('leaflet') }).default ?? leafletModule;
-    this.leaflet = L;
     const initial = this.initialCenter();
-    this.map = L.map(this.container().nativeElement).setView(
-      [initial.latitude, initial.longitude],
+    const created = await createLeafletMap(
+      this.container().nativeElement,
+      initial,
       NearbyGymsMapComponent.SINGLE_POINT_ZOOM,
+      () => this.destroyed,
     );
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      // Atribución obligatoria de los datos ODbL de OpenStreetMap.
-      attribution:
-        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(this.map);
+    // La carga diferida puede resolver con el componente ya destruido: no
+    // inicializar el mapa sobre un contenedor desmontado.
+    if (!created) return;
+    const { L, map } = created;
+    this.leaflet = L;
+    this.map = map;
     this.markersLayer = L.layerGroup().addTo(this.map);
     this.ready.set(true);
     // El contenedor puede aparecer con tamaño 0 antes del primer layout.
@@ -96,9 +93,7 @@ export class NearbyGymsMapComponent implements OnDestroy {
   }
 
   private initialCenter(): GeoPosition {
-    return (
-      this.userPosition() ?? this.gyms()[0]?.coordinates ?? NearbyGymsMapComponent.DEFAULT_CENTER
-    );
+    return this.userPosition() ?? this.gyms()[0]?.coordinates ?? DEFAULT_CENTER;
   }
 
   private syncMarkers(): void {
@@ -121,12 +116,7 @@ export class NearbyGymsMapComponent implements OnDestroy {
 
     for (const gym of this.gyms()) {
       L.marker([gym.coordinates.latitude, gym.coordinates.longitude], {
-        icon: L.icon({
-          iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-          shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-          iconSize: [25, 41],
-          iconAnchor: [12, 41],
-        }),
+        icon: defaultIcon(L),
       })
         .bindPopup(gym.name)
         .addTo(this.markersLayer);
