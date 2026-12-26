@@ -9,7 +9,7 @@ import { MatRippleModule } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { POKEMON_TYPE_COLORS } from '@shared/utils/pokemon-type-colors';
+import { pokemonTypeColor } from '@shared/utils/pokemon-type-colors';
 import { formatDistanceKm } from '@shared/utils/geo-distance';
 import type { Raid } from '@features/raids/models/raid';
 import { TypePillComponent } from '@shared/ui/type-pill/type-pill.component';
@@ -427,12 +427,12 @@ export class RaidCardComponent {
   readonly maxConfirmed = MAX_CONFIRMED;
 
   /** Tinte de la card: color del primer tipo del jefe. */
-  readonly bossTint = computed(() => this.colorOf(this.firstType()));
+  readonly bossTint = computed(() => pokemonTypeColor(this.firstType()));
 
   /** Fondo del panel del sprite; superficie neutra si la raid no trae tipos. */
   readonly panelColor = computed(() => {
     const type = this.firstType();
-    return type ? this.colorOf(type) : 'var(--rp-surface-strong)';
+    return type ? pokemonTypeColor(type) : 'var(--rp-surface-strong)';
   });
 
   /** Porcentaje de la barra (0–100), clampado al máximo para no desbordar. */
@@ -462,10 +462,6 @@ export class RaidCardComponent {
 
   private firstType(): string {
     return this.raid().bossTypes[0] ?? '';
-  }
-
-  private colorOf(type: string): string {
-    return (POKEMON_TYPE_COLORS as Record<string, string>)[type] ?? '#919AA2';
   }
 
   /**

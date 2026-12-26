@@ -71,6 +71,26 @@ export const POKEMON_TYPE_LABELS: Readonly<Record<PokemonTypeName, string>> = {
 };
 
 /**
+ * Color del tipo para consumidores que reciben `string` del backend (p. ej.
+ * `Raid.bossTypes`, `Pokemon.types`): un único sitio hace la conversión del
+ * mapa tipado a búsqueda por string. Los tipos desconocidos caen en el color
+ * de `normal`.
+ */
+export function pokemonTypeColor(type: string): string {
+  return (
+    (POKEMON_TYPE_COLORS as Readonly<Record<string, string>>)[type] ?? POKEMON_TYPE_COLORS.normal
+  );
+}
+
+/**
+ * Etiqueta en español del tipo para consumidores que reciben `string` del
+ * backend. Si el tipo no está mapeado, se muestra el nombre recibido.
+ */
+export function pokemonTypeLabel(type: string): string {
+  return (POKEMON_TYPE_LABELS as Readonly<Record<string, string>>)[type] ?? type;
+}
+
+/**
  * URL del icono SVG de un tipo (servido desde `assets/type-icons/`).
  */
 export function typeIconUrl(type: string): string {

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import {
-  POKEMON_TYPE_COLORS,
-  POKEMON_TYPE_LABELS,
+  pokemonTypeColor,
+  pokemonTypeLabel,
   typeIconUrl,
   typeTextColor,
 } from '@shared/utils/pokemon-type-colors';
@@ -61,16 +61,10 @@ export class TypePillComponent {
   readonly type = input.required<string>();
 
   /** Color de fondo del chip; fallback gris para tipos desconocidos. */
-  readonly color = computed(() => {
-    const colors = POKEMON_TYPE_COLORS as Record<string, string>;
-    return colors[this.type()] ?? '#919AA2';
-  });
+  readonly color = computed(() => pokemonTypeColor(this.type()));
 
   /** Etiqueta en español; si el tipo no está mapeado, se muestra el nombre. */
-  readonly label = computed(() => {
-    const labels = POKEMON_TYPE_LABELS as Record<string, string>;
-    return labels[this.type()] ?? this.type();
-  });
+  readonly label = computed(() => pokemonTypeLabel(this.type()));
 
   /** Color del texto según la luminancia del color del tipo. */
   readonly textColor = computed(() => typeTextColor(this.color()));
