@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  OnDestroy,
   output,
   signal,
   viewChild,
@@ -25,6 +26,9 @@ export interface GymCoordinate {
  * Clic en el mapa o arrastre del marcador fijan la coordenada; los cambios
  * externos en latitud/longitud reubican el marcador. La carga de Leaflet es
  * diferida (import dinámico) para no pesar en el bundle inicial.
+ *
+ * Al destruirse libera el mapa y sus listeners; si la destrucción ocurre antes
+ * de que termine la carga diferida, no llega a inicializar el mapa.
  */
 @Component({
   selector: 'app-gym-map-picker',
@@ -34,7 +38,7 @@ export interface GymCoordinate {
     '<div #mapContainer class="gym-map-picker" role="application" aria-label="Mapa para elegir la ubicación"></div>',
   styleUrl: './gym-map-picker.component.scss',
 })
-export class GymMapPickerComponent {
+export class GymMapPickerComponent implements OnDestroy {
   /** Coordenada actual del formulario (null si aún no se fijó). */
   readonly latitude = input<number | null>(null);
   readonly longitude = input<number | null>(null);
@@ -47,6 +51,7 @@ export class GymMapPickerComponent {
   private marker: Marker | null = null;
   private lastEmitted: GymCoordinate | null = null;
   private readonly ready = signal(false);
+  private destroyed = false;
 
   /** Centro por defecto (Bucaramanga) cuando aún no hay coordenada. */
   private static readonly DEFAULT_CENTER: GymCoordinate = {
@@ -75,8 +80,18 @@ export class GymMapPickerComponent {
     });
   }
 
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.map?.remove();
+    this.map = null;
+    this.marker = null;
+  }
+
   private async initMap(): Promise<void> {
     const leafletModule = await import('leaflet');
+    // La carga diferida puede resolver con el componente ya destruido: no
+    // inicializar el mapa sobre un contenedor desmontado.
+    if (this.destroyed) return;
     const L = (leafletModule as { default?: typeof import('leaflet') }).default ?? leafletModule;
     const initial = this.currentCoordinate() ?? GymMapPickerComponent.DEFAULT_CENTER;
     this.map = L.map(this.container().nativeElement).setView(
