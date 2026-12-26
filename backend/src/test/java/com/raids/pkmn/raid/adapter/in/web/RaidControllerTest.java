@@ -22,11 +22,15 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -34,10 +38,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 
 import tools.jackson.databind.ObjectMapper;
 import com.raids.pkmn.gym.adapter.out.persistence.GymJpaRepository;
@@ -49,6 +49,8 @@ import com.raids.pkmn.raid.adapter.in.web.RaidResponse;
 import com.raids.pkmn.raid.application.RaidCreateCommand;
 import com.raids.pkmn.raid.application.RaidWriteService;
 import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;
+import com.raids.pkmn.support.DatabaseCleanerExtension;
+import com.raids.pkmn.support.SharedPostgres;
 
 /**
  * Tests de integración de {@link RaidController} contra un PostgreSQL efímero
@@ -62,14 +64,17 @@ import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;
  */
 @SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
 @AutoConfigureMockMvc
-@Testcontainers
 @Transactional
+@ExtendWith(DatabaseCleanerExtension.class)
 class RaidControllerTest {
 
-    /** PostgreSQL efímero (misma imagen que el stack de desarrollo); {@code @ServiceConnection} cablea el datasource. */
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0");
+    /** PostgreSQL efímero compartido (misma imagen que el stack de desarrollo). */
+    @DynamicPropertySource
+    static void datasourceProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SharedPostgres.INSTANCE::getJdbcUrl);
+        registry.add("spring.datasource.username", SharedPostgres.INSTANCE::getUsername);
+        registry.add("spring.datasource.password", SharedPostgres.INSTANCE::getPassword);
+    }
 
     private static final RequestPostProcessor AUTHENTICATED =
             SecurityMockMvcRequestPostProcessors.user("test-user");
@@ -97,6 +102,9 @@ class RaidControllerTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private UUID gymId() {
         return gymRepository.findAll().get(0).getId();
@@ -770,6 +778,21 @@ class RaidControllerTest {
         mockMvc.perform(get("/api/v1/raids").with(AUTHENTICATED))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].distanceKm").doesNotExist());
+    }
+
+    /**
+     * Humo del limpiador de datos (change share-testcontainers-postgres-singleton):
+     * una escritura fuera de transacción (como los métodos {@code NOT_SUPPORTED}
+     * concurrentes del test) no queda residual tras el {@code @AfterEach}; la tabla
+     * {@code raid} vuelve a estar vacía y {@code gym} al catálogo sembrado.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void raidEscritaFueraDeTransaccionNoQuedaResidual() throws Exception {
+        saveRaidDirectly(OffsetDateTime.now().plusHours(1), "owner");
+
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM raid", Integer.class)).isEqualTo(1);
+        // Sin rollback: el limpiador de datos borra la raid tras el test.
     }
 
     private RaidCreateCommand toCommand(RaidCreateRequest request) {

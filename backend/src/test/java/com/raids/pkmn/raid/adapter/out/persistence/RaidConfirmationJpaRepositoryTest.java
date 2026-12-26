@@ -9,16 +9,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 
 import com.raids.pkmn.gym.adapter.out.persistence.GymJpaRepository;
 import com.raids.pkmn.level.adapter.out.persistence.LevelJpaRepository;
 import com.raids.pkmn.raid.domain.Raid;
 import com.raids.pkmn.raid.domain.RaidConfirmation;
+import com.raids.pkmn.support.SharedPostgres;
 
 /**
  * Tests de integración de {@link RaidConfirmationJpaRepository#insertIfAbsent} y
@@ -35,14 +34,16 @@ import com.raids.pkmn.raid.domain.RaidConfirmation;
  * el nivel se toman del catálogo sembrado (mismo patrón que {@code RaidControllerTest}).
  */
 @SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
-@Testcontainers
 @Transactional
 class RaidConfirmationJpaRepositoryTest {
 
-    /** PostgreSQL efímero (misma imagen que el stack de desarrollo); {@code @ServiceConnection} cablea el datasource. */
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0");
+    /** PostgreSQL efímero compartido (misma imagen que el stack de desarrollo). */
+    @DynamicPropertySource
+    static void datasourceProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SharedPostgres.INSTANCE::getJdbcUrl);
+        registry.add("spring.datasource.username", SharedPostgres.INSTANCE::getUsername);
+        registry.add("spring.datasource.password", SharedPostgres.INSTANCE::getPassword);
+    }
 
     @Autowired
     private RaidConfirmationJpaRepository confirmationRepository;
