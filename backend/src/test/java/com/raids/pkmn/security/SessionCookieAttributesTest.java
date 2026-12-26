@@ -10,10 +10,10 @@ import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import com.raids.pkmn.support.SharedPostgres;
 
 /**
  * Tests de los atributos de la cookie de sesión endurecida (change
@@ -26,14 +26,16 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
  * que los atributos sólo son observables contra Tomcat embebido.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-on-startup=false"})
-@Testcontainers
+        properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
 class SessionCookieAttributesTest {
 
-    /** PostgreSQL efímero (misma imagen que el stack de desarrollo); {@code @ServiceConnection} cablea el datasource. */
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0");
+    /** PostgreSQL efímero compartido (misma imagen que el stack de desarrollo). */
+    @DynamicPropertySource
+    static void datasourceProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SharedPostgres.INSTANCE::getJdbcUrl);
+        registry.add("spring.datasource.username", SharedPostgres.INSTANCE::getUsername);
+        registry.add("spring.datasource.password", SharedPostgres.INSTANCE::getPassword);
+    }
 
     @LocalServerPort
     private int port;

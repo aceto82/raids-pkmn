@@ -2,7 +2,7 @@ package com.raids.pkmn.pokemon.adapter.in.web;
 
 import com.raids.pkmn.pokemon.application.PokemonDetailView;
 import com.raids.pkmn.pokemon.application.PokemonSummaryView;
-import com.raids.pkmn.pokemon.application.port.out.PokemonPage;
+import com.raids.pkmn.shared.pagination.Page;
 
 /**
  * Mapeo de las vistas de aplicación a los DTOs de respuesta de la API: único
@@ -13,7 +13,7 @@ public final class PokemonResponseAssembler {
     private PokemonResponseAssembler() {
     }
 
-    public static PokemonPageResponse toPageResponse(PokemonPage<PokemonSummaryView> page) {
+    public static PokemonPageResponse toPageResponse(Page<PokemonSummaryView> page) {
         return new PokemonPageResponse(
                 page.content().stream().map(PokemonResponseAssembler::toSummary).toList(),
                 page.totalPages(), page.totalElements(), page.page(), page.size());

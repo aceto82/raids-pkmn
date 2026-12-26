@@ -31,14 +31,15 @@ public class PokemonController {
     /**
      * Lista Pokémon con paginación y filtrado opcional por nombre. El tamaño de
      * página se recorta a {@link Pagination#MAX_PAGE_SIZE} y los parámetros
-     * negativos se rechazan con 400
-     * (change harden-pagination-and-exception-handling).
+     * inválidos (página negativa o tamaño menor que 1) se rechazan con 400
+     * (change harden-pagination-and-exception-handling,
+     * reject-zero-page-size).
      */
     @GetMapping
     public PokemonPageResponse listPokemons(
             @RequestParam(name = "search", required = false) String search,
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
-            @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(0) int size) {
+            @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(1) int size) {
 
         return PokemonResponseAssembler.toPageResponse(
                 pokemonReadService.search(search, page, Math.min(size, Pagination.MAX_PAGE_SIZE)));

@@ -10,13 +10,16 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -42,7 +45,7 @@ import com.raids.pkmn.raid.application.port.out.LevelView;
 import com.raids.pkmn.raid.application.port.out.PokemonDirectory;
 import com.raids.pkmn.raid.application.port.out.PokemonView;
 import com.raids.pkmn.raid.application.port.out.RaidEventPublisher;
-import com.raids.pkmn.raid.application.port.out.RaidPage;
+import com.raids.pkmn.shared.pagination.Page;
 import com.raids.pkmn.raid.adapter.in.web.RaidPageResponse;
 import com.raids.pkmn.raid.adapter.in.web.RaidResponse;
 
@@ -77,8 +80,21 @@ class RaidReadServiceTest {
     @Mock
     private PokemonDirectory pokemonDirectory;
 
+    @Mock
+    private Clock clock;
+
     @InjectMocks
     private RaidReadService readService;
+
+    /** Instante fijo para pruebas deterministas de ventanas temporales. */
+    private static final OffsetDateTime FIXED_NOW =
+            OffsetDateTime.parse("2026-12-24T12:00:00Z");
+
+    @BeforeEach
+    void setUp() {
+        when(clock.instant()).thenReturn(FIXED_NOW.toInstant());
+        when(clock.getZone()).thenReturn(ZoneId.of("UTC"));
+    }
 
     private GymView gym() {
         return new GymView(GYM_ID, "Gym Centro", "Calle 10", "Barrancabermeja", 7.06, -73.85);
@@ -93,8 +109,8 @@ class RaidReadServiceTest {
     }
 
     private Raid raid(UUID id, OffsetDateTime raidTime, String createdBy) {
-        return new Raid(id, GYM_ID, createdBy, 150, "Mewtwo", "psychic,fighting",
-                false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime, OffsetDateTime.now());
+        return new Raid(id, GYM_ID, createdBy, 150, "Mewtwo", List.of("psychic", "fighting"),
+                false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime, FIXED_NOW);
     }
 
     private RaidCreateCommand command(OffsetDateTime raidTime) {
@@ -104,11 +120,11 @@ class RaidReadServiceTest {
 
     @Test
     void listActiveReturnsOnlyRaidsInsideTheWindowWithCountsAndMineFlag() {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = FIXED_NOW;
         Raid first = raid(UUID.randomUUID(), now.plusMinutes(30), "ana");
         Raid second = raid(UUID.randomUUID(), now.minusMinutes(10), "luis");
         when(raidRepository.findByRaidTimeAfter(any(OffsetDateTime.class), eq(0), eq(20)))
-                .thenReturn(new RaidPage<>(List.of(first, second), 0, 20, 2, 1));
+                .thenReturn(Page.of(List.of(first, second), 0, 20, 2, 1));
         when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of(
                 new RaidConfirmation(first.getId(), "pedro", now),
                 new RaidConfirmation(first.getId(), "luis", now),
@@ -119,7 +135,7 @@ class RaidReadServiceTest {
         when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
         when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
 
-        RaidPage<RaidDetailView> result = readService.listActive(USER, 0, 20);
+        Page<RaidDetailView> result = readService.listActive(USER, 0, 20);
 
         assertThat(result.content()).hasSize(2);
         assertThat(result.page()).isZero();
@@ -139,11 +155,11 @@ class RaidReadServiceTest {
 
     @Test
     void listActiveWithCityQueriesOnlyGymsOfThatCity() {
-        Raid raid = raid(UUID.randomUUID(), OffsetDateTime.now().plusMinutes(30), "ana");
+        Raid raid = raid(UUID.randomUUID(), FIXED_NOW.plusMinutes(30), "ana");
         when(gymDirectory.findIdsByCity("Barrancabermeja")).thenReturn(List.of(GYM_ID));
         when(raidRepository.findByRaidTimeAfterAndGymIdIn(
                 any(OffsetDateTime.class), eq(List.of(GYM_ID)), eq(0), eq(8)))
-                .thenReturn(new RaidPage<>(List.of(raid), 0, 8, 1, 1));
+                .thenReturn(Page.of(List.of(raid), 0, 8, 1, 1));
         when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of());
         when(confirmationRepository.findByRaidIdInAndUsername(anyList(), eq(USER)))
                 .thenReturn(List.of());
@@ -151,7 +167,7 @@ class RaidReadServiceTest {
         when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
         when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
 
-        RaidPage<RaidDetailView> result = readService.listActive(USER, "Barrancabermeja", 0, 8);
+        Page<RaidDetailView> result = readService.listActive(USER, "Barrancabermeja", 0, 8);
 
         assertThat(result.content()).hasSize(1);
         assertThat(result.totalElements()).isEqualTo(1);
@@ -162,7 +178,7 @@ class RaidReadServiceTest {
     void listActiveWithCityWithoutGymsReturnsEmptyPageWithoutQueryingRaids() {
         when(gymDirectory.findIdsByCity("Ciudad Fantasma")).thenReturn(List.of());
 
-        RaidPage<RaidDetailView> result = readService.listActive(USER, "Ciudad Fantasma", 0, 8);
+        Page<RaidDetailView> result = readService.listActive(USER, "Ciudad Fantasma", 0, 8);
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isZero();
@@ -182,13 +198,13 @@ class RaidReadServiceTest {
     }
 
     private Raid raidAtGym(UUID id, UUID gymId, OffsetDateTime raidTime) {
-        return new Raid(id, gymId, "ana", 150, "Mewtwo", "psychic,fighting",
-                false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime, OffsetDateTime.now());
+        return new Raid(id, gymId, "ana", 150, "Mewtwo", List.of("psychic", "fighting"),
+                false, true, LEVEL_ID, "yellow", false, 1, 2, raidTime, FIXED_NOW);
     }
 
     @Test
     void listActiveNearbyOrdersByDistanceAndAddsDistanceKm() {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = FIXED_NOW;
         // La raid del gimnasio lejano tiene hora anterior: si el orden fuera por
         // hora, aparecería primero; por cercanía debe quedar segunda.
         Raid far = raidAtGym(UUID.randomUUID(), GYM_ID_FAR, now.plusMinutes(10));
@@ -206,7 +222,7 @@ class RaidReadServiceTest {
         when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
         when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
 
-        RaidPage<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 40, 0, 20);
+        Page<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 40, 0, 20);
 
         assertThat(result.content()).hasSize(2);
         assertThat(result.content().get(0).raid().getId()).isEqualTo(near.getId());
@@ -221,7 +237,7 @@ class RaidReadServiceTest {
 
     @Test
     void listActiveNearbyPaginatesTheSortedSubset() {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = FIXED_NOW;
         Raid first = raidAtGym(UUID.randomUUID(), GYM_ID_NEAR, now.plusMinutes(10));
         Raid second = raidAtGym(UUID.randomUUID(), GYM_ID_NEAR, now.plusMinutes(20));
         when(gymDirectory.findIdsWithinRadius(7.06, -73.85, 10))
@@ -235,8 +251,8 @@ class RaidReadServiceTest {
         when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
         when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
 
-        RaidPage<RaidDetailView> page0 = readService.listActiveNearby(USER, 7.06, -73.85, 10, 0, 1);
-        RaidPage<RaidDetailView> page1 = readService.listActiveNearby(USER, 7.06, -73.85, 10, 1, 1);
+        Page<RaidDetailView> page0 = readService.listActiveNearby(USER, 7.06, -73.85, 10, 0, 1);
+        Page<RaidDetailView> page1 = readService.listActiveNearby(USER, 7.06, -73.85, 10, 1, 1);
 
         assertThat(page0.content()).singleElement().extracting(view -> view.raid().getId())
                 .isEqualTo(first.getId());
@@ -247,10 +263,38 @@ class RaidReadServiceTest {
     }
 
     @Test
+    void listActiveNearbyExcludesRaidsOfGymsNoLongerResolvable() {
+        // Carrera (change fix-nearby-gym-status-race): el gimnasio lejano dejó de
+        // resolverse como activo entre findIdsWithinRadius y findAllByIds; sus
+        // raids se descartan en vez de provocar un error (distancia nula).
+        OffsetDateTime now = FIXED_NOW;
+        Raid kept = raidAtGym(UUID.randomUUID(), GYM_ID_NEAR, now.plusMinutes(10));
+        Raid dropped = raidAtGym(UUID.randomUUID(), GYM_ID_FAR, now.plusMinutes(30));
+        when(gymDirectory.findIdsWithinRadius(7.06, -73.85, 40))
+                .thenReturn(List.of(GYM_ID_NEAR, GYM_ID_FAR));
+        when(raidRepository.findAllByRaidTimeAfterAndGymIdIn(any(OffsetDateTime.class), anyList()))
+                .thenReturn(List.of(dropped, kept));
+        when(confirmationRepository.findByRaidIdIn(anyList())).thenReturn(List.of());
+        when(confirmationRepository.findByRaidIdInAndUsername(anyList(), eq(USER)))
+                .thenReturn(List.of());
+        when(gymDirectory.findAllByIds(any())).thenReturn(Map.of(GYM_ID_NEAR, gym()));
+        when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
+        when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
+
+        Page<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 40, 0, 20);
+
+        assertThat(result.content()).singleElement()
+                .extracting(view -> view.raid().getId()).isEqualTo(kept.getId());
+        assertThat(result.content().getFirst().distanceKm()).isNotNull();
+        assertThat(result.totalElements()).isEqualTo(1);
+        assertThat(result.totalPages()).isEqualTo(1);
+    }
+
+    @Test
     void listActiveNearbyWithoutGymsInRadiusReturnsEmptyPageWithoutQueryingRaids() {
         when(gymDirectory.findIdsWithinRadius(7.06, -73.85, 10)).thenReturn(List.of());
 
-        RaidPage<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 10, 0, 8);
+        Page<RaidDetailView> result = readService.listActiveNearby(USER, 7.06, -73.85, 10, 0, 8);
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isZero();

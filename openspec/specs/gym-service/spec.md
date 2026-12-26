@@ -26,7 +26,7 @@ El sistema SHALL requiere que todos los endpoints del gym-service sean accedidos
 - **THEN** the system SHALL respond with HTTP 200 and gym details.
 
 ### Requirement: Listar gimnasios con filtrado por ciudad y búsqueda de texto
-El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de gimnasios, con filtrado opcional por ciudad y búsqueda opcional de texto sobre nombre y dirección (sin distinguir mayúsculas). Ambos parámetros SHALL ser combinables. El tamaño de página SHALL tener un tope máximo de 100 elementos: un `size` mayor se recorta al tope y la respuesta refleja el tamaño efectivo. Los parámetros de paginación inválidos (`page` o `size` negativos) SHALL rechazarse con HTTP 400 y un mensaje de error descriptivo.
+El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de gimnasios, con filtrado opcional por ciudad y búsqueda opcional de texto sobre nombre y dirección (sin distinguir mayúsculas), combinables entre sí. El tamaño de página SHALL tener un tope máximo de 100 elementos (un `size` mayor se recorta al tope y la respuesta refleja el tamaño efectivo). Los parámetros de paginación inválidos (`page` negativo o `size` menor que 1) SHALL rechazarse con HTTP 400 y un mensaje de error descriptivo.
 
 #### Scenario: Listar todos los gimnasios
 - **WHEN** un usuario realiza GET `/api/v1/gyms?page=0&size=20`
@@ -53,7 +53,7 @@ El sistema SHALL exponer un endpoint GET que devuelva una lista paginada de gimn
 - **THEN** la respuesta es HTTP 200 con como máximo 100 elementos y los metadatos reflejan el tamaño de página efectivo (100)
 
 #### Scenario: Parámetros de paginación inválidos
-- **WHEN** un usuario realiza GET `/api/v1/gyms?page=-1` o GET `/api/v1/gyms?size=-5`
+- **WHEN** un usuario realiza GET `/api/v1/gyms?page=-1` o GET `/api/v1/gyms?size=-5` o GET `/api/v1/gyms?size=0`
 - **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la petición no se procesa
 
 ### Requirement: Obtener detalle de un gimnasio
@@ -251,3 +251,86 @@ El sistema SHALL tratar los gimnasios del catálogo precargado como `ACTIVO`, de
 #### Scenario: Catálogo precargado visible tras la moderación
 - **WHEN** la aplicación arranca con la base de datos migrada y el catálogo precargado existe
 - **THEN** el endpoint `/api/v1/gyms` devuelve los gimnasios precargados con estado `ACTIVO`
+
+### Requirement: Búsqueda de texto trata los caracteres especiales como literales
+La búsqueda de texto de gimnasios SHALL tratar los caracteres `%`, `_` y `\`
+del término buscado como caracteres literales, no como comodines, tanto en el
+listado general como combinada con el filtro por cercanía.
+
+#### Scenario: Búsqueda con porcentaje literal
+- **WHEN** un usuario realiza GET `/api/v1/gyms?search=%`
+- **THEN** la respuesta contiene únicamente los gimnasios cuyo nombre o dirección contiene el carácter `%`, y no todos los gimnasios
+
+#### Scenario: Búsqueda con guion bajo literal
+- **WHEN** un usuario realiza GET `/api/v1/gyms?search=a_b`
+- **THEN** la respuesta contiene únicamente los gimnasios cuyo nombre o dirección contiene literalmente `a_b`, excluyendo los que contienen `axb` u otra secuencia de un carácter distinto
+
+#### Scenario: Búsqueda con barra invertida literal
+- **WHEN** un usuario realiza GET `/api/v1/gyms?search=a\b`
+- **THEN** la respuesta contiene únicamente los gimnasios cuyo nombre o dirección contiene literalmente `a\b`
+
+#### Scenario: Búsqueda literal combinada con cercanía
+- **WHEN** un usuario autenticado realiza
+  `GET /api/v1/gyms?lat=7.0676&lng=-73.8534&radiusKm=25&search=100%`
+- **THEN** la respuesta contiene únicamente los gimnasios dentro del radio cuyo nombre o dirección contiene literalmente `100%`, ordenados por distancia
+
+### Requirement: Límite diario de gimnasios no superable bajo concurrencia
+El sistema SHALL garantizar que creaciones concurrentes de gimnasios por el
+mismo usuario no superen el máximo de 20 gimnasios en el día calendario
+`America/Bogota`: cuando el conteo de creaciones del día ya es 20, toda
+creación adicional concurrente SHALL rechazarse con HTTP 429, sin importar
+la simultaneidad de las peticiones.
+
+#### Scenario: Creaciones concurrentes no superan el límite diario de gimnasios
+- **WHEN** un usuario autenticado que creó 19 gimnasios hoy (`America/Bogota`)
+  envía dos peticiones de creación de gimnasio válidas de forma concurrente
+- **THEN** exactamente una de las dos peticiones crea el gimnasio (quedando
+  el usuario con 20 creaciones en el día) y la otra se rechaza con HTTP 429,
+  sin crearse
+
+#### Scenario: Creaciones concurrentes de distintos usuarios no se bloquean entre sí
+- **WHEN** dos usuarios distintos envían peticiones de creación de gimnasio
+  válidas de forma concurrente, cada uno por debajo de su límite diario
+- **THEN** ambas peticiones se aceptan con HTTP 201
+
+### Requirement: Invariantes del gimnasio garantizados en el dominio
+El sistema SHALL rechazar la creación de un gimnasio cuyos campos incumplen
+los invariantes del dominio, independientemente de la capa por la que entre
+la petición.
+
+#### Scenario: Campos obligatorios en blanco o demasiado largos
+- **WHEN** se intenta crear un gimnasio con `name` o `address` en blanco o
+  de más de 255 caracteres, o con `city` en blanco o de más de 100
+  caracteres
+- **THEN** la respuesta es HTTP 400 y el gimnasio no se crea
+
+#### Scenario: Coordenadas fuera de rango o no finitas
+- **WHEN** se intenta crear un gimnasio con latitud fuera de -90 a 90,
+  longitud fuera de -180 a 180, o coordenadas no finitas (`NaN` o infinito)
+- **THEN** la respuesta es HTTP 400 y el gimnasio no se crea
+
+#### Scenario: Gimnasio válido sigue creándose
+- **WHEN** un usuario autenticado crea un gimnasio con campos y coordenadas
+  dentro de los invariantes
+- **THEN** la respuesta es HTTP 201 y el gimnasio se crea en estado
+  `PENDIENTE`
+
+### Requirement: La moderación no admite datos inválidos
+El sistema SHALL rechazar la edición de campos y el cambio de estado de un
+gimnasio cuando incumplen los invariantes del dominio, sin alterar el
+gimnasio persistido.
+
+#### Scenario: Edición con coordenadas inválidas
+- **WHEN** un administrador edita un gimnasio con coordenadas fuera de rango
+  o no finitas
+- **THEN** la respuesta es HTTP 400 y el gimnasio conserva sus datos previos
+
+#### Scenario: Edición con campos en blanco
+- **WHEN** un administrador edita un gimnasio dejando `name`, `address` o
+  `city` en blanco
+- **THEN** la respuesta es HTTP 400 y el gimnasio conserva sus datos previos
+
+#### Scenario: Cambio de estado ausente
+- **WHEN** un administrador intenta cambiar el estado de un gimnasio a un
+  valor ausente
+- **THEN** la respuesta es HTTP 400 y el estado del gimnasio no cambia

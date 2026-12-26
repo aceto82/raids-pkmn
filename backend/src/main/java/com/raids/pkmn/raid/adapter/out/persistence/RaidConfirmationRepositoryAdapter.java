@@ -55,8 +55,8 @@ public class RaidConfirmationRepositoryAdapter implements RaidConfirmationReposi
     }
 
     @Override
-    public long deleteByRaidIdIn(Collection<UUID> raidIds) {
-        return confirmationJpaRepository.deleteByRaidIdIn(raidIds);
+    public long deleteByRaidTimeBefore(OffsetDateTime cutoff) {
+        return confirmationJpaRepository.deleteByRaidTimeBefore(cutoff);
     }
 
     @Override

@@ -83,6 +83,13 @@ El sistema SHALL exponer un endpoint autenticado que devuelva las raids activas 
 - **WHEN** un usuario autenticado consulta el listado de raids activas con un `size` mayor que el tope máximo compartido de la API
 - **THEN** la respuesta devuelve como máximo el tope de elementos por página
 
+### Requirement: Rechazar size cero en el listado de raids activas
+El sistema SHALL rechazar con HTTP 400 y un mensaje de error descriptivo toda consulta al listado de raids activas con `size=0`, sin procesar la petición ni devolver metadatos de paginación inconsistentes.
+
+#### Scenario: size cero rechazado
+- **WHEN** un usuario autenticado consulta el listado de raids activas con `size=0`
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la petición no se procesa
+
 ### Requirement: Ciclo de vida de la raid
 El sistema SHALL considerar activa una raid hasta 20 minutos después de su hora establecida y SHALL eliminar de la base de datos, junto con sus confirmaciones, toda raid cuya hora establecida haya ocurrido hace más de 24 horas.
 
@@ -180,6 +187,58 @@ Cuando el envío del heartbeat a un cliente falle porque su conexión está muer
 - **WHEN** un cliente con conexión muerta es retirado del registro durante un heartbeat
 - **THEN** los clientes restantes siguen recibiendo eventos de dominio con normalidad
 
+### Requirement: Difusión SSE no bloqueada por clientes lentos
+La difusión de eventos y el heartbeat SHALL entregarse de forma que un suscriptor que no consume no retrase la entrega a los demás suscriptores ni bloquee la operación que originó el evento.
+
+#### Scenario: Cliente lento no retrasa a los demás
+- **WHEN** un suscriptor no consume los mensajes que le llegan y otro suscriptor está conectado y consumiendo
+- **THEN** el suscriptor que consume recibe los eventos de dominio con normalidad sin esperar al cliente lento
+
+#### Scenario: La operación que origina el evento no espera a los clientes
+- **WHEN** una operación de raid llega a commit mientras algún suscriptor no consume
+- **THEN** la operación se completa y responde sin esperar a que ese suscriptor reciba el evento
+
+### Requirement: Cola acotada por suscriptor
+Cada suscriptor SHALL tener una cola de entrega de capacidad configurada (default 32 mensajes) por la que se le entregan los eventos de dominio y los heartbeats, en el orden en que fueron encolados.
+
+#### Scenario: Entrega en orden por suscriptor
+- **WHEN** varios eventos de dominio y heartbeats se encolan para un mismo suscriptor
+- **THEN** el suscriptor los recibe en el mismo orden en que fueron encolados
+
+#### Scenario: Cola sin suscriptores
+- **WHEN** se difunde un evento y no hay suscriptores conectados
+- **THEN** la difusión no tiene efecto y no se produce ningún error
+
+### Requirement: Desconexión de suscriptores que no consumen
+Cuando la cola de un suscriptor esté llena porque no consume, el sistema SHALL desconectarlo del registro y cerrar su conexión para que no acumule recursos ni bloquee a los demás. Los demás suscriptores SHALL seguir recibiendo eventos con normalidad.
+
+#### Scenario: Suscriptor con cola llena es desconectado
+- **WHEN** se intenta entregar un mensaje a un suscriptor cuya cola está llena por no consumir
+- **THEN** ese suscriptor se retira del registro y su conexión se cierra
+
+#### Scenario: Desconexión por cola llena no afecta a los demás
+- **WHEN** un suscriptor es desconectado por tener la cola llena
+- **THEN** los suscriptores restantes siguen recibiendo eventos de dominio con normalidad
+
+#### Scenario: Suscriptor desconectado por cola llena deja de recibir
+- **WHEN** un suscriptor fue desconectado por tener la cola llena y se difunde un evento posterior
+- **THEN** el suscriptor desconectado no recibe el evento y no se produce ningún error
+
+### Requirement: Límite global de suscriptores del stream SSE
+El sistema SHALL admitir como máximo un número configurable de suscriptores simultáneos al stream (default 500). Al alcanzarse el límite, abrir el stream SHALL rechazarse con HTTP 503 sin crear una conexión nueva.
+
+#### Scenario: Suscripción dentro del límite
+- **WHEN** un cliente autenticado abre el stream y el número de suscriptores es inferior al límite
+- **THEN** el sistema acepta la suscripción y el cliente recibe el stream de eventos
+
+#### Scenario: Suscripción al alcanzar el límite
+- **WHEN** un cliente autenticado abre el stream y ya hay suscriptores hasta el límite
+- **THEN** la respuesta es HTTP 503 y no se crea ninguna conexión adicional
+
+#### Scenario: Hueco liberado por una desconexión
+- **WHEN** un suscriptor se desconecta y otro cliente abre el stream
+- **THEN** el sistema acepta la nueva suscripción dentro del límite
+
 ### Requirement: Límite de raids activas por usuario
 El sistema SHALL limitar cada usuario autenticado a un máximo de 20 raids activas (raids cuya hora establecida más 20 minutos sea posterior a la hora actual del servidor). Cuando el usuario ya tenga 20 raids activas, toda nueva petición de creación SHALL rechazarse con HTTP 409 y un mensaje de error descriptivo, sin persistir la raid. Las eliminaciones y la expiración por limpieza de retención SHALL liberar plaza para nuevas creaciones.
 
@@ -233,7 +292,10 @@ opcionales all-or-nothing. Con los tres presentes, SHALL limitar la respuesta a 
 raids activas cuyo gimnasio esté a distancia Haversine <= `radiusKm` km del punto,
 ordenadas por cercanía y paginadas sobre ese subconjunto, con `distanceKm` (1 decimal)
 en cada raid. `radiusKm` SHALL aceptar solo 10, 25, 40 y 55. Con filtro activo, `city`
-SHALL ignorarse. Sin ellos, el listado SHALL comportarse como antes.
+SHALL ignorarse. Sin ellos, el listado SHALL comportarse como antes. Las raids cuyo
+gimnasio ya no se resuelve como activo durante la consulta SHALL excluirse del
+resultado en lugar de provocar un error, y los metadatos de paginación SHALL
+reflejar solo el subconjunto restante.
 
 #### Scenario: Filtrar raids por radio
 - **WHEN** un usuario autenticado consulta las raids activas con
@@ -274,6 +336,14 @@ SHALL ignorarse. Sin ellos, el listado SHALL comportarse como antes.
   distancia
 - **THEN** la respuesta es HTTP 401 Unauthorized
 
+#### Scenario: Gimnasio desactivado durante la consulta
+- **WHEN** un usuario autenticado consulta las raids activas por cercanía y un
+  gimnasio deja de resolverse como activo entre la resolución de gimnasios del
+  radio y la resolución de sus datos
+- **THEN** la respuesta es HTTP 200, excluye las raids de ese gimnasio, incluye el
+  resto ordenadas por cercanía y los metadatos de paginación reflejan solo el
+  subconjunto restante
+
 ### Requirement: Crear raid solo en gimnasios ACTIVO
 El sistema SHALL crear una raid únicamente sobre un gimnasio con estado `ACTIVO`. Un gimnasio `PENDIENTE` o `INACTIVO` SHALL rechazarse de la misma forma que un gimnasio inexistente.
 
@@ -288,3 +358,114 @@ El sistema SHALL crear una raid únicamente sobre un gimnasio con estado `ACTIVO
 #### Scenario: Crear raid en un gimnasio inactivo
 - **WHEN** un usuario autenticado intenta crear una raid sobre un gimnasio `INACTIVO`
 - **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la raid no se persiste
+
+### Requirement: Crear raid solo con nivel activo
+El sistema SHALL rechazar la creación de una raid cuyo nivel exista pero no tenga estado activo, de la misma forma que rechaza un nivel inexistente: HTTP 400 con un mensaje de error descriptivo y sin persistir la raid.
+
+#### Scenario: Crear raid con nivel inactivo
+- **WHEN** un usuario autenticado crea una raid indicando un nivel con estado inactivo (por ejemplo "Nivel 2" con estado "I")
+- **THEN** la respuesta es HTTP 400 con un mensaje de error descriptivo y la raid no se persiste
+
+#### Scenario: Crear raid con nivel activo
+- **WHEN** un usuario autenticado crea una raid indicando un nivel con estado activo
+- **THEN** la raid se persiste y la respuesta es HTTP 201 con la raid creada
+
+### Requirement: Lecturas de raid solo resuelven niveles activos
+El sistema SHALL resolver el nivel de una raid en las respuestas de detalle y listado únicamente cuando el nivel tenga estado activo; un nivel inactivo se trata como ausente en la respuesta, sin impedir la lectura de la raid.
+
+#### Scenario: Raid histórica con nivel desactivado
+- **WHEN** una raid ya persistida referencia un nivel que posteriormente quedó inactivo y un usuario autenticado consulta su detalle o el listado
+- **THEN** la respuesta es HTTP 200 con la raid, sin incluir los datos del nivel
+
+#### Scenario: Raid con nivel activo en el listado
+- **WHEN** un usuario autenticado consulta el listado de raids activas y una raid referencia un nivel activo
+- **THEN** la respuesta incluye los datos del nivel de esa raid
+
+### Requirement: Límite de raids activas no superable bajo concurrencia
+El sistema SHALL garantizar que creaciones concurrentes de raids por el
+mismo usuario no superen el máximo de 20 raids activas: cuando el conteo
+de raids activas ya es 20, toda creación adicional concurrente SHALL
+rechazarse con HTTP 409, sin importar la simultaneidad de las peticiones.
+
+#### Scenario: Creaciones concurrentes no superan el límite de raids activas
+- **WHEN** un usuario autenticado con 19 raids activas envía dos peticiones
+  de creación de raid válidas de forma concurrente
+- **THEN** exactamente una de las dos peticiones crea la raid (quedando el
+  usuario con 20 raids activas) y la otra se rechaza con HTTP 409, sin
+  persistirse
+
+#### Scenario: Creaciones concurrentes de distintos usuarios no se bloquean entre sí
+- **WHEN** dos usuarios distintos envían peticiones de creación de raid
+  válidas de forma concurrente, cada uno por debajo de su límite
+- **THEN** ambas peticiones se aceptan con HTTP 201
+
+### Requirement: Invariantes de la raid garantizados en el dominio
+El sistema SHALL rechazar la creación de una raid cuyos campos incumplen los
+invariantes del dominio, independientemente de la capa por la que entre la
+petición.
+
+#### Scenario: Identificador de jefe no positivo
+- **WHEN** se intenta crear una raid con `bossId` menor o igual que cero
+- **THEN** la respuesta es HTTP 400 y la raid no se crea
+
+#### Scenario: Ronda o confirmados iniciales fuera de rango
+- **WHEN** se intenta crear una raid con `round` fuera de 1–6 o
+  `initialConfirmed` fuera de 1–20
+- **THEN** la respuesta es HTTP 400 y la raid no se crea
+
+#### Scenario: Color de gimnasio no permitido
+- **WHEN** se intenta crear una raid con un `gymColor` distinto de `blue`,
+  `red`, `yellow` o `white`
+- **THEN** la respuesta es HTTP 400 y la raid no se crea
+
+#### Scenario: Nombre del jefe ausente o demasiado largo
+- **WHEN** se intenta crear una raid con `bossName` en blanco o de más de
+  255 caracteres
+- **THEN** la respuesta es HTTP 400 y la raid no se crea
+
+#### Scenario: Referencias o instantes ausentes
+- **WHEN** se intenta crear una raid sin `gymId`, sin `levelId`, sin
+  `createdBy`, sin `raidTime` o sin `createdAt`
+- **THEN** la respuesta es HTTP 400 y la raid no se crea
+
+### Requirement: Normalización y validación de los tipos de jefe
+El sistema SHALL normalizar `bossTypes` al crear una raid y rechazar los
+valores malformados en vez de persistirlos.
+
+#### Scenario: Tipos con espacios y duplicados
+- **WHEN** se crea una raid con tipos como `[" fire ", "fire", "flying"]`
+- **THEN** la respuesta es HTTP 201 y los tipos persistidos son `fire` y
+  `flying`, sin espacios ni duplicados
+
+#### Scenario: Tipo en blanco o nulo
+- **WHEN** se crea una raid con un elemento de `bossTypes` en blanco o nulo
+- **THEN** la respuesta es HTTP 400 y la raid no se crea
+
+#### Scenario: Tipo con coma
+- **WHEN** se crea una raid con un elemento de `bossTypes` que contiene una
+  coma
+- **THEN** la respuesta es HTTP 400 y la raid no se crea
+
+#### Scenario: Demasiados tipos o CSV demasiado largo
+- **WHEN** se crea una raid con más de 2 tipos o cuyo CSV de tipos supera
+  los 100 caracteres
+- **THEN** la respuesta es HTTP 400 y la raid no se crea
+
+#### Scenario: Tipos ausentes
+- **WHEN** se crea una raid sin `bossTypes`
+- **THEN** la respuesta es HTTP 201 y la raid se crea sin tipos
+
+### Requirement: Limpieza de retención acotada en memoria
+La limpieza de retención SHALL eliminar las raids expiradas y sus confirmaciones mediante borrado por conjunto en la base de datos, filtrado por `raid_time`, sin cargar en memoria las entidades expiradas ni materializar la lista de sus identificadores. La cantidad de raids eliminadas SHALL reflejar únicamente el número de raids borradas, independientemente del volumen de raids expiradas acumuladas.
+
+#### Scenario: Limpieza con muchas raids expiradas
+- **WHEN** el job de limpieza se ejecuta y existen miles de raids cuya hora establecida ocurrió hace más de 24 horas
+- **THEN** todas esas raids y sus confirmaciones se eliminan de la base de datos sin que la aplicación cargue las entidades expiradas ni construya una lista de identificadores en memoria
+
+#### Scenario: Limpieza sin raids expiradas
+- **WHEN** el job de limpieza se ejecuta y ninguna raid supera la retención de 24 horas
+- **THEN** no se elimina ninguna raid ni confirmación y el conteo de eliminadas es cero
+
+#### Scenario: Limpieza preserva raids dentro de la retención
+- **WHEN** el job de limpieza se ejecuta y algunas raids tienen una hora establecida hace más de 24 horas y otras dentro de ese plazo
+- **THEN** solo se eliminan las raids expiradas y sus confirmaciones, y las raids dentro de la retención quedan intactas

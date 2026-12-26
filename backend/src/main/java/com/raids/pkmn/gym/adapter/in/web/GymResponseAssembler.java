@@ -1,7 +1,7 @@
 package com.raids.pkmn.gym.adapter.in.web;
 
-import com.raids.pkmn.gym.application.GymPage;
 import com.raids.pkmn.gym.application.GymView;
+import com.raids.pkmn.shared.pagination.Page;
 
 /**
  * Mapeo de las vistas de aplicación ({@link GymView}) a los DTOs de respuesta
@@ -17,7 +17,7 @@ public final class GymResponseAssembler {
                 view.distanceKm(), view.status(), view.createdBy(), view.createdAt());
     }
 
-    public static GymPageResponse toPageResponse(GymPage<GymView> page) {
+    public static GymPageResponse toPageResponse(Page<GymView> page) {
         return new GymPageResponse(
                 page.content().stream().map(GymResponseAssembler::toResponse).toList(),
                 page.totalPages(), page.totalElements(), page.page(), page.size());

@@ -8,16 +8,16 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import com.raids.pkmn.gym.application.GymPage;
 import com.raids.pkmn.gym.application.port.out.GymRepository;
 import com.raids.pkmn.gym.domain.Gym;
 import com.raids.pkmn.gym.domain.GymStatus;
+import com.raids.pkmn.shared.pagination.Page;
 
 /**
  * Adapter de {@link GymRepository} sobre el repositorio Spring Data
@@ -25,19 +25,28 @@ import com.raids.pkmn.gym.domain.GymStatus;
  * para gimnasios. Dueño del dispatch de filtros y del {@link Specification}
  * de búsqueda (ciudad exacta + texto case-insensitive sobre nombre y
  * dirección, combinables), y traduce la paginación de Spring Data a
- * {@link GymPage}.
+ * {@link Page}.
  */
 @Component
 public class GymRepositoryAdapter implements GymRepository {
 
-    private final GymJpaRepository gymJpaRepository;
+    /**
+     * Carácter de escape usado en los {@code LIKE} de búsqueda: los
+     * comodines {@code %} y {@code _} del término buscado se tratan como
+     * caracteres literales.
+     */
+    private static final char LIKE_ESCAPE = '\\';
 
-    public GymRepositoryAdapter(GymJpaRepository gymJpaRepository) {
+    private final GymJpaRepository gymJpaRepository;
+    private final JdbcTemplate jdbcTemplate;
+
+    public GymRepositoryAdapter(GymJpaRepository gymJpaRepository, JdbcTemplate jdbcTemplate) {
         this.gymJpaRepository = gymJpaRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
-    public GymPage<Gym> search(String city, String search, int page, int size) {
+    public Page<Gym> search(String city, String search, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         boolean hasCity = city != null && !city.isBlank();
         boolean hasSearch = search != null && !search.isBlank();
@@ -78,12 +87,12 @@ public class GymRepositoryAdapter implements GymRepository {
     }
 
     @Override
-    public GymPage<Gym> searchNearby(double lat, double lng, int radiusKm, String search, int page, int size) {
+    public Page<Gym> searchNearby(double lat, double lng, int radiusKm, String search, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         boolean hasSearch = search != null && !search.isBlank();
-        Page<Gym> result = hasSearch
+        org.springframework.data.domain.Page<Gym> result = hasSearch
                 ? gymJpaRepository.searchNearbyWithSearch(lat, lng, radiusKm,
-                        "%" + search.toLowerCase() + "%", GymStatus.ACTIVO, pageable)
+                        likePattern(search), GymStatus.ACTIVO, pageable)
                 : gymJpaRepository.searchNearby(lat, lng, radiusKm, GymStatus.ACTIVO, pageable);
         return toPage(result);
     }
@@ -114,6 +123,18 @@ public class GymRepositoryAdapter implements GymRepository {
     }
 
     @Override
+    public void lockCreationLimitForUser(String createdBy) {
+        // Advisory lock transaccional de PostgreSQL (namespace 2 = gimnasios;
+        // no interfiere con el de raids): se ejecuta con JdbcTemplate porque
+        // Hibernate rechaza un SELECT nativo bajo @Modifying (design de
+        // harden-creation-limits-concurrency). query() y no update(): pgjdbc
+        // rechaza executeUpdate() sobre SELECT.
+        jdbcTemplate.query("SELECT pg_advisory_xact_lock(2, hashtext(?))",
+                (org.springframework.jdbc.core.RowCallbackHandler) resultSet -> {
+                }, createdBy);
+    }
+
+    @Override
     public long countByCreatedByAndCreatedAtBetween(String createdBy,
                                                     java.time.OffsetDateTime from,
                                                     java.time.OffsetDateTime to) {
@@ -131,17 +152,33 @@ public class GymRepositoryAdapter implements GymRepository {
                 predicates.add(cb.equal(root.get("city"), city));
             }
             if (search != null && !search.isBlank()) {
-                String pattern = "%" + search.toLowerCase() + "%";
+                String pattern = likePattern(search);
                 predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("name")), pattern),
-                        cb.like(cb.lower(root.get("address")), pattern)));
+                        cb.like(cb.lower(root.get("name")), pattern, LIKE_ESCAPE),
+                        cb.like(cb.lower(root.get("address")), pattern, LIKE_ESCAPE)));
             }
             return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };
     }
 
-    private static GymPage<Gym> toPage(Page<Gym> result) {
-        return new GymPage<>(result.getContent(), result.getNumber(), result.getSize(),
+    /**
+     * Patrón {@code LIKE} para un término de búsqueda: convierte en
+     * literales los comodines {@code %}, {@code _} y la propia barra
+     * invertida, y lo envuelve en comodines para la búsqueda por contención.
+     * El escape de la barra invertida se hace primero para no doble-escapar
+     * los que introducen los comodines.
+     */
+    private static String likePattern(String search) {
+        String escaped = search
+                .toLowerCase()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        return "%" + escaped + "%";
+    }
+
+    private static Page<Gym> toPage(org.springframework.data.domain.Page<Gym> result) {
+        return Page.of(result.getContent(), result.getNumber(), result.getSize(),
                 result.getTotalElements(), result.getTotalPages());
     }
 }
