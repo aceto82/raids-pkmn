@@ -2,7 +2,6 @@ package com.raids.pkmn.raid.application;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -177,15 +176,8 @@ public class RaidWriteService {
     @Transactional
     public int cleanupExpired() {
         OffsetDateTime cutoff = OffsetDateTime.now(clock).minus(RaidSchedule.RETENTION);
-        List<UUID> expiredIds = raidRepository.findByRaidTimeBefore(cutoff).stream()
-                .map(Raid::getId)
-                .toList();
-        if (expiredIds.isEmpty()) {
-            return 0;
-        }
-        confirmationRepository.deleteByRaidIdIn(expiredIds);
-        raidRepository.deleteAllById(expiredIds);
-        return expiredIds.size();
+        confirmationRepository.deleteByRaidTimeBefore(cutoff);
+        return (int) raidRepository.deleteByRaidTimeBefore(cutoff);
     }
 
     private Raid requireActiveRaid(UUID raidId) {

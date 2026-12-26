@@ -36,8 +36,13 @@ public interface RaidConfirmationRepository {
      */
     int insertIfAbsent(UUID raidId, String username, OffsetDateTime confirmedAt);
 
-    /** Elimina todas las confirmaciones de un conjunto de raids. */
-    long deleteByRaidIdIn(Collection<UUID> raidIds);
+    /**
+     * Elimina todas las confirmaciones de las raids cuya hora establecida
+     * ocurrió antes de {@code cutoff}, filtrado en la base de datos sin cargar
+     * las raids expiradas (limpieza de retención acotada en memoria, change
+     * fix-cleanup-expired-unbounded-load). Devuelve las filas eliminadas.
+     */
+    long deleteByRaidTimeBefore(OffsetDateTime cutoff);
 
     /** Elimina todas las confirmaciones de una raid. */
     long deleteByRaidId(UUID raidId);

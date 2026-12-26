@@ -46,11 +46,6 @@ public class RaidRepositoryAdapter implements RaidRepository {
     }
 
     @Override
-    public void deleteAllById(Collection<UUID> ids) {
-        raidJpaRepository.deleteAllById(ids);
-    }
-
-    @Override
     public Page<Raid> findByRaidTimeAfter(OffsetDateTime cutoff, int page, int size) {
         org.springframework.data.domain.Page<Raid> result = raidJpaRepository.findByRaidTimeAfter(cutoff, PageRequest.of(page, size));
         return Page.of(result.getContent(), result.getNumber(), result.getSize(),
@@ -88,7 +83,7 @@ public class RaidRepositoryAdapter implements RaidRepository {
     }
 
     @Override
-    public List<Raid> findByRaidTimeBefore(OffsetDateTime cutoff) {
-        return raidJpaRepository.findByRaidTimeBefore(cutoff);
+    public long deleteByRaidTimeBefore(OffsetDateTime cutoff) {
+        return raidJpaRepository.deleteByRaidTimeBefore(cutoff);
     }
 }

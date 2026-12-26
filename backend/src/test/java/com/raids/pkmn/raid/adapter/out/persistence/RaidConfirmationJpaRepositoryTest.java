@@ -18,10 +18,14 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import com.raids.pkmn.gym.adapter.out.persistence.GymJpaRepository;
 import com.raids.pkmn.level.adapter.out.persistence.LevelJpaRepository;
 import com.raids.pkmn.raid.domain.Raid;
+import com.raids.pkmn.raid.domain.RaidConfirmation;
 
 /**
- * Tests de integración de {@link RaidConfirmationJpaRepository#insertIfAbsent}
- * contra un PostgreSQL efímero (change fix-confirm-race-condition, task 1.2):
+ * Tests de integración de {@link RaidConfirmationJpaRepository#insertIfAbsent} y
+ * del borrado de confirmaciones por corte de retención
+ * ({@link RaidConfirmationJpaRepository#deleteByRaidTimeBefore}, change
+ * fix-cleanup-expired-unbounded-load) contra un PostgreSQL efímero
+ * (change fix-confirm-race-condition, task 1.2):
  * el insert atómico {@code ON CONFLICT (raid_id, username) DO NOTHING} devuelve
  * 1 la primera vez y 0 si el usuario ya había confirmado, dejando una única fila.
  *
@@ -67,5 +71,27 @@ class RaidConfirmationJpaRepositoryTest {
         assertThat(second).isZero();
         assertThat(confirmationRepository.countByRaidId(raid.getId())).isEqualTo(1);
         assertThat(confirmationRepository.existsByRaidIdAndUsername(raid.getId(), "ana")).isTrue();
+    }
+
+    @Test
+    void deleteByRaidTimeBeforeDeletesOnlyConfirmationsOfExpiredRaids() {
+        UUID gymId = gymRepository.findAll().get(0).getId();
+        UUID levelId = levelRepository.findAll().get(0).getId();
+        Raid expired = raidRepository.save(new Raid(UUID.randomUUID(), gymId, "owner", 150, "Mewtwo",
+                List.of("psychic", "fighting"), false, true, levelId, "yellow", false, 1, 2,
+                OffsetDateTime.now().minusHours(25), OffsetDateTime.now()));
+        Raid active = raidRepository.save(new Raid(UUID.randomUUID(), gymId, "owner", 150, "Mewtwo",
+                List.of("psychic", "fighting"), false, true, levelId, "yellow", false, 1, 2,
+                OffsetDateTime.now().plusHours(1), OffsetDateTime.now()));
+        confirmationRepository.save(new RaidConfirmation(expired.getId(), "ana", OffsetDateTime.now()));
+        confirmationRepository.save(new RaidConfirmation(expired.getId(), "luis", OffsetDateTime.now()));
+        confirmationRepository.save(new RaidConfirmation(active.getId(), "pedro", OffsetDateTime.now()));
+
+        long deleted = confirmationRepository.deleteByRaidTimeBefore(OffsetDateTime.now().minusHours(24));
+
+        // Solo las confirmaciones de la raid expirada (más de 24 horas de ocurrida).
+        assertThat(deleted).isEqualTo(2);
+        assertThat(confirmationRepository.countByRaidId(active.getId())).isEqualTo(1);
+        assertThat(confirmationRepository.countByRaidId(expired.getId())).isZero();
     }
 }

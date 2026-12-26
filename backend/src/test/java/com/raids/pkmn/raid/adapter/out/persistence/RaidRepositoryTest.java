@@ -7,6 +7,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
+import jakarta.persistence.EntityManager;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +49,9 @@ class RaidRepositoryTest {
 
     @Autowired
     private LevelJpaRepository levelRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private UUID gymId;
     private UUID levelId;
@@ -174,36 +179,32 @@ class RaidRepositoryTest {
     }
 
     @Test
-    void findByRaidTimeBeforeReturnsOnlyExpiredRaids() {
+    void cleanupByCutoffDeletesOnlyExpiredRaidsAndTheirConfirmations() {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        OffsetDateTime cutoff = now.minusHours(24);
         Raid active = raidRepository.save(raid(now.plusMinutes(30).toString()));
         Raid recentlyExpired = raidRepository.save(raid(now.minusMinutes(60).toString()));
         Raid olderThanDay = raidRepository.save(raid(now.minusHours(25).toString()));
+        confirmationRepository.save(new RaidConfirmation(active.getId(), "ana", now));
+        confirmationRepository.save(new RaidConfirmation(olderThanDay.getId(), "luis", now));
+        confirmationRepository.save(new RaidConfirmation(olderThanDay.getId(), "pedro", now));
 
-        List<Raid> expired = raidRepository.findByRaidTimeBefore(now.minusHours(24));
+        // La limpieza borra primero las confirmaciones y después las raids,
+        // todo filtrado por raid_time en la base de datos (change
+        // fix-cleanup-expired-unbounded-load): la aplicación no materializa los ids.
+        long deletedConfirmations = confirmationRepository.deleteByRaidTimeBefore(cutoff);
+        long deletedRaids = raidRepository.deleteByRaidTimeBefore(cutoff);
+        // El borrado por conjunto no pasa por el contexto de persistencia: se
+        // depura para no leer entidades obsoletas del primer nivel.
+        entityManager.clear();
 
-        // Solo la raid con más de 24 horas de ocurrida está vencida para la limpieza.
-        assertThat(expired).extracting(Raid::getId).containsExactly(olderThanDay.getId());
+        // Solo las raids con más de 24 horas de ocurrida y sus confirmaciones.
+        assertThat(deletedConfirmations).isEqualTo(2);
+        assertThat(deletedRaids).isEqualTo(1);
+        assertThat(confirmationRepository.findByRaidIdIn(List.of(active.getId()))).hasSize(1);
+        assertThat(confirmationRepository.findByRaidIdIn(List.of(olderThanDay.getId()))).isEmpty();
         assertThat(raidRepository.findById(active.getId())).isPresent();
         assertThat(raidRepository.findById(recentlyExpired.getId())).isPresent();
-    }
-
-    @Test
-    void deleteByRaidIdInRemovesConfirmationsOfTheGivenRaidsOnly() {
-        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        Raid kept = raidRepository.save(raid(now.plusMinutes(30).toString()));
-        Raid expired = raidRepository.save(raid(now.minusHours(25).toString()));
-        confirmationRepository.save(new RaidConfirmation(kept.getId(), "ana", OffsetDateTime.now()));
-        confirmationRepository.save(new RaidConfirmation(expired.getId(), "luis", OffsetDateTime.now()));
-
-        long deleted = confirmationRepository.deleteByRaidIdIn(List.of(expired.getId()));
-        raidRepository.deleteAllById(List.of(expired.getId()));
-
-        // La limpieza borra las confirmaciones de la raid vencida y conserva la activa.
-        assertThat(deleted).isEqualTo(1);
-        assertThat(confirmationRepository.findByRaidIdIn(List.of(kept.getId()))).hasSize(1);
-        assertThat(confirmationRepository.findByRaidIdIn(List.of(expired.getId()))).isEmpty();
-        assertThat(raidRepository.findById(kept.getId())).isPresent();
-        assertThat(raidRepository.findById(expired.getId())).isEmpty();
+        assertThat(raidRepository.findById(olderThanDay.getId())).isEmpty();
     }
 }
