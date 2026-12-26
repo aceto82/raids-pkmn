@@ -146,7 +146,11 @@ public class KeycloakSecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(securityProperties.allowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("*"));
+        // Headers explícitos (sin wildcard) porque se permiten credenciales
+        // (change harden-configuration-properties-validation): el frontend solo envía
+        // Accept (geocoding) y Content-Type (JSON implícito); la sesión viaja por cookie,
+        // sin Authorization. Agregar aquí cualquier header nuevo que use el frontend.
+        configuration.setAllowedHeaders(List.of("Accept", "Content-Type"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

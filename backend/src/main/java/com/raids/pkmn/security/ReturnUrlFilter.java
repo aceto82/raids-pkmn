@@ -35,7 +35,11 @@ public class ReturnUrlFilter extends OncePerRequestFilter {
     private final List<String> allowedOrigins;
 
     public ReturnUrlFilter(SecurityProperties securityProperties) {
-        this.allowedOrigins = securityProperties.allowedOrigins();
+        // Defensa en profundidad (change harden-configuration-properties-validation): el
+        // bind de Spring garantiza lista no nula gracias a la validación de
+        // SecurityProperties; la construcción directa (p. ej. tests) no pasa por ella.
+        List<String> origins = securityProperties.allowedOrigins();
+        this.allowedOrigins = origins != null ? origins : List.of();
     }
 
     @Override
