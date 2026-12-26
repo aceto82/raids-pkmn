@@ -1,3 +1,4 @@
+import { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
@@ -18,7 +19,7 @@ describe('adminGuard', () => {
         {
           provide: Router,
           useValue: {
-            navigate: jasmine.createSpy('navigate').and.returnValue(Promise.resolve(true)),
+            navigate: vi.fn().mockReturnValue(Promise.resolve(true)),
           },
         },
       ],
@@ -26,12 +27,12 @@ describe('adminGuard', () => {
   });
 
   it('permite el acceso a un usuario con rol admin', async () => {
-    await expectAsync(runGuard(true)).toBeResolvedTo(true);
-    expect(TestBed.inject(Router).navigate as jasmine.Spy).not.toHaveBeenCalled();
+    await expect(runGuard(true)).resolves.toEqual(true);
+    expect(TestBed.inject(Router).navigate as Mock).not.toHaveBeenCalled();
   });
 
   it('redirige a la raíz a un usuario sin rol admin', async () => {
-    await expectAsync(runGuard(false)).toBeResolvedTo(true);
-    expect(TestBed.inject(Router).navigate as jasmine.Spy).toHaveBeenCalledWith(['/']);
+    await expect(runGuard(false)).resolves.toEqual(true);
+    expect(TestBed.inject(Router).navigate as Mock).toHaveBeenCalledWith(['/']);
   });
 });

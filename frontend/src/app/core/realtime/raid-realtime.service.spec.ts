@@ -1,3 +1,4 @@
+import { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -75,11 +76,11 @@ class FakeEventSource {
 describe('RaidRealtimeService', () => {
   let service: RaidRealtimeService;
   let source: FakeEventSource;
-  let routerMock: { url: string; navigate: jasmine.Spy };
-  let snackBarOpen: jasmine.Spy;
+  let routerMock: { url: string; navigate: Mock };
+  let snackBarOpen: Mock;
   let snackBarAction: Subject<void>;
-  let fetchSpy: jasmine.Spy;
-  let authNavGoToLogin: jasmine.Spy;
+  let fetchSpy: Mock;
+  let authNavGoToLogin: Mock;
   const originalEventSource = window.EventSource;
   const originalFetch = window.fetch;
 
@@ -121,7 +122,7 @@ describe('RaidRealtimeService', () => {
 
   /**
    * Deja correr las microtasks pendientes: la sonda de sesión encadena promesas
-   * (fetch → then/catch) que el reloj falso de jasmine no controla.
+   * (fetch → then/catch) que el reloj falso de Vitest no controla.
    */
   const flushMicrotasks = async (): Promise<void> => {
     for (let i = 0; i < 5; i++) {
@@ -132,19 +133,19 @@ describe('RaidRealtimeService', () => {
   beforeEach(() => {
     FakeEventSource.instances = [];
     (window as unknown as { EventSource: unknown }).EventSource = FakeEventSource;
-    jasmine.clock().install();
+    vi.useFakeTimers();
 
     // La sonda de sesión (design D2 del change harden-frontend-open-findings) usa
     // fetch: se mockea para controlar la respuesta de cada test.
-    fetchSpy = jasmine
-      .createSpy('fetch')
-      .and.callFake(() => Promise.resolve(new Response(null, { status: 200 })));
+    fetchSpy = vi
+      .fn()
+      .mockImplementation(() => Promise.resolve(new Response(null, { status: 200 })));
     (window as unknown as { fetch: unknown }).fetch = fetchSpy;
 
-    routerMock = { url: '/', navigate: jasmine.createSpy('navigate') };
+    routerMock = { url: '/', navigate: vi.fn() };
     snackBarAction = new Subject<void>();
-    snackBarOpen = jasmine.createSpy('open').and.returnValue({ onAction: () => snackBarAction });
-    authNavGoToLogin = jasmine.createSpy('goToLogin');
+    snackBarOpen = vi.fn().mockReturnValue({ onAction: () => snackBarAction });
+    authNavGoToLogin = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
@@ -161,7 +162,7 @@ describe('RaidRealtimeService', () => {
   afterEach(() => {
     (window as unknown as { EventSource: unknown }).EventSource = originalEventSource;
     (window as unknown as { fetch: unknown }).fetch = originalFetch;
-    jasmine.clock().uninstall();
+    vi.useRealTimers();
   });
 
   it('abre el EventSource al stream del backend con credenciales', () => {
@@ -174,35 +175,35 @@ describe('RaidRealtimeService', () => {
 
   it('marca conectado al abrir y no emite resync en la primera apertura', () => {
     startService();
-    const resyncSpy = jasmine.createSpy('resync');
+    const resyncSpy = vi.fn();
     service.resync.subscribe(resyncSpy);
 
     source.open();
 
-    expect(service.isConnected()).toBeTrue();
+    expect(service.isConnected()).toBeTruthy();
     expect(resyncSpy).not.toHaveBeenCalled();
   });
 
   it('emite resync cuando se reconecta tras la apertura inicial', () => {
     startService();
-    const resyncSpy = jasmine.createSpy('resync');
+    const resyncSpy = vi.fn();
     service.resync.subscribe(resyncSpy);
 
     source.open();
     source.fail();
-    expect(service.isConnected()).toBeFalse();
+    expect(service.isConnected()).toBeFalsy();
     source.open();
 
-    expect(service.isConnected()).toBeTrue();
+    expect(service.isConnected()).toBeTruthy();
     expect(resyncSpy).toHaveBeenCalledTimes(1);
   });
 
   it('isOffline es false antes de la primera conexión y durante la conexión activa', () => {
     startService();
-    expect(service.isOffline()).toBeFalse();
+    expect(service.isOffline()).toBeFalsy();
 
     source.open();
-    expect(service.isOffline()).toBeFalse();
+    expect(service.isOffline()).toBeFalsy();
   });
 
   it('isOffline es true tras una caída y false al restablecerse', () => {
@@ -210,10 +211,10 @@ describe('RaidRealtimeService', () => {
     source.open();
 
     source.fail();
-    expect(service.isOffline()).toBeTrue();
+    expect(service.isOffline()).toBeTruthy();
 
     source.open();
-    expect(service.isOffline()).toBeFalse();
+    expect(service.isOffline()).toBeFalsy();
   });
 
   it('reintenta la conexión cuando la source muere en CLOSED', async () => {
@@ -224,13 +225,13 @@ describe('RaidRealtimeService', () => {
 
     // La sonda de sesión resuelve 200 (sesión válida) y entonces se programa el backoff.
     await flushMicrotasks();
-    jasmine.clock().tick(RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS);
+    vi.advanceTimersByTime(RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS);
 
     // Se recreó la conexión y la anterior quedó cerrada.
     expect(FakeEventSource.instances.length).toBe(2);
     const retry = FakeEventSource.instances[1];
     expect(retry.url).toBe(`${environment.backendUrl}/api/v1/raids/stream`);
-    expect(source.closed).toBeTrue();
+    expect(source.closed).toBeTruthy();
   });
 
   it('el backoff crece ×2 hasta el tope de 30 s', async () => {
@@ -239,27 +240,27 @@ describe('RaidRealtimeService', () => {
 
     source.fail();
     await flushMicrotasks(); // sonda 200 → backoff inicial
-    jasmine.clock().tick(2000);
+    vi.advanceTimersByTime(2000);
     expect(FakeEventSource.instances.length).toBe(2);
     FakeEventSource.instances[1].fail();
     await flushMicrotasks();
-    jasmine.clock().tick(4000);
+    vi.advanceTimersByTime(4000);
     expect(FakeEventSource.instances.length).toBe(3);
     FakeEventSource.instances[2].fail();
     await flushMicrotasks();
-    jasmine.clock().tick(8000);
+    vi.advanceTimersByTime(8000);
     expect(FakeEventSource.instances.length).toBe(4);
     FakeEventSource.instances[3].fail();
     await flushMicrotasks();
-    jasmine.clock().tick(16000);
+    vi.advanceTimersByTime(16000);
     expect(FakeEventSource.instances.length).toBe(5);
 
     // El siguiente reintento respeta el tope: 30 s, no 32 s.
     FakeEventSource.instances[4].fail();
     await flushMicrotasks();
-    jasmine.clock().tick(RaidRealtimeService.RECONNECT_DELAY_MAX_MS - 1);
+    vi.advanceTimersByTime(RaidRealtimeService.RECONNECT_DELAY_MAX_MS - 1);
     expect(FakeEventSource.instances.length).toBe(5);
-    jasmine.clock().tick(1);
+    vi.advanceTimersByTime(1);
     expect(FakeEventSource.instances.length).toBe(6);
   });
 
@@ -271,40 +272,41 @@ describe('RaidRealtimeService', () => {
 
     expect(fetchSpy).toHaveBeenCalledWith(
       `${environment.backendUrl}/api/v1/raids/stream`,
-      jasmine.objectContaining({ credentials: 'include' }),
+      expect.objectContaining({ credentials: 'include' }),
     );
   });
 
   it('ante 401 de la sonda cierra el stream y redirige al login sin reintentar', async () => {
-    fetchSpy.and.callFake(() => Promise.resolve(new Response(null, { status: 401 })));
+    fetchSpy.mockImplementation(() => Promise.resolve(new Response(null, { status: 401 })));
     startService();
     source.open();
     source.fail();
     await flushMicrotasks();
 
-    expect(authNavGoToLogin).toHaveBeenCalledOnceWith();
-    expect(source.closed).toBeTrue();
+    expect(authNavGoToLogin).toHaveBeenCalledTimes(1);
+    expect(authNavGoToLogin).toHaveBeenCalledWith();
+    expect(source.closed).toBeTruthy();
 
     // Ningún reintento pendiente: ni siquiera tras varios intervalos de backoff.
-    jasmine.clock().tick(120000);
+    vi.advanceTimersByTime(120000);
     expect(FakeEventSource.instances.length).toBe(1);
   });
 
   it('ante otro estado de la sonda (503) conserva el backoff', async () => {
-    fetchSpy.and.callFake(() => Promise.resolve(new Response(null, { status: 503 })));
+    fetchSpy.mockImplementation(() => Promise.resolve(new Response(null, { status: 503 })));
     startService();
     source.open();
     source.fail();
     await flushMicrotasks();
 
     expect(authNavGoToLogin).not.toHaveBeenCalled();
-    jasmine.clock().tick(RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS);
+    vi.advanceTimersByTime(RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS);
     expect(FakeEventSource.instances.length).toBe(2);
   });
 
   it('ante timeout de la sonda conserva el backoff', async () => {
     // Fetch que nunca resuelve por sí solo: solo se rechaza al abortarse la sonda.
-    fetchSpy.and.callFake(
+    fetchSpy.mockImplementation(
       (_url: string, options?: { signal?: AbortSignal }) =>
         new Promise<Response>((_resolve, reject) => {
           options?.signal?.addEventListener('abort', () =>
@@ -317,12 +319,39 @@ describe('RaidRealtimeService', () => {
     source.fail();
 
     // El timeout de la sonda (5 s) la aborta; el catch conserva la reconexión.
-    jasmine.clock().tick(RaidRealtimeService.SESSION_PROBE_TIMEOUT_MS);
+    vi.advanceTimersByTime(RaidRealtimeService.SESSION_PROBE_TIMEOUT_MS);
     await flushMicrotasks();
-    jasmine.clock().tick(RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS);
+    vi.advanceTimersByTime(RaidRealtimeService.RECONNECT_DELAY_INITIAL_MS);
 
     expect(authNavGoToLogin).not.toHaveBeenCalled();
     expect(FakeEventSource.instances.length).toBe(2);
+  });
+
+  it('no lanza una segunda sonda mientras la primera está en curso', async () => {
+    let resolveFetch!: (response: Response) => void;
+    fetchSpy.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    startService();
+    source.open();
+    source.fail();
+    source.fail();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Al resolverse la sonda se libera el flag: un nuevo error vuelve a sondear.
+    resolveFetch(new Response(null, { status: 503 }));
+    await flushMicrotasks();
+    source.fail();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('expone events y resync como Observable, no como Subject', () => {
+    startService();
+    expect(service.events).not.toBeInstanceOf(Subject);
+    expect(service.resync).not.toBeInstanceOf(Subject);
   });
 
   it('no programa reintentos cuando la conexión queda en CONNECTING', () => {
@@ -331,7 +360,7 @@ describe('RaidRealtimeService', () => {
     // Error de red: EventSource reintenta por su cuenta; el servicio no interfiere.
     source.fail(FakeEventSource.CONNECTING);
 
-    jasmine.clock().tick(60000);
+    vi.advanceTimersByTime(60000);
 
     expect(FakeEventSource.instances.length).toBe(1);
   });
@@ -343,10 +372,10 @@ describe('RaidRealtimeService', () => {
     service.ngOnDestroy();
     await flushMicrotasks(); // la sonda resuelve, pero el servicio ya está destruido
 
-    jasmine.clock().tick(60000);
+    vi.advanceTimersByTime(60000);
 
     expect(FakeEventSource.instances.length).toBe(1);
-    expect(source.closed).toBeTrue();
+    expect(source.closed).toBeTruthy();
   });
 
   it('propaga raid_created en events', () => {
@@ -362,14 +391,14 @@ describe('RaidRealtimeService', () => {
   it('omite un evento con payload inválido sin romper el stream', () => {
     startService();
     const received: unknown[] = [];
-    const warnSpy = spyOn(console, 'warn');
+    const warnSpy = vi.spyOn(console, 'warn');
     service.events.subscribe((event) => received.push(event));
 
     source.emitRaw('raid_created', '{no-es-json');
 
     expect(received.length).toBe(0);
     expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.calls.mostRecent().args[0]).toContain('raid_created');
+    expect(warnSpy.mock.lastCall![0]).toContain('raid_created');
 
     // Un evento válido posterior se procesa con normalidad.
     source.emit('raid_created', raid);
@@ -398,10 +427,10 @@ describe('RaidRealtimeService', () => {
     source.emit('raid_created', raid);
     expect(snackBarOpen).not.toHaveBeenCalled();
 
-    jasmine.clock().tick(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS);
+    vi.advanceTimersByTime(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS);
 
     expect(snackBarOpen).toHaveBeenCalledTimes(1);
-    expect(snackBarOpen.calls.mostRecent().args[0]).toBe('1 raid nueva convocada');
+    expect(snackBarOpen.mock.lastCall![0]).toBe('1 raid nueva convocada');
     // El evento se propaga igualmente para que la lista se actualice.
     expect(events.length).toBe(1);
   });
@@ -410,15 +439,15 @@ describe('RaidRealtimeService', () => {
     startService('/');
 
     source.emit('raid_created', raid);
-    jasmine.clock().tick(1000);
+    vi.advanceTimersByTime(1000);
     source.emit('raid_created', { ...raid, id: 'raid-2' });
-    jasmine.clock().tick(1000);
+    vi.advanceTimersByTime(1000);
     source.emit('raid_created', { ...raid, id: 'raid-3' });
 
-    jasmine.clock().tick(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS);
+    vi.advanceTimersByTime(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS);
 
     expect(snackBarOpen).toHaveBeenCalledTimes(1);
-    expect(snackBarOpen.calls.mostRecent().args[0]).toBe('3 raids nuevas convocadas');
+    expect(snackBarOpen.mock.lastCall![0]).toBe('3 raids nuevas convocadas');
   });
 
   it('no notifica si el usuario está en la pantalla /raids', () => {
@@ -427,7 +456,7 @@ describe('RaidRealtimeService', () => {
     service.events.subscribe((event) => events.push(event));
 
     source.emit('raid_created', raid);
-    jasmine.clock().tick(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS + 1000);
+    vi.advanceTimersByTime(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS + 1000);
 
     expect(snackBarOpen).not.toHaveBeenCalled();
     // La lista se actualiza por el evento propagado.
@@ -438,7 +467,7 @@ describe('RaidRealtimeService', () => {
     startService('/');
 
     source.emit('raid_created', raid);
-    jasmine.clock().tick(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS);
+    vi.advanceTimersByTime(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS);
 
     snackBarAction.next();
 
@@ -451,9 +480,9 @@ describe('RaidRealtimeService', () => {
     source.emit('raid_created', raid);
     service.ngOnDestroy();
 
-    expect(source.closed).toBeTrue();
+    expect(source.closed).toBeTruthy();
     // Tras destruirse, el temporizador pendiente no debe abrir el snackbar.
-    jasmine.clock().tick(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS + 1000);
+    vi.advanceTimersByTime(RaidRealtimeService.NOTIFICATION_BATCH_WINDOW_MS + 1000);
     expect(snackBarOpen).not.toHaveBeenCalled();
   });
 });

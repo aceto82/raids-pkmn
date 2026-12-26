@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -18,6 +19,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcherEntry;
 import org.springframework.util.StringUtils;
@@ -62,6 +64,13 @@ import org.springframework.web.util.UriComponentsBuilder;
  * ({@code CookieCsrfTokenRepository} + interceptor custom en Angular, dado que el
  * XSRF integrado sólo aplica a requests same-origin), o Bearer tokens, pasan a ser
  * requisito.
+ *
+ * <p><b>Headers de seguridad</b> (change harden-security-headers): la cadena fija de
+ * forma explícita los headers de respuesta (ver el bloque {@code headers()} de
+ * {@link #filterChain}). {@code Content-Security-Policy} se omite a propósito: la API
+ * responde JSON y redirecciones y la interfaz es una SPA separada, de modo que una CSP
+ * global rompería la documentación pública de Swagger UI. HSTS solo se emite sobre
+ * HTTPS; el despliegue actual es HTTP, sin terminación TLS.
  */
 @Configuration
 @EnableWebSecurity
@@ -70,6 +79,9 @@ public class KeycloakSecurityConfig {
 
     private static final String API_PATTERN = "/api/**";
     private static final String ACTUATOR_HEALTH_PATTERN = "/actuator/health/**";
+    private static final String API_DOCS_PATTERN = "/v3/api-docs/**";
+    private static final String SWAGGER_UI_PATTERN = "/swagger-ui/**";
+    private static final String SWAGGER_UI_HTML = "/swagger-ui.html";
     private static final String LOGOUT_PATH = "/logout";
     private static final String LOGIN_PATH = "/oauth2/authorization/keycloak";
     private static final String CALLBACK_PATH = "/oauth2/callback";
@@ -81,6 +93,24 @@ public class KeycloakSecurityConfig {
                                            SimpleUrlAuthenticationSuccessHandler oauth2SuccessHandler) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
+                // Headers de seguridad explícitos (change harden-security-headers, spec
+                // backend-api-security): el conjunto que antes dependía implícitamente de
+                // los defaults de Spring Security se fija aquí y se verifica en
+                // KeycloakSecurityConfigTest. Content-Security-Policy se omite a
+                // propósito: la API responde JSON y redirecciones y la UI es una SPA
+                // separada; una CSP global rompería la documentación pública de Swagger
+                // UI (design D3). HSTS solo se emite sobre HTTPS (SecureRequestMatcher):
+                // el despliegue actual es HTTP; si se añade terminación TLS, revisitar
+                // forward-headers y la cookie de sesión (design D2).
+                .headers(headers -> headers
+                        .contentTypeOptions(Customizer.withDefaults())
+                        .xssProtection(Customizer.withDefaults())
+                        .cacheControl(Customizer.withDefaults())
+                        .httpStrictTransportSecurity(Customizer.withDefaults())
+                        .frameOptions(frameOptions -> frameOptions.deny())
+                        .referrerPolicy(referrerPolicy -> referrerPolicy.policy(ReferrerPolicy.NO_REFERRER))
+                        .permissionsPolicy(permissionsPolicy -> permissionsPolicy
+                                .policy("camera=(), microphone=(), geolocation=()")))
                 .csrf(csrf -> csrf.ignoringRequestMatchers(
                         PathPatternRequestMatcher.pathPattern(API_PATTERN),
                         // /logout fuera de CSRF: SameSite=Lax impide que un formulario
@@ -92,6 +122,14 @@ public class KeycloakSecurityConfig {
                         // /actuator/health a secas; el resto de Actuator ni está expuesto
                         // (management.endpoints.web.exposure.include=health).
                         .requestMatchers(PathPatternRequestMatcher.pathPattern(ACTUATOR_HEALTH_PATTERN))
+                        .permitAll()
+                        // Documentación OpenAPI pública (change add-openapi-and-problem-detail):
+                        // el contrato de la API se puede consultar sin sesión, igual que el
+                        // health check; la API misma (/api/**) sigue autenticada.
+                        .requestMatchers(
+                                PathPatternRequestMatcher.pathPattern(API_DOCS_PATTERN),
+                                PathPatternRequestMatcher.pathPattern(SWAGGER_UI_PATTERN),
+                                PathPatternRequestMatcher.pathPattern(SWAGGER_UI_HTML))
                         .permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2

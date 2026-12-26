@@ -15,8 +15,10 @@ import com.raids.pkmn.gym.domain.exception.InvalidGymException;
 /**
  * Entidad JPA de un gimnasio de Pokémon GO (change migrate-gyms-to-postgres).
  *
- * El identificador UUID lo asigna la migración Flyway de seed (valores fijos y
- * estables); la aplicación no escribe en la base de datos.
+ * Los gimnasios precargados obtienen su identificador UUID de la migración
+ * Flyway de seed (valores fijos y estables) y nacen {@code ACTIVO}; los
+ * gimnasios creados por usuarios reciben un UUID aleatorio y entran como
+ * {@code PENDIENTE} hasta su moderación (change gym-moderation-backend).
  */
 @Entity
 @Table(name = "gym")

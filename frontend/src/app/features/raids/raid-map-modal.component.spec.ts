@@ -1,3 +1,4 @@
+import { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -36,10 +37,10 @@ describe('RaidMapModalComponent', () => {
     createdBy: 'ana',
   };
 
-  let closeSpy: jasmine.Spy;
+  let closeSpy: Mock;
 
   function createComponent(data: Raid = raid) {
-    closeSpy = jasmine.createSpy('close');
+    closeSpy = vi.fn();
     TestBed.configureTestingModule({
       imports: [RaidMapModalComponent],
       providers: [

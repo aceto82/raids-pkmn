@@ -31,7 +31,7 @@ describe('AdminGymsComponent', () => {
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
-        { provide: MatSnackBar, useValue: { open: jasmine.createSpy('open') } },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
       ],
     });
     fixture = TestBed.createComponent(AdminGymsComponent);
@@ -53,9 +53,23 @@ describe('AdminGymsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('PENDIENTE');
   });
 
+  it('muestra el estado de error cuando la petición falla', async () => {
+    httpMock.expectOne(`${environment.backendUrl}/api/v1/gyms/admin`).flush(null, {
+      status: 500,
+      statusText: 'Server Error',
+    });
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('No se pudo cargar la lista de gimnasios.');
+    // No cae en el estado vacío: el fallo no se confunde con ausencia de datos.
+    expect(text).not.toContain('No hay gimnasios con este estado.');
+  });
+
   it('aprueba un gimnasio cambiando su estado a ACTIVO', async () => {
     httpMock.expectOne(`${environment.backendUrl}/api/v1/gyms/admin`).flush([]);
-    spyOn(gymsService, 'changeStatus').and.returnValue(of({ ...gym, status: 'ACTIVO' }));
+    vi.spyOn(gymsService, 'changeStatus').mockReturnValue(of({ ...gym, status: 'ACTIVO' }));
     const pending = fixture.componentInstance.changeStatus(gym, 'ACTIVO');
     await pending;
     fixture.detectChanges();

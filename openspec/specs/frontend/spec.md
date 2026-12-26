@@ -775,6 +775,19 @@ El formulario de gimnasio SHALL permitir elegir la ubicación haciendo clic en u
 - **WHEN** el usuario edita la latitud o la longitud en los campos numéricos
 - **THEN** el mapa reubica el marcador en la coordenada indicada
 
+### Requirement: Liberar el mapa al salir del formulario de gimnasio
+El mapa interactivo del formulario de gimnasio SHALL liberar sus recursos al
+dejarse de usar, y no SHALL inicializarse si la salida ocurre mientras el mapa
+aún se está cargando.
+
+#### Scenario: Salir del formulario con el mapa ya cargado
+- **WHEN** el usuario cierra o navega fuera del formulario con el mapa ya inicializado
+- **THEN** el mapa y sus listeners se liberan y no queda ningún mapa activo
+
+#### Scenario: Salir del formulario mientras el mapa se carga
+- **WHEN** el usuario cierra o navega fuera del formulario antes de que el mapa termine de cargarse
+- **THEN** no se inicializa ningún mapa sobre el contenedor abandonado
+
 #### Scenario: Dirección y ciudad desde la coordenada
 - **WHEN** el usuario fija la ubicación en el mapa y el servicio de geocodificación inversa encuentra una dirección
 - **THEN** el formulario rellena automáticamente la dirección y la ciudad, manteniéndolas editables
@@ -793,6 +806,10 @@ El frontend SHALL mostrar los gimnasios creados por el usuario autenticado indic
 #### Scenario: Mis gimnasios vacío
 - **WHEN** un usuario autenticado que no ha creado ningún gimnasio abre la vista de sus gimnasios
 - **THEN** el frontend muestra un estado vacío sin errores
+
+#### Scenario: Fallo al cargar mis gimnasios
+- **WHEN** la petición de gimnasios del usuario falla
+- **THEN** el frontend muestra un estado de error distinguible del estado vacío, sin mostrar la lista vacía como si no hubiera gimnasios
 
 ### Requirement: Panel de administración de gimnasios
 El frontend SHALL ofrecer, solo a usuarios con rol `admin`, un panel para listar todos los gimnasios filtrando por estado, aprobarlos, inactivarlos o reactivarlos, y editar sus campos.
@@ -816,6 +833,10 @@ El frontend SHALL ofrecer, solo a usuarios con rol `admin`, un panel para listar
 #### Scenario: Usuario sin rol admin no accede al panel
 - **WHEN** un usuario autenticado sin rol `admin` intenta abrir el panel de administración
 - **THEN** el frontend no muestra el panel y lo redirige fuera de la ruta de administración
+
+#### Scenario: Fallo al cargar la lista del panel
+- **WHEN** la petición de gimnasios del panel falla
+- **THEN** el frontend muestra un estado de error distinguible del estado vacío, sin mostrar la lista vacía como si no hubiera gimnasios con el filtro aplicado
 
 ### Requirement: Identidad y rol del usuario en el frontend
 El frontend SHALL conocer la identidad y los roles del usuario autenticado para mostrar solo las acciones que le corresponden.
@@ -879,3 +900,49 @@ el nombre de ese gimnasio.
 #### Scenario: Sin resultados dentro del radio
 - **WHEN** el filtro de cercanía está activo y la página no contiene gimnasios
 - **THEN** el mapa, si está visible, muestra únicamente la ubicación del usuario
+
+### Requirement: Liberar el mapa de cercanía al salir de la lista de gimnasios
+El mapa de cercanía SHALL liberar sus recursos al destruirse y no SHALL
+inicializarse si la destrucción ocurre mientras el mapa aún se está cargando.
+
+#### Scenario: Desactivar el filtro de cercanía con el mapa ya cargado
+- **WHEN** el usuario desactiva «Cerca de mí» con el mapa de cercanía ya inicializado
+- **THEN** el mapa y sus marcadores se liberan y no queda ningún mapa activo
+
+#### Scenario: Desactivar el filtro mientras el mapa de cercanía se carga
+- **WHEN** el usuario desactiva «Cerca de mí» antes de que el mapa de cercanía termine de cargarse
+- **THEN** no se inicializa ningún mapa sobre el contenedor abandonado
+
+### Requirement: Limpieza al destruir de las peticiones de la lista de raids
+
+El sistema SHALL cancelar las peticiones de confirmación y de borrado en vuelo
+cuando el usuario abandona la lista de raids antes de que se resuelvan, sin
+actualizar el store ni mostrar notificaciones después de la destrucción del
+componente.
+
+#### Scenario: Confirmación en vuelo al abandonar la lista
+
+- **WHEN** el usuario confirma o quita la asistencia de una raid y navega a otra
+  pantalla antes de que el servidor responda
+- **THEN** el sistema descarta la respuesta sin actualizar la lista ni mostrar
+  ninguna notificación después de la destrucción del componente
+
+#### Scenario: Borrado en vuelo al abandonar la lista
+
+- **WHEN** el usuario elimina una raid y navega a otra pantalla antes de que el
+  servidor responda
+- **THEN** el sistema descarta la respuesta sin restaurar ni actualizar la lista
+  ni mostrar ninguna notificación después de la destrucción del componente
+
+### Requirement: Protección del borrado contra el doble clic
+
+El sistema SHALL ignorar los clics adicionales sobre el control de eliminar
+mientras un borrado de esa raid ya está en vuelo, de modo que se envíe una sola
+petición de borrado por raid.
+
+#### Scenario: Doble clic sobre el control de eliminar
+
+- **WHEN** el usuario hace clic dos veces sobre el control de eliminar de una
+  raid antes de que el servidor responda
+- **THEN** el sistema envía una única petición de borrado y muestra como máximo
+  una notificación de resultado

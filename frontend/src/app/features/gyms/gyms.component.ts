@@ -25,6 +25,8 @@ import { GymsService } from '@features/gyms/gyms.service';
 import { GymSelectionService } from '@features/gyms/gym-selection.service';
 import { GymsListStore } from '@features/gyms/gyms-list.store';
 import { LocationStore, RADIUS_OPTIONS_KM } from '@core/geolocation/location.store';
+import { PAGE_SIZE } from '@core/http/list-params';
+import { deriveCities } from '@core/http/cities-resource';
 import type { NearbyFilter } from '@core/geolocation/geolocation.service';
 import { GymCardComponent } from './gym-card/gym-card.component';
 import { NearbyGymsMapComponent } from './nearby-gyms-map/nearby-gyms-map.component';
@@ -110,9 +112,6 @@ export class GymsComponent {
     }
   }
 
-  /** Registros por página por defecto del listado (change paginate-gyms-list). */
-  private static readonly PAGE_SIZE = 8;
-
   /** Retardo del debounce de búsqueda antes de consultar el servidor (ms). */
   private static readonly SEARCH_DEBOUNCE_MS = 300;
 
@@ -146,39 +145,14 @@ export class GymsComponent {
 
   /**
    * El toggle queda deshabilitado cuando la geolocalización no está disponible
-   * o el permiso fue denegado (requisitos "Permiso denegado" y "Geolocalización
-   * no disponible"); el resto del listado sigue funcionando.
+   * o el permiso fue denegado; el aviso y el filtro de cercanía que viaja en la
+   * petición viven en `LocationStore` (change deduplicate-raids-gyms-listings:
+   * antes estaban duplicados con el listado de raids).
    */
-  readonly nearbyBlocked = computed(
-    () => !this.location.available() || this.location.permission() === 'denied',
-  );
+  readonly nearbyBlocked = this.location.nearbyBlocked;
 
   /** Aviso mostrado cuando el filtro de cercanía no puede usarse; `null` si no aplica. */
-  readonly nearbyWarning = computed<string | null>(() => {
-    if (!this.location.available()) {
-      return 'La geolocalización no está disponible en este contexto.';
-    }
-    if (this.location.permission() === 'denied') {
-      return 'No pudimos obtener tu ubicación. Revisa los permisos de ubicación del navegador para usar «Cerca de mí».';
-    }
-    return null;
-  });
-
-  /**
-   * Filtro de cercanía que viaja en la petición: `null` si el filtro no está
-   * activo o aún no hay posición.
-   */
-  private currentNearby(): NearbyFilter | null {
-    const position = this.location.position();
-    if (!this.location.enabled() || position === null) {
-      return null;
-    }
-    return {
-      lat: position.latitude,
-      lng: position.longitude,
-      radiusKm: this.location.radiusKm(),
-    };
-  }
+  readonly nearbyWarning = this.location.nearbyWarning;
 
   /**
    * Consulta que dispara el fetch. `null` mientras se restaura la vista conservada:
@@ -188,13 +162,13 @@ export class GymsComponent {
    * guardarse sin él y el toggle mostraría un estado inconsistente.
    */
   private readonly query = signal<GymsQuery | null>(
-    this.store.hasCache() && this.currentNearby() === null
+    this.store.hasCache() && this.location.currentNearby() === null
       ? null
       : {
           search: this.store.search(),
           city: this.store.city(),
           page: this.store.page(),
-          nearby: this.currentNearby(),
+          nearby: this.location.currentNearby(),
         },
   );
 
@@ -213,24 +187,25 @@ export class GymsComponent {
     }
     return this.gymsService.listGymsRequest(
       query.page,
-      GymsComponent.PAGE_SIZE,
+      PAGE_SIZE,
       query.search.trim() || undefined,
       query.city || undefined,
       query.nearby ?? undefined,
     );
   });
 
-  /** Ciudades del catálogo para el selector de filtro (change add-city-catalog-and-filters). */
+  /**
+   * Ciudades del catálogo para el selector de filtro (change
+   * add-city-catalog-and-filters). El guard de error compartido vive en
+   * `deriveCities` (change deduplicate-raids-gyms-listings: antes duplicado
+   * con el listado de raids).
+   */
   private readonly citiesResource = httpResource<string[]>(() =>
     this.gymsService.listCitiesRequest(),
   );
 
-  // En error, `value()` lanzaría: se devuelve vacío y `citiesError` avisa.
-  readonly cities = computed<string[]>(() =>
-    this.citiesResource.status() === 'error' ? [] : (this.citiesResource.value() ?? []),
-  );
-
-  readonly citiesError = computed(() => this.citiesResource.status() === 'error');
+  readonly cities = deriveCities(this.citiesResource).cities;
+  readonly citiesError = deriveCities(this.citiesResource).citiesError;
 
   /** Listado paginado; se cancela solo al destruir el componente. */
   private readonly listResource = httpResource<GymPageResponse>(() => this.listRequest());
@@ -266,7 +241,7 @@ export class GymsComponent {
           search: term,
           city: this.store.city(),
           page: 0,
-          nearby: this.currentNearby(),
+          nearby: this.location.currentNearby(),
         }),
       );
 
@@ -312,7 +287,7 @@ export class GymsComponent {
       search: this.store.search(),
       city: this.store.city(),
       page,
-      nearby: this.currentNearby(),
+      nearby: this.location.currentNearby(),
     });
   }
 
@@ -326,7 +301,7 @@ export class GymsComponent {
       search: this.store.search(),
       city,
       page: 0,
-      nearby: this.currentNearby(),
+      nearby: this.location.currentNearby(),
     });
   }
 
@@ -351,7 +326,7 @@ export class GymsComponent {
         search: this.store.search(),
         city: '',
         page: 0,
-        nearby: this.currentNearby(),
+        nearby: this.location.currentNearby(),
       });
       return true;
     }
@@ -383,7 +358,7 @@ export class GymsComponent {
       search: this.store.search(),
       city: this.store.city(),
       page: 0,
-      nearby: this.currentNearby(),
+      nearby: this.location.currentNearby(),
     });
   }
 

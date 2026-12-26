@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnDestroy,
   OnInit,
   computed,
@@ -8,7 +9,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Subscription, fromEvent } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { fromEvent } from 'rxjs';
 import { httpResource } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -21,7 +23,8 @@ import { RaidsService } from '@features/raids/raids.service';
 import { RaidRealtimeService } from '@core/realtime/raid-realtime.service';
 import { RaidListStore } from '@features/raids/raid-list.store';
 import { LocationStore, RADIUS_OPTIONS_KM } from '@core/geolocation/location.store';
-import type { NearbyFilter } from '@core/geolocation/geolocation.service';
+import { PAGE_SIZE } from '@core/http/list-params';
+import { deriveCities } from '@core/http/cities-resource';
 import { haversineKm } from '@shared/utils/geo-distance';
 import { RaidMapModalComponent, RaidMapModalData } from './raid-map-modal.component';
 import { RaidCardComponent } from './raid-card/raid-card.component';
@@ -33,12 +36,6 @@ import { PagerComponent } from '@shared/ui/pager/pager.component';
  * hora y la expiración no genera evento SSE (change add-raid-persistence-and-realtime).
  */
 const REFRESH_INTERVAL_MS = 60_000;
-
-/**
- * Tamaño de página del listado de raids en servidor (consistente con el de
- * gimnasios; change unify-naming-and-harden-raids).
- */
-const PAGE_SIZE = 8;
 
 /**
  * Pantalla de raids convocadas (change add-raid-persistence-and-realtime):
@@ -75,6 +72,7 @@ export class RaidsComponent implements OnInit, OnDestroy {
   private readonly raidListStore = inject(RaidListStore);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Fuente de verdad del render (decisión D4 de migrate-async-state-to-resource):
@@ -88,17 +86,17 @@ export class RaidsComponent implements OnInit, OnDestroy {
   readonly city = signal('');
   readonly totalPages = signal(0);
 
-  /** Ciudades del catálogo para el selector de filtro (change add-city-catalog-and-filters). */
+  /**
+   * Ciudades del catálogo para el selector de filtro (change
+   * add-city-catalog-and-filters). El guard de error compartido vive en
+   * `deriveCities` (change deduplicate-raids-gyms-listings: antes duplicado
+   * con el listado de gimnasios).
+   */
   private readonly citiesResource = httpResource<string[]>(() =>
     this.raidsService.listCitiesRequest(),
   );
-
-  // En error, `value()` lanzaría: se devuelve vacío y `citiesError` avisa.
-  readonly cities = computed<string[]>(() =>
-    this.citiesResource.status() === 'error' ? [] : (this.citiesResource.value() ?? []),
-  );
-
-  readonly citiesError = computed(() => this.citiesResource.status() === 'error');
+  readonly cities = deriveCities(this.citiesResource).cities;
+  readonly citiesError = deriveCities(this.citiesResource).citiesError;
 
   /**
    * Estado de ubicación compartido con el listado de gimnasios (change
@@ -116,39 +114,14 @@ export class RaidsComponent implements OnInit, OnDestroy {
 
   /**
    * El toggle queda deshabilitado cuando la geolocalización no está disponible
-   * o el permiso fue denegado (requisitos "Permiso denegado" y "Geolocalización
-   * no disponible"); el resto del listado sigue funcionando.
+   * o el permiso fue denegado; el aviso y el filtro de cercanía que viaja en la
+   * petición viven en `LocationStore` (change deduplicate-raids-gyms-listings:
+   * antes estaban duplicados con el listado de gimnasios).
    */
-  readonly nearbyBlocked = computed(
-    () => !this.location.available() || this.location.permission() === 'denied',
-  );
+  readonly nearbyBlocked = this.location.nearbyBlocked;
 
   /** Aviso mostrado cuando el filtro de cercanía no puede usarse; `null` si no aplica. */
-  readonly nearbyWarning = computed<string | null>(() => {
-    if (!this.location.available()) {
-      return 'La geolocalización no está disponible en este contexto.';
-    }
-    if (this.location.permission() === 'denied') {
-      return 'No pudimos obtener tu ubicación. Revisa los permisos de ubicación del navegador para usar «Cerca de mí».';
-    }
-    return null;
-  });
-
-  /**
-   * Filtro de cercanía que viaja en la petición: `null` si el filtro no está
-   * activo o aún no hay posición.
-   */
-  private currentNearby(): NearbyFilter | null {
-    const position = this.location.position();
-    if (!this.location.enabled() || position === null) {
-      return null;
-    }
-    return {
-      lat: position.latitude,
-      lng: position.longitude,
-      radiusKm: this.location.radiusKm(),
-    };
-  }
+  readonly nearbyWarning = this.location.nearbyWarning;
 
   /**
    * Petición del listado paginado: se rehace solo cuando cambian página, ciudad
@@ -161,7 +134,7 @@ export class RaidsComponent implements OnInit, OnDestroy {
       this.page(),
       PAGE_SIZE,
       this.city() || undefined,
-      this.currentNearby() ?? undefined,
+      this.location.currentNearby() ?? undefined,
     ),
   );
 
@@ -171,10 +144,11 @@ export class RaidsComponent implements OnInit, OnDestroy {
 
   readonly error = computed(() => this.listResource.status() === 'error');
 
-  private readonly subscriptions = new Subscription();
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   /** Raids con una petición de confirmación en vuelo (evita dobles toggles). */
   private readonly pendingToggles = new Set<string>();
+  /** Raids con un borrado en vuelo (evita dobles clics sobre el control de eliminar). */
+  private readonly pendingDeletes = new Set<string>();
 
   constructor() {
     // El recurso solo aporta el fetch: la colección del store manda en el template.
@@ -192,19 +166,25 @@ export class RaidsComponent implements OnInit, OnDestroy {
     // El store es root: se vacía al montar para que la pantalla arranque con
     // estado de carga como antes (design D3).
     this.raidListStore.reset();
-    this.subscriptions.add(this.realtime.events.subscribe((event) => this.onRealtimeEvent(event)));
-    this.subscriptions.add(this.realtime.resync.subscribe(() => this.reload()));
+    // takeUntilDestroyed cancela las suscripciones al destruir el componente:
+    // ningún evento ni refresco sobrevive a la navegación (requisito de la
+    // spec `frontend`, cambio fix-raids-subscriptions-take-until-destroyed).
+    this.realtime.events
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => this.onRealtimeEvent(event));
+    this.realtime.resync.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.reload());
     // Refresco ligero: la expiración de las raids no genera eventos SSE.
     this.startRefreshTimer();
     // El sondeo se pausa con la pestaña oculta y se resincroniza al volver
     // (change harden-frontend-open-findings, design D1).
-    this.subscriptions.add(
-      fromEvent(document, 'visibilitychange').subscribe(() => this.onVisibilityChange()),
-    );
+    fromEvent(document, 'visibilitychange')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.onVisibilityChange());
   }
 
   ngOnDestroy(): void {
-    this.subscriptions.unsubscribe();
+    // Las suscripciones se cancelan con takeUntilDestroyed; solo el temporizador
+    // necesita limpieza manual.
     if (this.refreshTimer !== null) {
       clearInterval(this.refreshTimer);
       this.refreshTimer = null;
@@ -367,7 +347,10 @@ export class RaidsComponent implements OnInit, OnDestroy {
       ? this.raidsService.unconfirmAttendance(raid.id)
       : this.raidsService.confirmAttendance(raid.id);
 
-    request.subscribe({
+    // takeUntilDestroyed: si el componente se destruye con la petición en vuelo,
+    // ningún handler muta el store ni abre el snackbar (requisito de la spec
+    // `frontend`, cambio fix-raids-subscriptions-take-until-destroyed).
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (updated) => {
         this.raidListStore.upsertRaid(updated);
       },
@@ -386,17 +369,31 @@ export class RaidsComponent implements OnInit, OnDestroy {
    */
   deleteRaid(raid: Raid, event: Event): void {
     event.stopPropagation();
+    // Guard de reentrada: un segundo clic sobre el control de eliminar mientras
+    // el borrado está en vuelo no envía otra petición ni toma un snapshot de una
+    // lista ya desactualizada (design D2).
+    if (this.pendingDeletes.has(raid.id)) {
+      return;
+    }
+    this.pendingDeletes.add(raid.id);
     // Snapshot de la lista completa: la restauración devuelve el orden original
     // (design D5; re-insertar la entidad sola con upsert la dejaría al final).
     const previous = this.raidListStore.entities();
     this.raidListStore.removeRaid(raid.id);
-    this.raidsService.deleteRaid(raid.id).subscribe({
-      next: () => this.snackBar.open('Raid eliminada', 'Cerrar', { duration: 4000 }),
-      error: () => {
-        this.raidListStore.setCollection(previous);
-        this.snackBar.open('No se pudo eliminar la raid', 'Cerrar', { duration: 4000 });
-      },
-    });
+    // takeUntilDestroyed: si el componente se destruye con la petición en vuelo,
+    // ningún handler restaura la lista ni abre el snackbar (requisito de la spec
+    // `frontend`, cambio fix-raids-subscriptions-take-until-destroyed).
+    this.raidsService
+      .deleteRaid(raid.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.snackBar.open('Raid eliminada', 'Cerrar', { duration: 4000 }),
+        error: () => {
+          this.raidListStore.setCollection(previous);
+          this.snackBar.open('No se pudo eliminar la raid', 'Cerrar', { duration: 4000 });
+        },
+        complete: () => this.pendingDeletes.delete(raid.id),
+      });
   }
 
   /** Abre el modal con el mapa del gimnasio de la raid. */

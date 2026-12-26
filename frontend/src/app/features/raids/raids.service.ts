@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams, HttpResourceRequest } from '@angular/common/http';
+import { HttpClient, HttpResourceRequest } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '@env/environment';
 import type { NearbyFilter } from '@core/geolocation/geolocation.service';
+import { buildListParams } from '@core/http/list-params';
 import type { Raid, RaidCreateRequest } from '@features/raids/models/raid';
 
 /**
@@ -28,16 +29,10 @@ export class RaidsService {
     city?: string,
     nearby?: NearbyFilter,
   ): HttpResourceRequest {
-    let params = new HttpParams().set('page', page).set('size', size);
-    if (nearby) {
-      params = params
-        .set('lat', nearby.lat)
-        .set('lng', nearby.lng)
-        .set('radiusKm', nearby.radiusKm);
-    } else if (city) {
-      params = params.set('city', city);
-    }
-    return { url: `${this.baseUrl}/api/v1/raids`, params };
+    return {
+      url: `${this.baseUrl}/api/v1/raids`,
+      params: buildListParams({ page, size, city, nearby }),
+    };
   }
 
   /**

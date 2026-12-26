@@ -83,30 +83,10 @@
           "defaultConfiguration": "development"
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "tsconfig.spec.json",
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "public"
-              },
-              {
-                "glob": "**/*.svg",
-                "input": "src/assets",
-                "output": "assets"
-              }
-            ],
-            "styles": [
-              "src/styles/theme.scss",
-              "src/styles.css",
-              "node_modules/@fontsource/inter/400.css",
-              "node_modules/@fontsource/inter/500.css",
-              "node_modules/@fontsource/inter/600.css",
-              "node_modules/@fontsource/inter/700.css",
-              "node_modules/@fontsource/material-symbols-outlined/400.css"
-            ],
-            "scripts": []
+            "setupFiles": ["src/test-setup.ts"]
           }
         },
         "lint": {

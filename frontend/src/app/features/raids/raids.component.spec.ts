@@ -1,3 +1,4 @@
+import { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
@@ -10,6 +11,7 @@ import { RaidsComponent } from './raids.component';
 import { RaidMapModalComponent } from './raid-map-modal.component';
 import { RaidsService } from '@features/raids/raids.service';
 import { RaidRealtimeService } from '@core/realtime/raid-realtime.service';
+import { RaidListStore } from '@features/raids/raid-list.store';
 import { LocationStore } from '@core/geolocation/location.store';
 import {
   GeolocationService,
@@ -72,14 +74,14 @@ describe('RaidsComponent', () => {
       nearby?: NearbyFilter,
     ) => { url: string; params: Record<string, string | number> };
     listCitiesRequest: () => { url: string };
-    confirmAttendance: jasmine.Spy;
-    unconfirmAttendance: jasmine.Spy;
-    deleteRaid: jasmine.Spy;
+    confirmAttendance: Mock;
+    unconfirmAttendance: Mock;
+    deleteRaid: Mock;
   };
   let events: Subject<RaidRealtimeEvent>;
   let resync: Subject<void>;
-  let dialogOpen: jasmine.Spy;
-  let snackBarOpen: jasmine.Spy;
+  let dialogOpen: Mock;
+  let snackBarOpen: Mock;
   let httpMock: HttpTestingController;
   let fixture: ComponentFixture<RaidsComponent>;
   let geolocation: GeolocationServiceStub;
@@ -145,16 +147,16 @@ describe('RaidsComponent', () => {
         return { url: '/api/v1/raids', params };
       },
       listCitiesRequest: () => ({ url: '/api/v1/gyms/cities' }),
-      confirmAttendance: jasmine
-        .createSpy('confirmAttendance')
-        .and.returnValue(of({ ...raid, confirmedCount: 3, confirmedByMe: true })),
-      unconfirmAttendance: jasmine
-        .createSpy('unconfirmAttendance')
-        .and.returnValue(of({ ...raid, confirmedCount: 2, confirmedByMe: false })),
-      deleteRaid: jasmine.createSpy('deleteRaid').and.returnValue(of(undefined)),
+      confirmAttendance: vi
+        .fn()
+        .mockReturnValue(of({ ...raid, confirmedCount: 3, confirmedByMe: true })),
+      unconfirmAttendance: vi
+        .fn()
+        .mockReturnValue(of({ ...raid, confirmedCount: 2, confirmedByMe: false })),
+      deleteRaid: vi.fn().mockReturnValue(of(undefined)),
     };
-    dialogOpen = jasmine.createSpy('open');
-    snackBarOpen = jasmine.createSpy('open');
+    dialogOpen = vi.fn();
+    snackBarOpen = vi.fn();
     TestBed.configureTestingModule({
       imports: [RaidsComponent],
       providers: [
@@ -222,7 +224,7 @@ describe('RaidsComponent', () => {
   });
 
   it('restaura la raid y avisa si eliminar falla', async () => {
-    raidsServiceMock.deleteRaid.and.returnValue(throwError(() => ({ status: 500 })));
+    raidsServiceMock.deleteRaid.mockReturnValue(throwError(() => ({ status: 500 })));
     await create([{ ...raid, canDelete: true }]);
 
     const button = fixture.nativeElement.querySelector('.delete-button') as HTMLButtonElement;
@@ -297,14 +299,14 @@ describe('RaidsComponent', () => {
   });
 
   it('pausa el sondeo con la pestaña oculta y resincroniza al volver', async () => {
-    const clearIntervalSpy = spyOn(window, 'clearInterval');
+    const clearIntervalSpy = vi.spyOn(window, 'clearInterval');
     // `document.hidden` se redefine con un getter controlado por el test y se
     // elimina al final para restaurar el getter original del prototype.
     let hidden = false;
     Object.defineProperty(document, 'hidden', { get: () => hidden, configurable: true });
     try {
       await create();
-      clearIntervalSpy.calls.reset();
+      clearIntervalSpy.mockClear();
 
       // Pestaña oculta: el sondeo de respaldo queda pausado (se limpia el temporizador).
       hidden = true;
@@ -359,7 +361,7 @@ describe('RaidsComponent', () => {
   });
 
   it('confirmar asistencia incrementa el conteo y el botón pasa a quitar', async () => {
-    raidsServiceMock.confirmAttendance.and.returnValue(
+    raidsServiceMock.confirmAttendance.mockReturnValue(
       of({ ...raid, confirmedCount: 3, confirmedByMe: true }),
     );
     await create();
@@ -379,7 +381,7 @@ describe('RaidsComponent', () => {
   });
 
   it('quitar confirmación decrementa el conteo y el botón vuelve a confirmar', async () => {
-    raidsServiceMock.unconfirmAttendance.and.returnValue(
+    raidsServiceMock.unconfirmAttendance.mockReturnValue(
       of({ ...raid, confirmedCount: 2, confirmedByMe: false }),
     );
     await create([{ ...raid, confirmedCount: 3, confirmedByMe: true }]);
@@ -399,7 +401,7 @@ describe('RaidsComponent', () => {
   });
 
   it('revierte la confirmación optimista y avisa si el servidor falla', async () => {
-    raidsServiceMock.confirmAttendance.and.returnValue(throwError(() => ({ status: 500 })));
+    raidsServiceMock.confirmAttendance.mockReturnValue(throwError(() => ({ status: 500 })));
     await create();
 
     (fixture.nativeElement.querySelector('.confirm-button') as HTMLButtonElement).click();
@@ -424,8 +426,59 @@ describe('RaidsComponent', () => {
     expect(dialogOpen).not.toHaveBeenCalled();
   });
 
+  it('descarta la confirmación en vuelo al destruir el componente', async () => {
+    // La petición queda en vuelo (Subject pendiente) y resuelve después de la
+    // destrucción: si el handler sobreviviera, upsertRaid pondría el conteo en 99.
+    const confirmSubject = new Subject<Raid>();
+    raidsServiceMock.confirmAttendance.mockReturnValue(confirmSubject.asObservable());
+    await create();
+
+    (fixture.nativeElement.querySelector('.confirm-button') as HTMLButtonElement).click();
+    fixture.destroy();
+
+    // La respuesta llega tras la destrucción del componente.
+    confirmSubject.next({ ...raid, confirmedCount: 99, confirmedByMe: true });
+    confirmSubject.complete();
+
+    expect(TestBed.inject(RaidListStore).entities()[0]?.confirmedCount).toBe(3);
+  });
+
+  it('descarta el borrado en vuelo al destruir el componente', async () => {
+    // La petición queda en vuelo y resuelve después de la destrucción: el next
+    // del borrado no debe abrir el snackbar sobre un componente destruido.
+    const deleteSubject = new Subject<void>();
+    raidsServiceMock.deleteRaid.mockReturnValue(deleteSubject.asObservable());
+    await create([{ ...raid, canDelete: true }]);
+
+    (fixture.nativeElement.querySelector('.delete-button') as HTMLButtonElement).click();
+    fixture.destroy();
+
+    deleteSubject.next();
+    deleteSubject.complete();
+
+    expect(snackBarOpen).not.toHaveBeenCalled();
+  });
+
+  it('ignora el segundo clic en eliminar mientras el borrado está en vuelo', async () => {
+    // El borrado queda en vuelo: un segundo clic no envía otra petición ni
+    // duplica la notificación de resultado.
+    const deleteSubject = new Subject<void>();
+    raidsServiceMock.deleteRaid.mockReturnValue(deleteSubject.asObservable());
+    await create([{ ...raid, canDelete: true }]);
+
+    const button = fixture.nativeElement.querySelector('.delete-button') as HTMLButtonElement;
+    button.click();
+    button.click();
+
+    expect(raidsServiceMock.deleteRaid).toHaveBeenCalledTimes(1);
+
+    deleteSubject.next();
+    deleteSubject.complete();
+    expect(snackBarOpen).toHaveBeenCalledTimes(1);
+  });
+
   it('limpia el temporizador de refresco al destruir el componente', async () => {
-    const clearIntervalSpy = spyOn(window, 'clearInterval');
+    const clearIntervalSpy = vi.spyOn(window, 'clearInterval');
     await create();
 
     fixture.destroy();
@@ -535,9 +588,10 @@ describe('RaidsComponent', () => {
 
     (fixture.nativeElement.querySelector('.raid-card') as HTMLElement).click();
 
-    expect(dialogOpen).toHaveBeenCalledOnceWith(
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    expect(dialogOpen).toHaveBeenCalledWith(
       RaidMapModalComponent,
-      jasmine.objectContaining({ data: { raid } }),
+      expect.objectContaining({ data: { raid } }),
     );
   });
 
@@ -549,16 +603,16 @@ describe('RaidsComponent', () => {
     const activated = await fixture.componentInstance.onNearbyToggle(true);
     await settle();
 
-    expect(activated).toBeTrue();
-    expect(fixture.componentInstance.nearbyActive()).toBeTrue();
+    expect(activated).toBeTruthy();
+    expect(fixture.componentInstance.nearbyActive()).toBeTruthy();
     expect(fixture.componentInstance.page()).toBe(0);
     const [request] = listRequests();
     expect(request.request.params.get('lat')).toBe('7.06');
     expect(request.request.params.get('lng')).toBe('-73.85');
     expect(request.request.params.get('radiusKm')).toBe('40');
-    expect(request.request.params.has('city')).toBeFalse();
+    expect(request.request.params.has('city')).toBeFalsy();
     const cityField = fixture.nativeElement.querySelector('#raid-city');
-    expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeTrue();
+    expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeTruthy();
     request.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
     await settle();
   });
@@ -606,12 +660,12 @@ describe('RaidsComponent', () => {
     const activated = await fixture.componentInstance.onNearbyToggle(true);
     await settle();
 
-    expect(activated).toBeFalse();
-    expect(fixture.componentInstance.nearbyActive()).toBeFalse();
+    expect(activated).toBeFalsy();
+    expect(fixture.componentInstance.nearbyActive()).toBeFalsy();
     expect(fixture.componentInstance.nearbyWarning()).toContain('No pudimos obtener tu ubicación');
     expect(fixture.nativeElement.querySelector('.nearby-warning')).not.toBeNull();
     const toggle = fixture.nativeElement.querySelector('#raid-nearby input') as HTMLInputElement;
-    expect(toggle.disabled).toBeTrue();
+    expect(toggle.disabled).toBeTruthy();
     // Sin petición con parámetros de ubicación: el listado sin filtro se mantiene.
     expect(listRequests().length).toBe(0);
     expect(fixture.componentInstance.raids().map((item) => item.id)).toEqual(['raid-1']);
@@ -619,19 +673,19 @@ describe('RaidsComponent', () => {
 
   it('cercanía: geolocalización no disponible deshabilita el control sin intentarlo', async () => {
     geolocation.supported = false;
-    const getPosition = spyOn(geolocation, 'getCurrentPosition').and.callThrough();
+    const getPosition = vi.spyOn(geolocation, 'getCurrentPosition');
 
     await create();
 
-    expect(fixture.componentInstance.nearbyBlocked()).toBeTrue();
+    expect(fixture.componentInstance.nearbyBlocked()).toBeTruthy();
     expect(fixture.componentInstance.nearbyWarning()).toBe(
       'La geolocalización no está disponible en este contexto.',
     );
     const toggle = fixture.nativeElement.querySelector('#raid-nearby input') as HTMLInputElement;
-    expect(toggle.disabled).toBeTrue();
+    expect(toggle.disabled).toBeTruthy();
 
     const activated = await fixture.componentInstance.onNearbyToggle(true);
-    expect(activated).toBeFalse();
+    expect(activated).toBeFalsy();
     expect(getPosition).not.toHaveBeenCalled();
   });
 
@@ -651,14 +705,14 @@ describe('RaidsComponent', () => {
     await fixture.componentInstance.onNearbyToggle(false);
     await settle();
 
-    expect(fixture.componentInstance.nearbyActive()).toBeFalse();
+    expect(fixture.componentInstance.nearbyActive()).toBeFalsy();
     expect(fixture.componentInstance.page()).toBe(0);
     const [request] = listRequests();
-    expect(request.request.params.has('lat')).toBeFalse();
-    expect(request.request.params.has('lng')).toBeFalse();
-    expect(request.request.params.has('radiusKm')).toBeFalse();
+    expect(request.request.params.has('lat')).toBeFalsy();
+    expect(request.request.params.has('lng')).toBeFalsy();
+    expect(request.request.params.has('radiusKm')).toBeFalsy();
     const cityField = fixture.nativeElement.querySelector('#raid-city');
-    expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeFalse();
+    expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeFalsy();
     request.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
     await settle();
   });

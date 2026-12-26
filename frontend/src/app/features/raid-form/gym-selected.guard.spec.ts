@@ -1,3 +1,4 @@
+import { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 
@@ -21,14 +22,14 @@ describe('gymSelectedGuard', () => {
   const state = {} as RouterStateSnapshot;
 
   let gymSelection: GymSelectionService;
-  let navigate: jasmine.Spy;
+  let navigate: Mock;
 
   /** Ejecuta el guard en el injection context del TestBed. */
   const runGuard = (): ReturnType<typeof gymSelectedGuard> =>
     TestBed.runInInjectionContext(() => gymSelectedGuard(route, state));
 
   beforeEach(() => {
-    navigate = jasmine.createSpy('navigate');
+    navigate = vi.fn();
     TestBed.configureTestingModule({
       providers: [{ provide: Router, useValue: { navigate } }],
     });
@@ -44,7 +45,7 @@ describe('gymSelectedGuard', () => {
   it('permite el acceso cuando hay un gimnasio seleccionado', () => {
     gymSelection.select(gym);
 
-    expect(runGuard()).toBeTrue();
+    expect(runGuard()).toBeTruthy();
     expect(navigate).not.toHaveBeenCalled();
   });
 });

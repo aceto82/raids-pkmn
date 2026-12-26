@@ -104,7 +104,7 @@ describe('RaidsService', () => {
     });
     const params = descriptor.params as HttpParams;
 
-    expect(params.has('city')).toBeFalse();
+    expect(params.has('city')).toBeFalsy();
     expect(params.get('page')).toBe('2');
     expect(params.get('radiusKm')).toBe('25');
   });
@@ -152,7 +152,7 @@ describe('RaidsService', () => {
     expect(req.request.method).toBe('POST');
     req.flush({ ...raid, confirmedCount: 4, confirmedByMe: true });
     expect(result?.confirmedCount).toBe(4);
-    expect(result?.confirmedByMe).toBeTrue();
+    expect(result?.confirmedByMe).toBeTruthy();
   });
 
   it('unconfirmAttendance hace DELETE a /api/v1/raids/{id}/confirm', () => {
@@ -163,7 +163,7 @@ describe('RaidsService', () => {
     expect(req.request.method).toBe('DELETE');
     req.flush({ ...raid, confirmedCount: 2, confirmedByMe: false });
     expect(result?.confirmedCount).toBe(2);
-    expect(result?.confirmedByMe).toBeFalse();
+    expect(result?.confirmedByMe).toBeFalsy();
   });
 
   it('deleteRaid hace DELETE a /api/v1/raids/{id}', () => {
@@ -173,6 +173,6 @@ describe('RaidsService', () => {
     const req = httpMock.expectOne(`${environment.backendUrl}/api/v1/raids/raid-1`);
     expect(req.request.method).toBe('DELETE');
     req.flush(null, { status: 204, statusText: 'No Content' });
-    expect(completed).toBeTrue();
+    expect(completed).toBeTruthy();
   });
 });

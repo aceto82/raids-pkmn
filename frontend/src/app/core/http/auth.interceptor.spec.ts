@@ -1,3 +1,4 @@
+import { Mock } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpRequest, HttpResponse, HttpErrorResponse, HttpHandlerFn } from '@angular/common/http';
@@ -7,12 +8,12 @@ import { authInterceptor } from './auth.interceptor';
 import { AuthNavigationService } from '@core/http/auth-navigation.service';
 
 describe('authInterceptor', () => {
-  let goToLogin: jasmine.Spy;
+  let goToLogin: Mock;
 
   beforeEach(() => {
     // El interceptor obtiene el servicio vía `inject()` (contexto de inyección),
     // así que el spy se provee por DI en lugar de sustituir una función de módulo.
-    goToLogin = jasmine.createSpy('goToLogin');
+    goToLogin = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         {
