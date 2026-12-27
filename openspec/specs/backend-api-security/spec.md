@@ -85,14 +85,14 @@ Tras completar con éxito el login OAuth 2.0 contra Keycloak, el sistema SHALL r
 - **THEN** el sistema redirige al origen del frontend por defecto; comportamiento existente de `HomeController`, intacto
 
 ### Requirement: Roles de realm de Keycloak en la sesión
-El sistema SHALL reconocer los roles de realm de Keycloak (`admin`, `user`) de la sesión autenticada y SHALL aplicarlos como autoridades de autorización. Un usuario sin rol `admin` SHALL actuar como usuario común.
+El sistema SHALL reconocer los roles de realm de Keycloak (`ROLE_ADMIN`, `ROLE_USER`) de la sesión autenticada y SHALL aplicarlos como autoridades de autorización usando el nombre del rol tal cual, sin añadir prefijos. Un usuario sin rol `ROLE_ADMIN` SHALL actuar como usuario común.
 
 #### Scenario: Sesión con rol admin
-- **WHEN** un usuario autenticado con el rol de realm `admin` realiza una petición a un endpoint restringido a administradores
+- **WHEN** un usuario autenticado con el rol de realm `ROLE_ADMIN` realiza una petición a un endpoint restringido a administradores
 - **THEN** el sistema SHALL aceptar la petición y procesarla
 
 #### Scenario: Sesión sin rol admin en endpoint de administrador
-- **WHEN** un usuario autenticado sin el rol de realm `admin` realiza una petición a un endpoint restringido a administradores
+- **WHEN** un usuario autenticado sin el rol de realm `ROLE_ADMIN` realiza una petición a un endpoint restringido a administradores
 - **THEN** el sistema SHALL responder con HTTP 403 Forbidden
 
 #### Scenario: Rol asignado fuera de la sesión
