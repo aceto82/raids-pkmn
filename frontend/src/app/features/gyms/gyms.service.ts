@@ -51,10 +51,42 @@ export class GymsService {
     return { url: `${this.baseUrl}/api/v1/gyms/mine` };
   }
 
-  /** Gimnasios con el estado dado (administración); sin estado, todos. */
-  adminGymsRequest(status?: GymStatus): HttpResourceRequest {
-    const params = status ? new HttpParams().set('status', status) : undefined;
+  /**
+   * Gimnasios paginados de la vista de administración, con los filtros opcionales
+   * combinables: estado (ausente = todos los estados), ciudad (coincidencia
+   * exacta) y búsqueda sobre nombre o dirección (change
+   * admin-gyms-filters-and-pagination). La respuesta es `GymPageResponse`.
+   */
+  adminGymsRequest(page = 0, size = PAGE_SIZE, filters: AdminGymFilters = {}): HttpResourceRequest {
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (filters.status) {
+      params = params.set('status', filters.status);
+    }
+    if (filters.city) {
+      params = params.set('city', filters.city);
+    }
+    if (filters.search) {
+      params = params.set('search', filters.search);
+    }
     return { url: `${this.baseUrl}/api/v1/gyms/admin`, params };
+  }
+
+  /**
+   * Gimnasio por su id en cualquier estado (vía de administración): lo usa el
+   * formulario de edición para precargarse, ya que el listado {@code /admin}
+   * está paginado y no trae el catálogo completo.
+   */
+  adminGymRequest(id: string): HttpResourceRequest {
+    return { url: `${this.baseUrl}/api/v1/gyms/admin/${id}` };
+  }
+
+  /**
+   * Ciudades distintas de todos los gimnasios, sin importar su estado,
+   * ordenadas alfabéticamente (vía de administración). A diferencia de
+   * `listCitiesRequest`, que solo cubre los `ACTIVO` del catálogo público.
+   */
+  adminCitiesRequest(): HttpResourceRequest {
+    return { url: `${this.baseUrl}/api/v1/gyms/admin/cities` };
   }
 
   /** Crea un gimnasio en estado PENDIENTE (cuota: 20 por día; 429 al excederla). */
@@ -71,6 +103,16 @@ export class GymsService {
   updateGym(id: string, request: GymWriteRequest): Observable<Gym> {
     return this.http.put<Gym>(`${this.baseUrl}/api/v1/gyms/${id}`, request);
   }
+}
+
+/** Filtros opcionales del listado de gimnasios de la vista de administración. */
+export interface AdminGymFilters {
+  /** Estado de moderación; ausente, el listado incluye todos los estados. */
+  status?: GymStatus;
+  /** Ciudad con coincidencia exacta; ausente, sin filtro de ciudad. */
+  city?: string;
+  /** Término de búsqueda sobre nombre o dirección; ausente, sin búsqueda. */
+  search?: string;
 }
 
 /** Cuerpo de creación/edición de un gimnasio. */

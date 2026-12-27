@@ -48,6 +48,13 @@ public interface GymJpaRepository extends JpaRepository<Gym, UUID>, JpaSpecifica
     List<String> findCities(@Param("status") GymStatus status);
 
     /**
+     * Ciudades distintas de todos los gimnasios, sin importar su estado,
+     * ordenadas alfabéticamente (vía de administración).
+     */
+    @Query("select distinct g.city from Gym g order by g.city asc")
+    List<String> findAllCities();
+
+    /**
      * Identificadores de los gimnasios de una ciudad y estado dados (coincidencia exacta).
      */
     @Query("select g.id from Gym g where g.city = :city and g.status = :status")

@@ -97,13 +97,50 @@ describe('GymsService', () => {
     expect(service.myGymsRequest().url).toBe(`${environment.backendUrl}/api/v1/gyms/mine`);
   });
 
-  it('adminGymsRequest incluye el estado cuando se proporciona', () => {
-    const descriptor = service.adminGymsRequest('PENDIENTE');
+  it('adminGymsRequest incluye paginación por defecto y ningún filtro sin argumentos', () => {
+    const descriptor = service.adminGymsRequest();
+    const params = descriptor.params as HttpParams;
+
     expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/gyms/admin`);
+    expect(params.get('page')).toBe('0');
+    expect(params.get('size')).toBe('8');
+    expect(params.has('status')).toBeFalsy();
+    expect(params.has('city')).toBeFalsy();
+    expect(params.has('search')).toBeFalsy();
+  });
+
+  it('adminGymsRequest incluye el estado cuando se proporciona', () => {
+    const descriptor = service.adminGymsRequest(0, 8, { status: 'PENDIENTE' });
+
     expect((descriptor.params as HttpParams).get('status')).toBe('PENDIENTE');
   });
 
-  it('adminGymsRequest no incluye parámetros sin estado', () => {
-    expect(service.adminGymsRequest().params).toBeUndefined();
+  it('adminGymsRequest combina paginación, estado, ciudad y búsqueda', () => {
+    const descriptor = service.adminGymsRequest(2, 20, {
+      status: 'INACTIVO',
+      city: 'Bucaramanga',
+      search: 'norte',
+    });
+    const params = descriptor.params as HttpParams;
+
+    expect(params.get('page')).toBe('2');
+    expect(params.get('size')).toBe('20');
+    expect(params.get('status')).toBe('INACTIVO');
+    expect(params.get('city')).toBe('Bucaramanga');
+    expect(params.get('search')).toBe('norte');
+  });
+
+  it('adminGymRequest describe el GET /api/v1/gyms/admin/{id}', () => {
+    const descriptor = service.adminGymRequest('gym-1');
+
+    expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/gyms/admin/gym-1`);
+    expect(descriptor.params).toBeUndefined();
+  });
+
+  it('adminCitiesRequest describe el GET /api/v1/gyms/admin/cities', () => {
+    const descriptor = service.adminCitiesRequest();
+
+    expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/gyms/admin/cities`);
+    expect(descriptor.params).toBeUndefined();
   });
 });
