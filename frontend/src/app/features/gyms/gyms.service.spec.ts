@@ -93,8 +93,35 @@ describe('GymsService', () => {
     expect(params.get('radiusKm')).toBe('25');
   });
 
-  it('myGymsRequest describe el GET /api/v1/gyms/mine', () => {
-    expect(service.myGymsRequest().url).toBe(`${environment.backendUrl}/api/v1/gyms/mine`);
+  it('myGymsRequest describe el GET /api/v1/gyms/mine con paginación por defecto y ningún filtro', () => {
+    const descriptor = service.myGymsRequest();
+    const params = descriptor.params as HttpParams;
+
+    expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/gyms/mine`);
+    expect(params.get('page')).toBe('0');
+    expect(params.get('size')).toBe('8');
+    expect(params.has('search')).toBeFalsy();
+    expect(params.has('city')).toBeFalsy();
+  });
+
+  it('myGymsRequest incluye búsqueda y ciudad cuando se proporcionan', () => {
+    const descriptor = service.myGymsRequest(2, 20, {
+      city: 'Bucaramanga',
+      search: 'norte',
+    });
+    const params = descriptor.params as HttpParams;
+
+    expect(params.get('page')).toBe('2');
+    expect(params.get('size')).toBe('20');
+    expect(params.get('city')).toBe('Bucaramanga');
+    expect(params.get('search')).toBe('norte');
+  });
+
+  it('myCitiesRequest describe el GET /api/v1/gyms/mine/cities', () => {
+    const descriptor = service.myCitiesRequest();
+
+    expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/gyms/mine/cities`);
+    expect(descriptor.params).toBeUndefined();
   });
 
   it('adminGymsRequest incluye paginación por defecto y ningún filtro sin argumentos', () => {

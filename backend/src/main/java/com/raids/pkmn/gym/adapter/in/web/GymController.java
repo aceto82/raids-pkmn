@@ -108,11 +108,36 @@ public class GymController {
                 gymWriteService.create(toCommand(request), principal.getName())));
     }
 
-    /** Gimnasios creados por el usuario autenticado, en cualquier estado. */
+    /**
+     * Gimnasios creados por el usuario autenticado, en cualquier estado, con los
+     * filtros opcionales combinables mediante AND: {@code city} (coincidencia
+     * exacta) y {@code search} (coincidencia parcial sin distinguir mayúsculas
+     * sobre nombre y dirección). La paginación se valida igual que el listado
+     * público: {@code page} negativo o {@code size} menor que 1 responden 400 y
+     * un {@code size} mayor se recorta al tope. El orden es {@code createdAt}
+     * descendente con desempate por {@code id}.
+     */
     @GetMapping("/mine")
-    public List<GymResponse> myGyms(Principal principal) {
-        return gymReadService.findByCreatedBy(principal.getName()).stream()
-                .map(GymResponseAssembler::toResponse).toList();
+    public GymPageResponse myGyms(
+            @RequestParam(name = "city", required = false) String city,
+            @RequestParam(name = "search", required = false) String search,
+            @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
+            @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(1) int size,
+            Principal principal) {
+        return GymResponseAssembler.toPageResponse(gymReadService.searchMyGyms(
+                principal.getName(), city, search, page, Math.min(size, Pagination.MAX_PAGE_SIZE)));
+    }
+
+    /**
+     * Ciudades distintas de los gimnasios creados por el usuario autenticado,
+     * sin importar su estado, ordenadas alfabéticamente. A diferencia del
+     * catálogo público ({@code /cities}, solo {@code ACTIVO}) y del de
+     * administración ({@code /admin/cities}, todos los usuarios), cubre solo
+     * los gimnasios propios.
+     */
+    @GetMapping("/mine/cities")
+    public List<String> myCities(Principal principal) {
+        return gymReadService.listMyCities(principal.getName());
     }
 
     /**

@@ -34,6 +34,13 @@ public interface GymJpaRepository extends JpaRepository<Gym, UUID>, JpaSpecifica
     /** Gimnasios creados por el usuario dado, en cualquier estado. */
     List<Gym> findByCreatedBy(String createdBy);
 
+    /**
+     * Ciudades distintas de los gimnasios creados por {@code createdBy}, sin
+     * importar su estado, ordenadas alfabéticamente.
+     */
+    @Query("select distinct g.city from Gym g where g.createdBy = :createdBy order by g.city asc")
+    List<String> findCitiesByCreatedBy(@Param("createdBy") String createdBy);
+
     /** Gimnasios con el estado dado. */
     List<Gym> findAllByStatus(GymStatus status);
 

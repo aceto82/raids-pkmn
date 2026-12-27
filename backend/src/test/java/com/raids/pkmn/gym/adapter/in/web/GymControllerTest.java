@@ -191,7 +191,70 @@ class GymControllerTest {
 
         mockMvc.perform(get("/api/v1/gyms/mine").with(AUTHENTICATED))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.name=='Gym E2E')].status").value("PENDIENTE"));
+                .andExpect(jsonPath("$.content[?(@.name=='Gym E2E')].status").value("PENDIENTE"))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1));
+    }
+
+    @Test
+    void myGymsCombinesSearchAndCityFilters() throws Exception {
+        UUID created = seedGymForUser("test-user", "Gym Filtro", "Calle 99", "Bucaramanga");
+        try {
+            // El término con espacio se pasa por param (MockMvc no decodifica %20 en el string de la URL).
+            mockMvc.perform(get("/api/v1/gyms/mine").param("search", "gym filtro").param("city", "Bucaramanga")
+                            .with(AUTHENTICATED))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(1))
+                    .andExpect(jsonPath("$.content[0].name").value("Gym Filtro"));
+            mockMvc.perform(get("/api/v1/gyms/mine").param("city", "OtraCiudad").with(AUTHENTICATED))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(0));
+            mockMvc.perform(get("/api/v1/gyms/mine?search=noexiste").with(AUTHENTICATED))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(0));
+        } finally {
+            deleteGymsByIds(List.of(created));
+        }
+    }
+
+    @Test
+    void myGymsRejectsInvalidPagination() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms/mine?page=-1").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/gyms/mine?size=0").with(AUTHENTICATED))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void myGymsOnlyReturnsOwnGyms() throws Exception {
+        UUID created = seedGymForUser("test-user", "Gym Mio", "Calle 1", "Bucaramanga");
+        try {
+            mockMvc.perform(get("/api/v1/gyms/mine?search=Gym Mio").with(AUTHENTICATED))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(1));
+            mockMvc.perform(get("/api/v1/gyms/mine?search=Gym Mio")
+                            .with(SecurityMockMvcRequestPostProcessors.user("otro-usuario")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(0));
+        } finally {
+            deleteGymsByIds(List.of(created));
+        }
+    }
+
+    @Test
+    void myCitiesReturnsOwnCitiesAndRequiresAuthentication() throws Exception {
+        UUID created = seedGymForUser("test-user", "Gym Ciudades", "Calle 2", "Bucaramanga");
+        try {
+            mockMvc.perform(get("/api/v1/gyms/mine/cities").with(AUTHENTICATED))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$").isArray())
+                    .andExpect(jsonPath("$[?(@=='Bucaramanga')]").value("Bucaramanga"));
+        } finally {
+            deleteGymsByIds(List.of(created));
+        }
+        mockMvc.perform(get("/api/v1/gyms/mine/cities"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -352,6 +415,27 @@ class GymControllerTest {
     private void deleteGymsOf(List<String> usernames, List<UUID> seeded, List<UUID> created) {
         List<UUID> ids = new java.util.ArrayList<>(seeded);
         ids.addAll(created);
+        if (!ids.isEmpty()) {
+            String placeholders = String.join(",", ids.stream().map(id -> "?").toList());
+            jdbcTemplate.update("DELETE FROM gym WHERE id IN (" + placeholders + ")", ids.toArray());
+        }
+    }
+
+    /**
+     * Siembra un gimnasio {@code PENDIENTE} para {@code username} directamente
+     * por JDBC (sin pasar por la API, que exige la cuota diaria) y devuelve su id.
+     */
+    private UUID seedGymForUser(String username, String name, String address, String city) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO gym (id, name, address, city, latitude, longitude, status, "
+                        + "created_by, created_at) VALUES (?, ?, ?, ?, 7.1, -73.1, 'PENDIENTE', ?, ?)",
+                id, name, address, city, username, OffsetDateTime.now());
+        return id;
+    }
+
+    /** Borra los gimnasios con los ids dados. */
+    private void deleteGymsByIds(List<UUID> ids) {
         if (!ids.isEmpty()) {
             String placeholders = String.join(",", ids.stream().map(id -> "?").toList());
             jdbcTemplate.update("DELETE FROM gym WHERE id IN (" + placeholders + ")", ids.toArray());

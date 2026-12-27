@@ -75,10 +75,17 @@ public class GymReadService {
         return findById(id).orElseThrow(() -> new GymNotFoundException(id));
     }
 
-    /** Gimnasios creados por el usuario dado, en cualquier estado. */
-    public List<GymView> findByCreatedBy(String createdBy) {
-        return gymRepository.findByCreatedBy(createdBy).stream()
-                .map(GymReadService::toView).toList();
+    /**
+     * Gimnasios creados por el usuario dado, en cualquier estado, con los
+     * filtros opcionales combinables: ciudad exacta y búsqueda de texto sobre
+     * nombre y dirección. La paginación la aplica el puerto; aquí solo se
+     * traduce el dominio a views.
+     */
+    public Page<GymView> searchMyGyms(String createdBy, String city, String search, int page, int size) {
+        Page<Gym> result = gymRepository.searchMyGyms(createdBy, city, search, page, size);
+        return Page.of(
+                result.content().stream().map(GymReadService::toView).toList(),
+                result.page(), result.size(), result.totalElements(), result.totalPages());
     }
 
     /** Gimnasio por su UUID, en cualquier estado (vía de administración). */
@@ -109,6 +116,11 @@ public class GymReadService {
     /** Ciudades distintas de todos los gimnasios, sin importar su estado, ordenadas alfabéticamente. */
     public List<String> listAdminCities() {
         return gymRepository.findAllCities();
+    }
+
+    /** Ciudades distintas de los gimnasios creados por el usuario dado, en cualquier estado, ordenadas alfabéticamente. */
+    public List<String> listMyCities(String createdBy) {
+        return gymRepository.findCitiesByCreatedBy(createdBy);
     }
 
     /** Gimnasio por su UUID, si existe. */

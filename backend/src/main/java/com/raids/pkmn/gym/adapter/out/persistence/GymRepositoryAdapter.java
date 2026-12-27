@@ -103,8 +103,15 @@ public class GymRepositoryAdapter implements GymRepository {
     }
 
     @Override
-    public List<Gym> findByCreatedBy(String createdBy) {
-        return gymJpaRepository.findByCreatedBy(createdBy);
+    public Page<Gym> searchMyGyms(String createdBy, String city, String search, int page, int size) {
+        // Orden explícito por createdAt descendente y desempate por id: sin él la
+        // paginación de Spring Data no es estable entre peticiones.
+        Pageable pageable = PageRequest.of(page, size,
+                org.springframework.data.domain.Sort.by(
+                        org.springframework.data.domain.Sort.Direction.DESC, "createdAt")
+                        .and(org.springframework.data.domain.Sort.by(
+                                org.springframework.data.domain.Sort.Direction.ASC, "id")));
+        return toPage(gymJpaRepository.findAll(mySpecification(createdBy, city, search), pageable));
     }
 
     @Override
@@ -132,6 +139,11 @@ public class GymRepositoryAdapter implements GymRepository {
     @Override
     public List<String> findAllCities() {
         return gymJpaRepository.findAllCities();
+    }
+
+    @Override
+    public List<String> findCitiesByCreatedBy(String createdBy) {
+        return gymJpaRepository.findCitiesByCreatedBy(createdBy);
     }
 
     @Override
@@ -180,6 +192,30 @@ public class GymRepositoryAdapter implements GymRepository {
                         cb.like(cb.lower(root.get("address")), pattern, LIKE_ESCAPE)));
             }
             return predicates.isEmpty() ? cb.conjunction() : cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
+    }
+
+    /**
+     * Especificación del listado propio: predicado obligatorio de dueño
+     * ({@code createdBy}) más los predicados opcionales combinables mediante
+     * AND — ciudad exacta y búsqueda de texto sobre nombre o dirección.
+     * Reutiliza {@link #likePattern} para escapar los comodines del término
+     * buscado.
+     */
+    private Specification<Gym> mySpecification(String createdBy, String city, String search) {
+        return (root, query, cb) -> {
+            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("createdBy"), createdBy));
+            if (city != null && !city.isBlank()) {
+                predicates.add(cb.equal(root.get("city"), city));
+            }
+            if (search != null && !search.isBlank()) {
+                String pattern = likePattern(search);
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("name")), pattern, LIKE_ESCAPE),
+                        cb.like(cb.lower(root.get("address")), pattern, LIKE_ESCAPE)));
+            }
+            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };
     }
 

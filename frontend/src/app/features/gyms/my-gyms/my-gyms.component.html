@@ -5,19 +5,57 @@
     <button mat-raised-button routerLink="/nuevo">Crear gimnasio</button>
   </header>
 
-  @if (gyms.isLoading()) {
+  <!-- Barra de herramientas: búsqueda y ciudad en el mismo nivel. -->
+  <div class="my-toolbar">
+    <mat-form-field class="search-field" appearance="outline">
+      <input
+        matInput
+        id="my-gym-search"
+        [value]="search()"
+        (input)="onSearchInput($event)"
+        placeholder="Nombre o dirección"
+        aria-label="Buscar gimnasio"
+        autocomplete="off"
+      />
+    </mat-form-field>
+
+    <mat-form-field class="city-field" appearance="outline">
+      <mat-label>Ciudad</mat-label>
+      <mat-select
+        id="my-gym-city"
+        [value]="cityFilter()"
+        (selectionChange)="onCityChange($event.value)"
+        aria-label="Filtrar por ciudad"
+      >
+        <mat-option value="">Todas las ciudades</mat-option>
+        @for (cityName of cities(); track cityName) {
+          <mat-option [value]="cityName">{{ cityName }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  @if (citiesError()) {
+    <app-list-state
+      variant="error"
+      icon="cloud_off"
+      message="No se pudieron cargar las ciudades del filtro."
+    />
+  }
+
+  @if (loading()) {
     <p class="state">Cargando tus gimnasios…</p>
-  } @else if (gyms.error()) {
+  } @else if (error()) {
     <app-list-state
       variant="error"
       icon="cloud_off"
       message="No se pudo cargar la lista de tus gimnasios."
     />
-  } @else if (gyms.hasValue() && gyms.value().length === 0) {
-    <p class="state">Todavía no has creado ningún gimnasio.</p>
+  } @else if (gyms().length === 0) {
+    <app-list-state variant="empty" icon="search_off" [message]="emptyMessage()" />
   } @else {
     <div class="gym-list">
-      @for (gym of gyms.value() ?? []; track gym.id) {
+      @for (gym of gyms(); track gym.id) {
         <mat-card>
           <mat-card-header>
             <mat-card-title>{{ gym.name }}</mat-card-title>
@@ -29,5 +67,13 @@
         </mat-card>
       }
     </div>
+
+    <!-- Paginador compartido con el resto de listados. Se oculta con una sola página. -->
+    <app-pager
+      [page]="page()"
+      [totalPages]="totalPages()"
+      ariaLabel="Paginación de mis gimnasios"
+      (pageChange)="gotoPage($event)"
+    />
   }
 </div>
