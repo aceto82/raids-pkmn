@@ -150,7 +150,7 @@ public class GymController {
      * Con {@code /mine} antes que {@code /{id}} no hay colisión: el segmento
      * literal tiene prioridad.
      */
-    @PreAuthorize("hasAuthority('ROLE_admin')")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @GetMapping("/admin")
     public GymPageResponse listForAdmin(
             @RequestParam(name = "status", required = false) com.raids.pkmn.gym.domain.GymStatus status,
@@ -168,7 +168,7 @@ public class GymController {
      * ({@code /cities}), que solo cubre {@code ACTIVO}, esta vía permite filtrar
      * por cualquier ciudad presente en la cola de moderación.
      */
-    @PreAuthorize("hasAuthority('ROLE_admin')")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @GetMapping("/admin/cities")
     public List<String> listAdminCities() {
         return gymReadService.listAdminCities();
@@ -180,14 +180,14 @@ public class GymController {
      * paginado {@code /admin} ya no trae el catálogo completo. Sin colisión
      * con {@code /admin/cities}: el segmento literal tiene prioridad.
      */
-    @PreAuthorize("hasAuthority('ROLE_admin')")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @GetMapping("/admin/{id}")
     public GymResponse getGymForAdmin(@PathVariable UUID id) {
         return GymResponseAssembler.toResponse(gymReadService.getGymForAdmin(id));
     }
 
     /** Cambia el estado de un gimnasio (administración). */
-    @PreAuthorize("hasAuthority('ROLE_admin')")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @PutMapping("/{id}/status")
     public GymResponse changeStatus(@PathVariable UUID id,
                                     @Valid @RequestBody ChangeGymStatusRequest request) {
@@ -196,7 +196,7 @@ public class GymController {
     }
 
     /** Edita los campos de un gimnasio (administración). */
-    @PreAuthorize("hasAuthority('ROLE_admin')")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @PutMapping("/{id}")
     public GymResponse updateGym(@PathVariable UUID id, @Valid @RequestBody UpdateGymRequest request) {
         return GymResponseAssembler.toResponse(gymWriteService.update(id, toCommand(request)));

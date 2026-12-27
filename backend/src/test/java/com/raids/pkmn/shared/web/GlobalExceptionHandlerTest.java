@@ -193,7 +193,7 @@ class GlobalExceptionHandlerTest {
     private static RequestPostProcessor principal(String username) {
         return request -> {
             request.setUserPrincipal(new UsernamePasswordAuthenticationToken(username, "n/a",
-                    List.of(new SimpleGrantedAuthority("ROLE_user"))));
+                    List.of(new SimpleGrantedAuthority("ROLE_USER"))));
             return request;
         };
     }

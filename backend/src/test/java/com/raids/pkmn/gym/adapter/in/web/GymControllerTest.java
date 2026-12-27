@@ -68,9 +68,9 @@ class GymControllerTest {
     private static final RequestPostProcessor AUTHENTICATED =
             SecurityMockMvcRequestPostProcessors.user("test-user");
 
-    /** Usuario con rol {@code admin} para las vías de moderación. */
+    /** Usuario con rol {@code ROLE_ADMIN} para las vías de moderación. */
     private static final RequestPostProcessor ADMIN =
-            SecurityMockMvcRequestPostProcessors.user("admin1").roles("admin");
+            SecurityMockMvcRequestPostProcessors.user("admin1").roles("ADMIN");
 
     @Test
     void listGymsReturnsPaginatedContent() throws Exception {
@@ -282,10 +282,10 @@ class GymControllerTest {
 
     @Test
     void meReturnsUsernameAndRoles() throws Exception {
-        mockMvc.perform(get("/api/v1/me").with(SecurityMockMvcRequestPostProcessors.user("admin1").roles("admin")))
+        mockMvc.perform(get("/api/v1/me").with(SecurityMockMvcRequestPostProcessors.user("admin1").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("admin1"))
-                .andExpect(jsonPath("$.roles").value(org.hamcrest.Matchers.contains("admin")));
+                .andExpect(jsonPath("$.roles").value(org.hamcrest.Matchers.contains("ADMIN")));
     }
 
     @Test
@@ -298,7 +298,7 @@ class GymControllerTest {
         String id = objectMapper.readTree(created).path("id").asText();
 
         mockMvc.perform(put("/api/v1/gyms/" + id + "/status")
-                        .with(SecurityMockMvcRequestPostProcessors.user("admin1").roles("admin"))
+                        .with(SecurityMockMvcRequestPostProcessors.user("admin1").roles("ADMIN"))
                         .contentType("application/json")
                         .content("{\"status\":\"ACTIVO\"}"))
                 .andExpect(status().isOk())

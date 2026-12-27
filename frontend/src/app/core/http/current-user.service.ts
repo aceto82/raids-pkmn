@@ -36,7 +36,9 @@ export class CurrentUserService {
   );
   readonly username = computed(() => this.user()?.username);
   readonly roles = computed<readonly string[]>(() => this.user()?.roles ?? []);
-  readonly isAdmin = computed(() => this.roles().includes('admin'));
+  // `/me` expone los roles sin el prefijo `ROLE_` (MeController lo retira), así
+  // que el rol de realm ROLE_ADMIN llega como 'ADMIN'.
+  readonly isAdmin = computed(() => this.roles().includes('ADMIN'));
   readonly loading = computed(() => this.meResource.isLoading());
 
   /**
