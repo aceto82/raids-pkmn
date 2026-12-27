@@ -18,8 +18,8 @@ import {
   type GeoPosition,
   type NearbyFilter,
 } from '@core/geolocation/geolocation.service';
-import type { Gym } from '@features/gyms/models/gym';
-import { Raid, RaidPage, RaidRealtimeEvent, toIsoWithOffset } from '@features/raids/models/raid';
+import { type Raid, RaidRealtimeEvent } from '@features/raids/models/raid';
+import { buildGym, buildRaid, buildRaidPage } from '@app/testing/factories';
 
 /** Falso servicio de geolocalización configurable por test. */
 class GeolocationServiceStub extends GeolocationService {
@@ -37,34 +37,8 @@ class GeolocationServiceStub extends GeolocationService {
 }
 
 describe('RaidsComponent', () => {
-  const gym: Gym = {
-    id: 'gym-1',
-    name: 'Gimnasio Norte',
-    address: 'Av. Siempreviva 742',
-    city: 'Barrancabermeja',
-    coordinates: { latitude: 7.06, longitude: -73.85 },
-    status: 'ACTIVO',
-  };
-
-  const raid: Raid = {
-    id: 'raid-1',
-    gym,
-    bossId: 150,
-    bossName: 'Mewtwo',
-    bossTypes: ['psychic', 'fighting'],
-    bossShiny: false,
-    bossDark: true,
-    sprites: { front_default: 'https://sprite/front.png', front_shiny: 'https://sprite/shiny.png' },
-    level: { id: 'nivel-5', description: 'Nivel 5', icon: 'star', status: 'A' },
-    gymColor: 'yellow',
-    weatherBoosted: false,
-    round: 1,
-    raidTime: toIsoWithOffset(new Date(2026, 5, 27, 15, 30)),
-    confirmedCount: 2,
-    confirmedByMe: false,
-    canDelete: false,
-    createdBy: 'ana',
-  };
+  const gym = buildGym();
+  const raid = buildRaid();
 
   let raidsServiceMock: {
     listRaidsRequest: (
@@ -112,13 +86,7 @@ describe('RaidsComponent', () => {
 
   /** Monta el componente y resuelve la primera página del listado. */
   async function create(list: Raid[] = [raid], totalPages = 1): Promise<void> {
-    const page: RaidPage = {
-      content: list,
-      totalPages,
-      totalElements: list.length,
-      pageNumber: 0,
-      pageSize: 8,
-    };
+    const page = buildRaidPage(list, { totalPages });
     const created = TestBed.createComponent(RaidsComponent);
     fixture = created;
     created.detectChanges();
@@ -501,13 +469,7 @@ describe('RaidsComponent', () => {
     fixture.componentInstance.gotoPage(1);
     await settle();
     listRequests().forEach((request) =>
-      request.flush({
-        content: [],
-        totalPages: 3,
-        totalElements: 0,
-        pageNumber: 1,
-        pageSize: 8,
-      }),
+      request.flush(buildRaidPage([], { totalPages: 3, totalElements: 0, pageNumber: 1 })),
     );
     fixture.componentInstance.onCityChange('Barrancabermeja');
     await settle();
@@ -517,7 +479,7 @@ describe('RaidsComponent', () => {
     const [request] = listRequests();
     expect(request.request.params.get('city')).toBe('Barrancabermeja');
     expect(request.request.params.get('page')).toBe('0');
-    request.flush({ content: [], totalPages: 1, totalElements: 0, pageNumber: 0, pageSize: 8 });
+    request.flush(buildRaidPage([]));
     await settle();
   });
 
@@ -525,15 +487,7 @@ describe('RaidsComponent', () => {
     await create();
     fixture.componentInstance.onCityChange('Barrancabermeja');
     await settle();
-    listRequests().forEach((request) =>
-      request.flush({
-        content: [raid],
-        totalPages: 1,
-        totalElements: 1,
-        pageNumber: 0,
-        pageSize: 8,
-      }),
-    );
+    listRequests().forEach((request) => request.flush(buildRaidPage([raid])));
     await settle();
 
     events.next({
@@ -545,7 +499,7 @@ describe('RaidsComponent', () => {
     // La recarga reaplica el filtro: la petición lleva city y solo vuelve la página filtrada.
     const [request] = listRequests();
     expect(request.request.params.get('city')).toBe('Barrancabermeja');
-    request.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
+    request.flush(buildRaidPage([raid]));
     await settle();
     expect(fixture.componentInstance.raids().map((item) => item.id)).toEqual(['raid-1']);
   });
@@ -554,15 +508,7 @@ describe('RaidsComponent', () => {
     await create();
     fixture.componentInstance.onCityChange('Barrancabermeja');
     await settle();
-    listRequests().forEach((request) =>
-      request.flush({
-        content: [raid],
-        totalPages: 1,
-        totalElements: 1,
-        pageNumber: 0,
-        pageSize: 8,
-      }),
-    );
+    listRequests().forEach((request) => request.flush(buildRaidPage([raid])));
     await settle();
 
     const matching = { ...raid, id: 'raid-2', gym: { ...gym, city: 'Barrancabermeja' } };
@@ -572,13 +518,7 @@ describe('RaidsComponent', () => {
     // La recarga reaplica el filtro y la nueva raid de la ciudad activa aparece.
     const [request] = listRequests();
     expect(request.request.params.get('city')).toBe('Barrancabermeja');
-    request.flush({
-      content: [raid, matching],
-      totalPages: 1,
-      totalElements: 2,
-      pageNumber: 0,
-      pageSize: 8,
-    });
+    request.flush(buildRaidPage([raid, matching]));
     await settle();
     expect(fixture.componentInstance.raids().map((item) => item.id)).toEqual(['raid-1', 'raid-2']);
   });
@@ -613,7 +553,7 @@ describe('RaidsComponent', () => {
     expect(request.request.params.has('city')).toBeFalsy();
     const cityField = fixture.nativeElement.querySelector('#raid-city');
     expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeTruthy();
-    request.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
+    request.flush(buildRaidPage([raid]));
     await settle();
   });
 
@@ -621,24 +561,14 @@ describe('RaidsComponent', () => {
     await create();
     await fixture.componentInstance.onNearbyToggle(true);
     await settle();
-    listRequests()[0].flush({
-      content: [raid],
-      totalPages: 3,
-      totalElements: 17,
-      pageNumber: 0,
-      pageSize: 8,
-    });
+    listRequests()[0].flush(buildRaidPage([raid], { totalPages: 3, totalElements: 17 }));
     await settle();
 
     fixture.componentInstance.gotoPage(1);
     await settle();
-    listRequests()[0].flush({
-      content: [raid],
-      totalPages: 3,
-      totalElements: 17,
-      pageNumber: 1,
-      pageSize: 8,
-    });
+    listRequests()[0].flush(
+      buildRaidPage([raid], { totalPages: 3, totalElements: 17, pageNumber: 1 }),
+    );
     await settle();
     expect(fixture.componentInstance.page()).toBe(1);
 
@@ -649,7 +579,7 @@ describe('RaidsComponent', () => {
     const [request] = listRequests();
     expect(request.request.params.get('radiusKm')).toBe('10');
     expect(request.request.params.get('page')).toBe('0');
-    request.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
+    request.flush(buildRaidPage([raid]));
     await settle();
   });
 
@@ -693,13 +623,7 @@ describe('RaidsComponent', () => {
     await create();
     await fixture.componentInstance.onNearbyToggle(true);
     await settle();
-    listRequests()[0].flush({
-      content: [raid],
-      totalPages: 1,
-      totalElements: 1,
-      pageNumber: 0,
-      pageSize: 8,
-    });
+    listRequests()[0].flush(buildRaidPage([raid]));
     await settle();
 
     await fixture.componentInstance.onNearbyToggle(false);
@@ -713,7 +637,7 @@ describe('RaidsComponent', () => {
     expect(request.request.params.has('radiusKm')).toBeFalsy();
     const cityField = fixture.nativeElement.querySelector('#raid-city');
     expect(cityField.classList.contains('mat-mdc-select-disabled')).toBeFalsy();
-    request.flush({ content: [raid], totalPages: 1, totalElements: 1, pageNumber: 0, pageSize: 8 });
+    request.flush(buildRaidPage([raid]));
     await settle();
   });
 
@@ -722,43 +646,29 @@ describe('RaidsComponent', () => {
     locationStore.setRadius(25);
     await fixture.componentInstance.onNearbyToggle(true);
     await settle();
-    listRequests()[0].flush({
-      content: [raid],
-      totalPages: 1,
-      totalElements: 1,
-      pageNumber: 0,
-      pageSize: 8,
-    });
+    listRequests()[0].flush(buildRaidPage([raid]));
     await settle();
 
     // Gimnasio a ~65 km del punto del filtro: fuera del radio de 25 km.
-    const farRaid: Raid = {
-      ...raid,
+    const farRaid = buildRaid({
       id: 'raid-far',
-      gym: { ...gym, coordinates: { latitude: 7.5, longitude: -74.3 } },
-    };
+      gym: buildGym({ coordinates: { latitude: 7.5, longitude: -74.3 } }),
+    });
     events.next({ type: 'raid_created', data: farRaid });
     await settle();
     expect(listRequests().length).toBe(0);
 
     // Gimnasio a ~1,4 km del punto del filtro: dentro del radio.
-    const nearRaid: Raid = {
-      ...raid,
+    const nearRaid = buildRaid({
       id: 'raid-near',
-      gym: { ...gym, coordinates: { latitude: 7.07, longitude: -73.86 } },
-    };
+      gym: buildGym({ coordinates: { latitude: 7.07, longitude: -73.86 } }),
+    });
     events.next({ type: 'raid_created', data: nearRaid });
     await settle();
 
     const [request] = listRequests();
     expect(request.request.params.get('radiusKm')).toBe('25');
-    request.flush({
-      content: [raid, nearRaid],
-      totalPages: 1,
-      totalElements: 2,
-      pageNumber: 0,
-      pageSize: 8,
-    });
+    request.flush(buildRaidPage([raid, nearRaid]));
     await settle();
     expect(fixture.componentInstance.raids().map((item) => item.id)).toEqual([
       'raid-1',
@@ -772,7 +682,7 @@ describe('RaidsComponent', () => {
     await settle();
     const [request] = listRequests();
     request.flush({
-      content: [{ ...raid, distanceKm: 1.5 }],
+      content: [buildRaid({ distanceKm: 1.5 })],
       totalPages: 1,
       totalElements: 1,
       pageNumber: 0,

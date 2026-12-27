@@ -71,7 +71,9 @@ describe('GymCardComponent', () => {
     const emitted: Gym[] = [];
     fixture.componentInstance.selected.subscribe((value) => emitted.push(value));
     const button = fixture.nativeElement.querySelector('.meta-copy') as HTMLElement;
-    expect(button.getAttribute('aria-label')).toBe('Copiar coordenadas');
+    // El nombre accesible incluye las coordenadas visibles (regla axe
+    // label-content-name-mismatch, change frontend-review-followups).
+    expect(button.getAttribute('aria-label')).toBe('Copiar coordenadas 1.5, -2.25');
     button.click();
     expect(clipboardCopy).toHaveBeenCalledTimes(1);
     expect(clipboardCopy).toHaveBeenCalledWith('1.5, -2.25');

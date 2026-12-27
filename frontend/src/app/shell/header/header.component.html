@@ -1,7 +1,10 @@
 <mat-toolbar class="app-header">
   <!-- Enlace enfocable (change frontend-accessibility-fixes): la marca
        navegaba desde un <div> sin foco de teclado. -->
-  <a class="brand" routerLink="/" aria-label="Raids PKMN — ir al inicio" title="Ir al inicio">
+  <!-- El nombre accesible incluye el "RP" del logo (texto visible del svg):
+       la regla axe label-content-name-mismatch exige que el texto visible sea
+       parte del nombre accesible (change frontend-review-followups). -->
+  <a class="brand" routerLink="/" aria-label="RP Raids PKMN — ir al inicio" title="Ir al inicio">
     <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="Raids PKMN">
       <defs>
         <linearGradient id="rp-logo-gradient" x1="0" y1="0" x2="1" y2="1">

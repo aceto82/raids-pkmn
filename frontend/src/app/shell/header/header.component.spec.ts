@@ -45,7 +45,9 @@ describe('HeaderComponent', () => {
     const { element } = createComponent();
     const brand = element.querySelector('a.brand') as HTMLAnchorElement;
     expect(brand).not.toBeNull();
-    expect(brand.getAttribute('aria-label')).toBe('Raids PKMN — ir al inicio');
+    // Incluye el "RP" visible del logo (regla axe label-content-name-mismatch,
+    // change frontend-review-followups).
+    expect(brand.getAttribute('aria-label')).toBe('RP Raids PKMN — ir al inicio');
   });
 
   it('no muestra el indicador cuando la conexión está activa', () => {

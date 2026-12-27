@@ -12,6 +12,7 @@
     "e2e:down": "docker compose --project-directory .. down"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.57.0",
     "@types/node": "^24.0.0"
   }
