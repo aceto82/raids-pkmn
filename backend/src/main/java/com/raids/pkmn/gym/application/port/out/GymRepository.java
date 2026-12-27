@@ -65,6 +65,22 @@ public interface GymRepository {
     /** Gimnasios con el estado dado (vía de administración). */
     List<Gym> findAllByStatus(GymStatus status);
 
+    /**
+     * Gimnasios paginados para la vista de administración (vía de
+     * {@code admin}), con los tres filtros opcionales combinables mediante AND:
+     * estado, ciudad (coincidencia exacta) y búsqueda de texto sobre nombre y
+     * dirección (case-insensitive). Con {@code status} nulo el listado incluye
+     * gimnasios de todos los estados, ordenados por {@code createdAt}
+     * descendente y desempate por {@code id} para que la paginación sea estable.
+     */
+    Page<Gym> searchAdmin(GymStatus status, String city, String search, int page, int size);
+
+    /**
+     * Ciudades distintas de todos los gimnasios persistidos, sin importar su
+     * estado, ordenadas alfabéticamente (vía de administración).
+     */
+    List<String> findAllCities();
+
     /** Persiste el gimnasio (creación o actualización). */
     Gym save(Gym gym);
 

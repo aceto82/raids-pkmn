@@ -68,6 +68,10 @@ class GymControllerTest {
     private static final RequestPostProcessor AUTHENTICATED =
             SecurityMockMvcRequestPostProcessors.user("test-user");
 
+    /** Usuario con rol {@code admin} para las vías de moderación. */
+    private static final RequestPostProcessor ADMIN =
+            SecurityMockMvcRequestPostProcessors.user("admin1").roles("admin");
+
     @Test
     void listGymsReturnsPaginatedContent() throws Exception {
         mockMvc.perform(get("/api/v1/gyms").with(AUTHENTICATED))
@@ -412,6 +416,154 @@ class GymControllerTest {
         // Sin deleteSeededGym: el limpiador de datos borra la fila tras el test.
     }
 
+    // --- vista de administración: filtros y paginación (change admin-gyms-filters-and-pagination) ---
+
+    @Test
+    void listForAdminReturnsPaginatedContent() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms/admin").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.pageNumber").value(0))
+                .andExpect(jsonPath("$.pageSize").isNumber());
+    }
+
+    @Test
+    void listForAdminFiltersByStatus() throws Exception {
+        insertGym("Gym Admin Pending", "Calle Admin Pending", 7.11, -73.88, "Barrancabermeja", "PENDIENTE");
+        insertGym("Gym Admin Inactive", "Calle Admin Inactive", 7.12, -73.89, "Barrancabermeja", "INACTIVO");
+
+        byte[] pending = mockMvc.perform(get("/api/v1/gyms/admin?status=PENDIENTE&size=100").with(ADMIN))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        byte[] inactive = mockMvc.perform(get("/api/v1/gyms/admin?status=INACTIVO&size=100").with(ADMIN))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        // El filtro de estado solo devuelve gimnasios de ese estado: el sembrado
+        // (todo ACTIVO) no se cuela en ninguna de las dos respuestas.
+        assertThat(contentStatuses(pending)).containsOnly("PENDIENTE");
+        assertThat(contentNames(pending)).contains("Gym Admin Pending");
+        assertThat(contentStatuses(inactive)).containsOnly("INACTIVO");
+        assertThat(contentNames(inactive)).contains("Gym Admin Inactive");
+
+        deleteSeededGym("Gym Admin Pending", 7.11, -73.88);
+        deleteSeededGym("Gym Admin Inactive", 7.12, -73.89);
+    }
+
+    @Test
+    void listForAdminCombinesCitySearchAndStatus() throws Exception {
+        insertGym("Gym Admin Combo", "Calle Admin Combo", 7.07, -73.84, "Barrancabermeja", "PENDIENTE");
+
+        byte[] body = mockMvc.perform(get("/api/v1/gyms/admin")
+                        .param("status", "PENDIENTE")
+                        .param("city", "Barrancabermeja")
+                        .param("search", "admin combo")
+                        .with(ADMIN))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        assertThat(contentNames(body)).containsExactly("Gym Admin Combo");
+        assertThat(totalElements(body)).isEqualTo(1);
+
+        deleteSeededGym("Gym Admin Combo", 7.07, -73.84);
+    }
+
+    @Test
+    void listForAdminWithoutStatusIncludesEveryStatus() throws Exception {
+        insertGym("Gym Admin All", "Calle Admin All", 7.08, -73.86, "Bucaramanga", "PENDIENTE");
+
+        byte[] body = mockMvc.perform(get("/api/v1/gyms/admin?size=100").with(ADMIN))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        assertThat(contentNames(body)).contains("Gym Admin All");
+
+        deleteSeededGym("Gym Admin All", 7.08, -73.86);
+    }
+
+    @Test
+    void listForAdminWithNegativePageReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms/admin?page=-1").with(ADMIN))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").exists());
+    }
+
+    @Test
+    void listForAdminWithZeroSizeReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms/admin?size=0").with(ADMIN))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").exists());
+    }
+
+    @Test
+    void listForAdminWithOversizedSizeIsClampedToMax() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms/admin?size=1000000").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pageSize").value(100))
+                .andExpect(jsonPath("$.content.length()").value(lessThanOrEqualTo(100)));
+    }
+
+    @Test
+    void listForAdminRequiresAdminRole() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms/admin").with(AUTHENTICATED))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listAdminCitiesReturnsCitiesOfEveryStatus() throws Exception {
+        insertGym("Gym Admin Cities", "Calle Admin Cities", 7.09, -73.87, "Ciudad Nueva", "PENDIENTE");
+
+        mockMvc.perform(get("/api/v1/gyms/admin/cities").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").value(org.hamcrest.Matchers.hasItem("Ciudad Nueva")))
+                .andExpect(jsonPath("$").value(org.hamcrest.Matchers.hasItem("Barrancabermeja")));
+
+        deleteSeededGym("Gym Admin Cities", 7.09, -73.87);
+    }
+
+    @Test
+    void listAdminCitiesForNonAdminReturnsForbidden() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms/admin/cities").with(AUTHENTICATED))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getGymForAdminReturnsGymInAnyStatus() throws Exception {
+        insertGym("Gym Admin By Id", "Calle Admin By Id", 7.13, -73.9,
+                "Barrancabermeja", "PENDIENTE");
+
+        // El gimnasio PENDIENTE no existe en el catálogo público: la vía admin
+        // sí lo devuelve, que es lo que necesita el formulario de edición. Se
+        // localiza su id por búsqueda admin para pedirlo por id.
+        byte[] adminBody = mockMvc.perform(
+                        get("/api/v1/gyms/admin?search=Gym Admin By Id").with(ADMIN))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        String id = objectMapper.readTree(adminBody).path("content").get(0).path("id").asText();
+
+        mockMvc.perform(get("/api/v1/gyms/admin/" + id).with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.name").value("Gym Admin By Id"))
+                .andExpect(jsonPath("$.status").value("PENDIENTE"));
+
+        deleteSeededGym("Gym Admin By Id", 7.13, -73.9);
+    }
+
+    @Test
+    void getGymForAdminForNonAdminReturnsForbidden() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms/admin/" + UUID.randomUUID()).with(AUTHENTICATED))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getGymForAdminWithUnknownIdReturnsNotFound() throws Exception {
+        mockMvc.perform(get("/api/v1/gyms/admin/" + UUID.randomUUID()).with(ADMIN))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").exists());
+    }
+
     private List<String> contentNames(byte[] body) throws Exception {
         var root = objectMapper.readTree(body);
         List<String> names = new java.util.ArrayList<>();
@@ -423,11 +575,26 @@ class GymControllerTest {
         return objectMapper.readTree(body).path("totalElements").asLong();
     }
 
+    private List<String> contentStatuses(byte[] body) throws Exception {
+        var root = objectMapper.readTree(body);
+        List<String> statuses = new java.util.ArrayList<>();
+        root.path("content").forEach(node -> statuses.add(node.path("status").asText()));
+        return statuses;
+    }
+
     private void insertGym(String name, String address, double latitude, double longitude) {
         jdbcTemplate.update(
                 "INSERT INTO gym (id, name, address, city, latitude, longitude, status) "
                         + "VALUES (?, ?, ?, 'Barrancabermeja', ?, ?, 'ACTIVO')",
                 UUID.randomUUID(), name, address, latitude, longitude);
+    }
+
+    private void insertGym(String name, String address, double latitude, double longitude,
+                           String city, String status) {
+        jdbcTemplate.update(
+                "INSERT INTO gym (id, name, address, city, latitude, longitude, status, created_at) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                UUID.randomUUID(), name, address, city, latitude, longitude, status, OffsetDateTime.now());
     }
 
     private void deleteSeededGym(String name, double latitude, double longitude) {

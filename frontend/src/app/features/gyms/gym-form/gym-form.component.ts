@@ -63,11 +63,18 @@ export class GymFormComponent implements OnDestroy {
   private readonly queryParams = toSignal(this.route.queryParamMap);
   readonly editId = computed(() => this.queryParams()?.get('edit') ?? undefined);
 
-  private readonly adminGyms = httpResource<Gym[]>(() =>
-    this.editId() ? this.gymsService.adminGymsRequest() : undefined,
+  /**
+   * Gimnasio en edición, cargado por id vía de administración
+   * (`GET /api/v1/gyms/admin/{id}`): el listado `/admin` está paginado y ya no
+   * trae el catálogo completo, así que buscarlo dentro de la primera página
+   * fallaba para gimnasios fuera de ella. Se consulta `hasValue()` antes que
+   * `value()`: en estado de error (p. ej. 404) leer `value()` lanzaría.
+   */
+  private readonly adminGym = httpResource<Gym>(() =>
+    this.editId() ? this.gymsService.adminGymRequest(this.editId()!) : undefined,
   );
-  readonly editingGym = computed(
-    () => this.adminGyms.value()?.find((gym) => gym.id === this.editId()) ?? null,
+  readonly editingGym = computed(() =>
+    this.adminGym.hasValue() ? (this.adminGym.value() ?? null) : null,
   );
 
   readonly form = this.fb.group({

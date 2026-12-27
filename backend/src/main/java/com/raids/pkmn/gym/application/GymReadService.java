@@ -93,6 +93,24 @@ public class GymReadService {
                 .map(GymReadService::toView).toList();
     }
 
+    /**
+     * Gimnasios paginados para la vista de administración, con los filtros
+     * opcionales combinables: estado (nulo = todos), ciudad exacta y búsqueda
+     * de texto sobre nombre y dirección. La paginación la aplica el puerto;
+     * aquí solo se traduce el dominio a views.
+     */
+    public Page<GymView> searchAdmin(GymStatus status, String city, String search, int page, int size) {
+        Page<Gym> result = gymRepository.searchAdmin(status, city, search, page, size);
+        return Page.of(
+                result.content().stream().map(GymReadService::toView).toList(),
+                result.page(), result.size(), result.totalElements(), result.totalPages());
+    }
+
+    /** Ciudades distintas de todos los gimnasios, sin importar su estado, ordenadas alfabéticamente. */
+    public List<String> listAdminCities() {
+        return gymRepository.findAllCities();
+    }
+
     /** Gimnasio por su UUID, si existe. */
     public Optional<GymView> findById(UUID id) {
         return gymRepository.findById(id).map(GymReadService::toView);

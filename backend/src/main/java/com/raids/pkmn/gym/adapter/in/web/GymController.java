@@ -116,18 +116,49 @@ public class GymController {
     }
 
     /**
-     * Gimnasios con el estado dado (administración). Con {@code /mine} antes que
-     * {@code /{id}} no hay colisión: el segmento literal tiene prioridad.
+     * Gimnasios paginados para la vista de administración, con los filtros
+     * opcionales combinables mediante AND: {@code status} (ausente = todos los
+     * estados), {@code city} (coincidencia exacta) y {@code search} (coincidencia
+     * parcial sin distinguir mayúsculas sobre nombre y dirección). La paginación
+     * se valida igual que el listado público: {@code page} negativo o {@code size}
+     * menor que 1 responden 400 y un {@code size} mayor se recorta al tope.
+     * Con {@code /mine} antes que {@code /{id}} no hay colisión: el segmento
+     * literal tiene prioridad.
      */
     @PreAuthorize("hasAuthority('ROLE_admin')")
     @GetMapping("/admin")
-    public List<GymResponse> listByStatus(
-            @RequestParam(name = "status", required = false) com.raids.pkmn.gym.domain.GymStatus status) {
-        var views = status == null
-                ? java.util.Arrays.stream(com.raids.pkmn.gym.domain.GymStatus.values())
-                        .flatMap(s -> gymReadService.findAllByStatus(s).stream()).toList()
-                : gymReadService.findAllByStatus(status);
-        return views.stream().map(GymResponseAssembler::toResponse).toList();
+    public GymPageResponse listForAdmin(
+            @RequestParam(name = "status", required = false) com.raids.pkmn.gym.domain.GymStatus status,
+            @RequestParam(name = "city", required = false) String city,
+            @RequestParam(name = "search", required = false) String search,
+            @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
+            @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(1) int size) {
+        return GymResponseAssembler.toPageResponse(
+                gymReadService.searchAdmin(status, city, search, page, Math.min(size, Pagination.MAX_PAGE_SIZE)));
+    }
+
+    /**
+     * Ciudades distintas de todos los gimnasios persistidos, sin importar su
+     * estado, ordenadas alfabéticamente. A diferencia del catálogo público
+     * ({@code /cities}), que solo cubre {@code ACTIVO}, esta vía permite filtrar
+     * por cualquier ciudad presente en la cola de moderación.
+     */
+    @PreAuthorize("hasAuthority('ROLE_admin')")
+    @GetMapping("/admin/cities")
+    public List<String> listAdminCities() {
+        return gymReadService.listAdminCities();
+    }
+
+    /**
+     * Gimnasio por su UUID en cualquier estado (vía de administración).
+     * El formulario de edición lo usa para precargarse por id: el listado
+     * paginado {@code /admin} ya no trae el catálogo completo. Sin colisión
+     * con {@code /admin/cities}: el segmento literal tiene prioridad.
+     */
+    @PreAuthorize("hasAuthority('ROLE_admin')")
+    @GetMapping("/admin/{id}")
+    public GymResponse getGymForAdmin(@PathVariable UUID id) {
+        return GymResponseAssembler.toResponse(gymReadService.getGymForAdmin(id));
     }
 
     /** Cambia el estado de un gimnasio (administración). */
