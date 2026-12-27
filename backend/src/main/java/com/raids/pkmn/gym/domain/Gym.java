@@ -51,7 +51,13 @@ public class Gym {
     @Column(name = "created_by")
     private String createdBy;
 
-    @Column(name = "created_at")
+    /**
+     * Fecha de creación; nunca nula. Los gimnasios creados por usuarios la
+     * reciben del {@code Clock} del caso de uso y los precargados de la
+     * migración del {@code DEFAULT now()} de la columna (cambio
+     * gym-created-at-not-null).
+     */
+    @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
     protected Gym() {
@@ -59,7 +65,7 @@ public class Gym {
     }
 
     public Gym(UUID id, String name, String address, String city, double latitude, double longitude) {
-        this(id, name, address, city, latitude, longitude, GymStatus.ACTIVO, null, null);
+        this(id, name, address, city, latitude, longitude, GymStatus.ACTIVO, null, OffsetDateTime.now());
     }
 
     public Gym(UUID id, String name, String address, String city, double latitude, double longitude,
@@ -73,6 +79,9 @@ public class Gym {
         requireCoordinate(latitude, longitude);
         if (status == null) {
             throw new InvalidGymException("El estado del gimnasio es obligatorio");
+        }
+        if (createdAt == null) {
+            throw new InvalidGymException("La fecha de creación del gimnasio es obligatoria");
         }
         this.id = id;
         this.name = name.trim();

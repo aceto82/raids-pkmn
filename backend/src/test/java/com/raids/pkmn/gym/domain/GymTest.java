@@ -2,6 +2,7 @@ package com.raids.pkmn.gym.domain;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -19,7 +20,16 @@ class GymTest {
         Gym gym = new Gym(ID, "A M D I S", "Calle 54", "Barrancabermeja", 7.06, -73.83);
         assertEquals(GymStatus.ACTIVO, gym.getStatus());
         assertEquals(null, gym.getCreatedBy());
-        assertEquals(null, gym.getCreatedAt());
+        // La fecha de creación ya no puede ser nula (cambio gym-created-at-not-null).
+        assertNotNull(gym.getCreatedAt());
+    }
+
+    @Test
+    void gymSinFechaDeCreacionEsRechazado() {
+        assertThatThrownBy(() -> new Gym(ID, "Nuevo", "Calle 1", "Bucaramanga", 7.1, -73.1,
+                GymStatus.ACTIVO, "usuario1", null))
+                .isInstanceOf(InvalidGymException.class)
+                .hasMessageContaining("fecha de creación");
     }
 
     @Test
