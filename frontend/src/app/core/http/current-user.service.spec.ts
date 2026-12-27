@@ -44,7 +44,7 @@ describe('CurrentUserService', () => {
   it('deriva isAdmin solo cuando el rol admin está presente', async () => {
     httpMock
       .expectOne(`${environment.backendUrl}/api/v1/me`)
-      .flush({ username: 'ana', roles: ['admin', 'user'] });
+      .flush({ username: 'ana', roles: ['ADMIN', 'USER'] });
     await settle();
     expect(service.isAdmin()).toBeTruthy();
     expect(service.username()).toBe('ana');
@@ -55,10 +55,10 @@ describe('CurrentUserService', () => {
   it('isAdmin es falso para un usuario común', async () => {
     httpMock
       .expectOne(`${environment.backendUrl}/api/v1/me`)
-      .flush({ username: 'luis', roles: ['user'] });
+      .flush({ username: 'luis', roles: ['USER'] });
     await settle();
     expect(service.isAdmin()).toBeFalsy();
-    expect(service.roles()).toEqual(['user']);
+    expect(service.roles()).toEqual(['USER']);
   });
 
   it('sin sesión (401) queda sin usuario y sin rol admin', async () => {
