@@ -102,7 +102,7 @@ describe('PokemonSearchComponent', () => {
     await afterDebounce();
 
     expect(() => fixture.detectChanges()).not.toThrow();
-    expect(component.search()).toBe('');
+    expect(component.term()).toBe('');
     // Sin término de búsqueda no se dispara ninguna petición (request condicional).
     expect(httpMock.match(() => true).length).toBe(0);
   });
@@ -129,7 +129,7 @@ describe('PokemonSearchComponent', () => {
     searchRequests('pika')[0].flush(PAGE);
     await settle();
 
-    expect(component.search()).toBe('pika');
+    expect(component.term()).toBe('pika');
     expect(component.pokemonOptions()).toEqual([PIKACHU_SUMMARY]);
     expect(component.loading()).toBeFalsy();
 

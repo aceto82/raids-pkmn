@@ -81,6 +81,18 @@ describe('GymCardComponent', () => {
     expect(emitted.length).toBe(0);
   });
 
+  it('avisa de error cuando la escritura de coordenadas al portapapeles falla', () => {
+    clipboardCopy.mockReturnValue(false);
+    const fixture = createComponent();
+
+    (fixture.nativeElement.querySelector('.meta-copy') as HTMLElement).click();
+
+    expect(clipboardCopy).toHaveBeenCalledTimes(1);
+    expect(snackBarOpen).toHaveBeenCalledWith(
+      'No se pudieron copiar las coordenadas al portapapeles',
+    );
+  });
+
   it('refleja el gimnasio recibido por input', () => {
     const other: Gym = { ...gym, id: 'gym-2', name: 'Gimnasio Sur', city: 'Shelbyville' };
     const fixture = createComponent(other);

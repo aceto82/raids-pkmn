@@ -1,5 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer } from '@angular/platform-browser';
 import { httpResource } from '@angular/common/http';
 import { finalize, startWith } from 'rxjs';
@@ -77,7 +84,7 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
 }
 
 @Component({
-  selector: 'app-gym',
+  selector: 'app-raid-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -108,6 +115,7 @@ export class RaidFormComponent {
   private readonly snackBar = inject(MatSnackBar);
   private readonly raidsService = inject(RaidsService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly destroyRef = inject(DestroyRef);
   /** Evita doble envío mientras la creación está en vuelo. */
   readonly creating = signal(false);
 
@@ -150,7 +158,8 @@ export class RaidFormComponent {
     confirmed: this.confirmedControl,
   });
 
-  gym = signal<Gym | null>(null);
+  /** Gimnasio seleccionado en el listado de gimnasios (lo lee `GymSelectionService`). */
+  gym = signal<Gym | null>(this.gymSelection.selectedGym());
   /**
    * Catálogo de niveles: lo lee `httpResource()`, que cancela la petición al destruir
    * el componente (antes era un `subscribe` manual que sobrevivía a la destrucción).
@@ -229,11 +238,6 @@ export class RaidFormComponent {
     return this.sanitizer.bypassSecurityTrustResourceUrl(url);
   });
 
-  constructor() {
-    const gym = this.gymSelection.selectedGym();
-    this.gym.set(gym);
-  }
-
   /**
    * La señal `pokemon` es la única fuente de verdad del jefe: `bossId` y
    * `bossName` se derivan de ella al crear la raid; no hay controles
@@ -308,7 +312,10 @@ export class RaidFormComponent {
     // lanza: sin él el botón quedaría bloqueado indefinidamente.
     this.raidsService
       .createRaid(request)
-      .pipe(finalize(() => this.creating.set(false)))
+      .pipe(
+        finalize(() => this.creating.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: () => this.router.navigate(['/raids']),
         error: (e: unknown) => {

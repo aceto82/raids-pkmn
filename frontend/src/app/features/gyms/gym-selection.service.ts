@@ -18,11 +18,4 @@ export class GymSelectionService {
   select(gym: Gym): void {
     this.selectedGym.set(gym);
   }
-
-  /**
-   * Limpia la selección.
-   */
-  clear(): void {
-    this.selectedGym.set(null);
-  }
 }
