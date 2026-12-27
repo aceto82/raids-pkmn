@@ -46,9 +46,24 @@ export class GymsService {
     return { url: `${this.baseUrl}/api/v1/gyms/cities` };
   }
 
-  /** Gimnasios creados por el usuario autenticado, en cualquier estado. */
-  myGymsRequest(): HttpResourceRequest {
-    return { url: `${this.baseUrl}/api/v1/gyms/mine` };
+  /**
+   * Gimnasios paginados creados por el usuario autenticado, con los filtros
+   * opcionales combinables: ciudad (coincidencia exacta) y búsqueda sobre
+   * nombre o dirección. La respuesta es `GymPageResponse`.
+   */
+  myGymsRequest(page = 0, size = PAGE_SIZE, filters: MyGymFilters = {}): HttpResourceRequest {
+    return {
+      url: `${this.baseUrl}/api/v1/gyms/mine`,
+      params: buildListParams({ page, size, search: filters.search, city: filters.city }),
+    };
+  }
+
+  /**
+   * Ciudades distintas de los gimnasios creados por el usuario autenticado,
+   * en cualquier estado, ordenadas alfabéticamente.
+   */
+  myCitiesRequest(): HttpResourceRequest {
+    return { url: `${this.baseUrl}/api/v1/gyms/mine/cities` };
   }
 
   /**
@@ -103,6 +118,14 @@ export class GymsService {
   updateGym(id: string, request: GymWriteRequest): Observable<Gym> {
     return this.http.put<Gym>(`${this.baseUrl}/api/v1/gyms/${id}`, request);
   }
+}
+
+/** Filtros opcionales del listado de gimnasios propios (Mis gyms). */
+export interface MyGymFilters {
+  /** Ciudad con coincidencia exacta; ausente, sin filtro de ciudad. */
+  city?: string;
+  /** Término de búsqueda sobre nombre o dirección; ausente, sin búsqueda. */
+  search?: string;
 }
 
 /** Filtros opcionales del listado de gimnasios de la vista de administración. */

@@ -154,18 +154,29 @@ class GymReadServiceTest {
     }
 
     @Test
-    void findByCreatedByMapsViewsInAnyStatus() {
+    void searchMyGymsMapsViewsInAnyStatus() {
         Gym pending = new Gym(java.util.UUID.randomUUID(), "Pendiente", "Calle 9", "Bucaramanga",
                 7.1, -73.1, com.raids.pkmn.gym.domain.GymStatus.PENDIENTE, "usuario1",
                 java.time.OffsetDateTime.now());
-        when(gymRepository.findByCreatedBy("usuario1")).thenReturn(List.of(pending));
+        when(gymRepository.searchMyGyms("usuario1", null, null, 0, 8))
+                .thenReturn(Page.of(List.of(pending), 0, 8, 1, 1));
 
-        var result = gymReadService.findByCreatedBy("usuario1");
+        var result = gymReadService.searchMyGyms("usuario1", null, null, 0, 8);
 
-        assertThat(result).singleElement().satisfies(view -> {
+        assertThat(result.content()).singleElement().satisfies(view -> {
             assertThat(view.status()).isEqualTo(com.raids.pkmn.gym.domain.GymStatus.PENDIENTE);
             assertThat(view.createdBy()).isEqualTo("usuario1");
         });
+        assertThat(result.totalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void listMyCitiesDelegatesToRepository() {
+        when(gymRepository.findCitiesByCreatedBy("usuario1"))
+                .thenReturn(List.of("Bucaramanga", "Barrancabermeja"));
+
+        assertThat(gymReadService.listMyCities("usuario1"))
+                .containsExactly("Bucaramanga", "Barrancabermeja");
     }
 
     @Test
