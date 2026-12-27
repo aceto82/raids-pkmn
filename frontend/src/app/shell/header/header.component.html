@@ -1,5 +1,7 @@
 <mat-toolbar class="app-header">
-  <div class="brand" routerLink="/" title="Ir al inicio">
+  <!-- Enlace enfocable (change frontend-accessibility-fixes): la marca
+       navegaba desde un <div> sin foco de teclado. -->
+  <a class="brand" routerLink="/" aria-label="Raids PKMN — ir al inicio" title="Ir al inicio">
     <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="Raids PKMN">
       <defs>
         <linearGradient id="rp-logo-gradient" x1="0" y1="0" x2="1" y2="1">
@@ -21,7 +23,7 @@
       </text>
     </svg>
     <span class="brand-name">Raids PKMN</span>
-  </div>
+  </a>
   <div class="header-actions">
     @if (realtimeService.isOffline()) {
       <span

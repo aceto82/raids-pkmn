@@ -49,16 +49,15 @@ describe('GymCardComponent', () => {
     expect(element.textContent).toContain('1.5, -2.25');
   });
 
-  it('el clic en la tarjeta emite `selected` con el gimnasio', () => {
+  it('el clic en el cuerpo de la tarjeta no emite `selected` (la tarjeta no es interactiva)', () => {
     const fixture = createComponent();
     const emitted: Gym[] = [];
     fixture.componentInstance.selected.subscribe((value) => emitted.push(value));
     (fixture.nativeElement.querySelector('.gym-card') as HTMLElement).click();
-    expect(emitted.length).toBe(1);
-    expect(emitted[0].id).toBe('gym-1');
+    expect(emitted.length).toBe(0);
   });
 
-  it('el botón "Seleccionar" emite `select` una sola vez sin duplicar con el root', () => {
+  it('el botón "Seleccionar" emite `selected` una sola vez con el gimnasio', () => {
     const fixture = createComponent();
     const emitted: Gym[] = [];
     fixture.componentInstance.selected.subscribe((value) => emitted.push(value));

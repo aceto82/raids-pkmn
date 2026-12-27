@@ -38,7 +38,7 @@ export interface GymCoordinate {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template:
-    '<div #mapContainer class="gym-map-picker" role="application" aria-label="Mapa para elegir la ubicación"></div>',
+    '<div #mapContainer class="gym-map-picker" role="region" aria-label="Mapa para elegir la ubicación"></div>',
   styleUrl: './gym-map-picker.component.scss',
 })
 export class GymMapPickerComponent implements OnDestroy {

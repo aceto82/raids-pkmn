@@ -41,6 +41,13 @@ describe('HeaderComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
+  it('la marca es un enlace enfocable con etiqueta accesible hacia el inicio', () => {
+    const { element } = createComponent();
+    const brand = element.querySelector('a.brand') as HTMLAnchorElement;
+    expect(brand).not.toBeNull();
+    expect(brand.getAttribute('aria-label')).toBe('Raids PKMN — ir al inicio');
+  });
+
   it('no muestra el indicador cuando la conexión está activa', () => {
     const { element } = createComponent();
     expect(element.querySelector('.connection-offline')).toBeNull();

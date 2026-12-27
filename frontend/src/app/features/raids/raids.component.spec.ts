@@ -583,10 +583,10 @@ describe('RaidsComponent', () => {
     expect(fixture.componentInstance.raids().map((item) => item.id)).toEqual(['raid-1', 'raid-2']);
   });
 
-  it('el clic en la tarjeta abre el modal de mapa con la raid', async () => {
+  it('el botón "Ver mapa" de la tarjeta abre el modal de mapa con la raid', async () => {
     await create();
 
-    (fixture.nativeElement.querySelector('.raid-card') as HTMLElement).click();
+    (fixture.nativeElement.querySelector('.map-button') as HTMLElement).click();
 
     expect(dialogOpen).toHaveBeenCalledTimes(1);
     expect(dialogOpen).toHaveBeenCalledWith(
