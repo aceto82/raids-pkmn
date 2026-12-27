@@ -19,7 +19,10 @@ import com.raids.pkmn.support.SharedPostgres;
 /**
  * Verifica que la migración V6 (change gym-moderation-backend) deja el catálogo
  * precargado en estado ACTIVO tras aplicar todas las migraciones sobre
- * PostgreSQL real (Flyway, como en producción).
+ * PostgreSQL real (Flyway, como en producción), y que la V7
+ * (change gym-created-at-not-null) siembra {@code created_at} en las filas
+ * precargadas para que dejen de ordenar como NULL delante de los gimnasios
+ * recién creados.
  */
 @SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
 @ExtendWith(DatabaseCleanerExtension.class)
@@ -45,6 +48,26 @@ class GymMigrationTest {
         assertThat(gymRepository.findAll()).allSatisfy(gym -> {
             assertThat(gym.getStatus()).isEqualTo(GymStatus.ACTIVO);
             assertThat(gym.getCreatedBy()).isNull();
+            // La V7 backallea el catálogo sembrado: ningún `created_at` queda NULL.
+            assertThat(gym.getCreatedAt()).isNotNull();
+        });
+    }
+
+    /**
+     * La columna pasa a ser NOT NULL con DEFAULT de la fecha del sistema: una
+     * inserción por JDBC que omita {@code created_at} (como el seed original)
+     * debe recibir la fecha del sistema en lugar de un NULL.
+     */
+    @Test
+    void insercionSinFechaRecibeLaFechaDelSistema() {
+        UUID gymId = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO gym (id, name, address, city, latitude, longitude, status) "
+                        + "VALUES (?, ?, ?, 'Barrancabermeja', ?, ?, 'PENDIENTE')",
+                gymId, "Gym Sin Fecha", "Calle Sin Fecha", 7.06, -73.85);
+
+        assertThat(gymRepository.findById(gymId)).get().satisfies(gym -> {
+            assertThat(gym.getCreatedAt()).isNotNull();
         });
     }
 

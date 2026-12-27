@@ -87,7 +87,7 @@ class GymWriteServiceTest {
     void updateEditsFieldsKeepingStatus() {
         UUID id = UUID.randomUUID();
         Gym gym = new Gym(id, "Nuevo", "Calle 1", "Bucaramanga", 7.1, -73.1,
-                GymStatus.ACTIVO, null, null);
+                GymStatus.ACTIVO, null, OffsetDateTime.now());
         when(gymRepository.findByIdForAdmin(id)).thenReturn(Optional.of(gym));
         when(gymRepository.save(any(Gym.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
