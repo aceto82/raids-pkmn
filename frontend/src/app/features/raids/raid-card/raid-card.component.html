@@ -1,12 +1,6 @@
-<mat-card
-  class="raid-card"
-  matRipple
-  tabindex="0"
-  (click)="openMap.emit(raid())"
-  (keydown.enter)="openMap.emit(raid())"
-  [style.--rp-boss-tint]="bossTint()"
-  [attr.aria-label]="'Raid de ' + raid().bossName + ' en ' + raid().gym.name"
->
+<!-- La tarjeta no es interactiva (change frontend-accessibility-fixes): el
+     modal de mapa se abre solo desde el botón "Ver mapa" del pie. -->
+<mat-card class="raid-card" [style.--rp-boss-tint]="bossTint()">
   <div class="raid-boss">
     <div class="raid-boss-info">
       <div class="raid-boss-title">
@@ -103,6 +97,18 @@
         </span>
       }
       <div class="raid-footer-actions">
+        <!-- Único disparador del modal de mapa (change
+             frontend-accessibility-fixes): la tarjeta ya no es clicable. -->
+        <button
+          mat-icon-button
+          type="button"
+          class="map-button"
+          matTooltip="Ver mapa"
+          aria-label="Ver mapa"
+          (click)="openMap.emit(raid())"
+        >
+          <mat-icon>place</mat-icon>
+        </button>
         <button
           mat-icon-button
           type="button"

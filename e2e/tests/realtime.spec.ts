@@ -3,13 +3,13 @@ import { test, expect } from "@playwright/test";
 import { selectGymByName } from "../helpers/gym-search";
 import { fillRaidForm } from "../helpers/raid-form";
 import { deleteRaidsByName } from "../helpers/raid-api";
+import { raidCard } from "../helpers/raid-card";
 
 // Gym y jefe distintos de los del spec de ciclo de vida para evitar interferencias.
 const GYM = "Babillas";
 const BOSS_SEARCH = "charmander";
 const BOSS = "Charmander";
 const LEVEL = "Nivel 5";
-const CARD_LABEL = `Raid de ${BOSS} en ${GYM}`;
 const SECONDARY_STATE = ".auth/secondary.json";
 
 /**
@@ -57,9 +57,7 @@ test.describe("tiempo real (SSE)", () => {
       await page.waitForURL(/\/raids/);
 
       // El secundario ve la raid sin recargar: el SSE dispara el resync de la lista.
-      await expect(secPage.locator(`[aria-label="${CARD_LABEL}"]`)).toBeVisible({
-        timeout: 15_000,
-      });
+      await expect(raidCard(secPage, BOSS, GYM)).toBeVisible({ timeout: 15_000 });
     } finally {
       // Limpieza por API como el creador (primario) + cierre del contexto secundario.
       await deleteRaidsByName(page, GYM, BOSS);

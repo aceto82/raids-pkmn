@@ -1,29 +1,13 @@
+/* La tarjeta no es interactiva (change frontend-accessibility-fixes): la
+   selección y la retroalimentación viven en el botón "Seleccionar". */
 .gym-card {
   position: relative;
-  cursor: pointer;
   border-radius: var(--rp-radius-md);
   background: var(--rp-surface);
   border: 1px solid var(--rp-outline);
   box-shadow: var(--rp-elevation-1);
   padding: 20px 24px;
-  transition:
-    box-shadow var(--rp-transition-normal),
-    transform var(--rp-transition-normal);
   overflow: hidden;
-}
-
-/* Hover: elevación + desplazamiento, solo en dispositivos con mouse. */
-@media (hover: hover) {
-  .gym-card:hover {
-    box-shadow: var(--rp-elevation-2);
-    transform: translateY(-2px);
-  }
-}
-
-/* Click: pulsación breve antes de ejecutar la acción. */
-.gym-card:active {
-  transform: scale(0.99);
-  box-shadow: var(--rp-elevation-1);
 }
 
 .gym-head {
@@ -59,6 +43,9 @@
   color: var(--rp-text);
 }
 
+/* Retroalimentación de la acción de selección (change
+   frontend-accessibility-fixes): hover con tinte de acento y pulsación
+   breve al activar, antes solo en la tarjeta entera. */
 .gym-select {
   flex: none;
   border: none;
@@ -72,6 +59,19 @@
     sans-serif;
   letter-spacing: 0.2px;
   cursor: pointer;
+  transition:
+    background-color var(--rp-transition-fast),
+    transform var(--rp-transition-fast);
+}
+
+@media (hover: hover) {
+  .gym-select:hover {
+    background: color-mix(in srgb, var(--rp-accent) 18%, var(--rp-surface-strong));
+  }
+}
+
+.gym-select:active {
+  transform: scale(0.97);
 }
 
 .gym-desc {

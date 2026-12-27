@@ -5,7 +5,6 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatRippleModule } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
@@ -41,7 +40,6 @@ export const MAX_CONFIRMED = 20;
     MatButtonModule,
     MatCardModule,
     MatIconModule,
-    MatRippleModule,
     MatTooltipModule,
     TypePillComponent,
   ],
@@ -58,7 +56,7 @@ export class RaidCardComponent {
   /** Raid a representar; el caller la pasa tal cual viene del listado. */
   readonly raid = input.required<Raid>();
 
-  /** Clic (o Enter) sobre la card: abrir el modal de mapa del gimnasio. */
+  /** Activación del botón "Ver mapa": abrir el modal de mapa del gimnasio. */
   readonly openMap = output<Raid>();
   /** Clic en eliminar; lleva el `$event` para que el caller haga stopPropagation. */
   readonly delete = output<{ raid: Raid; event: Event }>();

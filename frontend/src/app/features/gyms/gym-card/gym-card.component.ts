@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatCardModule } from '@angular/material/card';
-import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
@@ -13,14 +12,14 @@ import { formatDistanceKm } from '@shared/utils/geo-distance';
  * 3003:974): ícono + título + acción arriba, descripción y fila de métricas
  * abajo. Extraída de `GymsComponent` (change extract-frontend-subcomponents).
  *
- * La tarjeta entera es clickeable y emite `selected`; el botón "Seleccionar"
- * reemite la misma acción sin burbujear al root y el botón de coordenadas
- * copia al portapapeles sin seleccionarla.
+ * La selección se ejecuta solo desde el botón nativo "Seleccionar" (la tarjeta
+ * no es interactiva: el cuerpo no responde al clic, change
+ * frontend-accessibility-fixes); el botón de coordenadas copia al portapapeles.
  */
 @Component({
   selector: 'app-gym-card',
   standalone: true,
-  imports: [MatCardModule, MatRippleModule, MatIconModule],
+  imports: [MatCardModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './gym-card.component.html',
   styleUrl: './gym-card.component.scss',
@@ -32,7 +31,7 @@ export class GymCardComponent {
   /** Gimnasio que representa la tarjeta. */
   readonly gym = input.required<Gym>();
 
-  /** El usuario quiere seleccionar este gimnasio (tarjeta o botón "Seleccionar"). */
+  /** El usuario quiere seleccionar este gimnasio (botón "Seleccionar"). */
   readonly selected = output<Gym>();
 
   /**

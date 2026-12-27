@@ -58,3 +58,35 @@ body {
   --rp-page-max-width: 960px;
   --rp-page-padding: 24px;
 }
+
+/*
+ * Accesibilidad (change frontend-accessibility-fixes).
+ *
+ * 1) `prefers-reduced-motion`: cuando el sistema pide movimiento reducido,
+ *    se neutralizan las transiciones y animaciones de los controles propios
+ *    (tarjetas, botón de selección y botón de copiado). Se acota a estos
+ *    selectores —con `!important` para ganar a los estilos con encapsulado de
+ *    componente— y no se usa un `*` global para no pisar las transiciones
+ *    internas de Angular Material. Cualquier transición nueva de tarjetas o
+ *    botones debe revisarse contra este bloque.
+ *
+ * 2) Foco visible: Angular Material ya provee el foco de sus botones; estos
+ *    controles son propios y necesitan su indicador (mismo contorno que ya
+ *    usaba la tarjeta de raid antes de dejar de ser enfocable).
+ */
+@media (prefers-reduced-motion: reduce) {
+  .gym-card,
+  .gym-select,
+  .raid-card,
+  .meta-copy {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.gym-select:focus-visible,
+.meta-copy:focus-visible,
+.brand:focus-visible {
+  outline: 2px solid var(--rp-accent);
+  outline-offset: 2px;
+}
