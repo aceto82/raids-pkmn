@@ -28,7 +28,9 @@
       type="button"
       class="meta-item meta-copy"
       title="Copiar coordenadas"
-      aria-label="Copiar coordenadas"
+      [attr.aria-label]="
+        'Copiar coordenadas ' + gym().coordinates.latitude + ', ' + gym().coordinates.longitude
+      "
       (click)="copyCoordinates()"
     >
       <mat-icon class="meta-icon" aria-hidden="true">pin_drop</mat-icon>

@@ -37,8 +37,7 @@ import type { Gym } from '@features/gyms/models/gym';
   selector: 'app-nearby-gyms-map',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template:
-    '<div #mapContainer class="nearby-gyms-map" role="region" aria-label="Mapa de gimnasios cercanos"></div>',
+  templateUrl: './nearby-gyms-map.component.html',
   styleUrl: './nearby-gyms-map.component.scss',
 })
 export class NearbyGymsMapComponent implements OnDestroy {
