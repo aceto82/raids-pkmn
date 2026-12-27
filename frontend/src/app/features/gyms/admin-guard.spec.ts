@@ -1,4 +1,5 @@
 import { Mock } from 'vitest';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
@@ -8,7 +9,7 @@ import { adminGuard } from './admin-guard';
 describe('adminGuard', () => {
   function runGuard(isAdmin: boolean) {
     TestBed.overrideProvider(CurrentUserService, {
-      useValue: { loaded: Promise.resolve(), isAdmin: () => isAdmin },
+      useValue: { ready: signal(true), isAdmin: () => isAdmin },
     });
     return TestBed.runInInjectionContext(() => adminGuard({} as never, {} as never));
   }

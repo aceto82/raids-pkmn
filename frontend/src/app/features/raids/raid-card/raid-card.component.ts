@@ -143,7 +143,12 @@ export class RaidCardComponent {
       confirmed: raid.confirmedCount,
     };
     const text = this.formatService.buildFormat(data, raid.gym, raid.level);
-    this.clipboard.copy(text);
-    this.snackBar.open('Texto copiado al portapapeles', 'Cerrar', { duration: 5000 });
+    // `Clipboard.copy()` devuelve si la escritura realmente tuvo lugar (el API
+    // async del portapapeles puede fallar); el éxito solo se anuncia si es true.
+    if (this.clipboard.copy(text)) {
+      this.snackBar.open('Texto copiado al portapapeles', 'Cerrar', { duration: 5000 });
+    } else {
+      this.snackBar.open('No se pudo copiar al portapapeles', 'Cerrar', { duration: 5000 });
+    }
   }
 }

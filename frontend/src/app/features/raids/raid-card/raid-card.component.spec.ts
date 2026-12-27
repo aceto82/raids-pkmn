@@ -51,7 +51,8 @@ describe('RaidCardComponent', () => {
   }
 
   beforeEach(() => {
-    clipboardCopy = vi.fn();
+    // El mock simula una escritura exitosa; el test de fallo la revierte a `false`.
+    clipboardCopy = vi.fn().mockReturnValue(true);
     snackBarOpen = vi.fn();
     TestBed.configureTestingModule({
       imports: [RaidCardComponent],
@@ -291,6 +292,18 @@ describe('RaidCardComponent', () => {
       '*RAID POKEMON GO BARRANCABERMEJA*\nNivel: Nivel 5\nJefe: Mewtwo oscuro\nLugar: Av. Siempreviva 742\nGimnasio: Gimnasio Norte 💛\nHora: 3:30 PM\nCoordenadas: 7.06, -73.85\nRonda: 1\nConfirmados: 2\nConfirma tu asistencia',
     );
     expect(snackBarOpen).toHaveBeenCalled();
+  });
+
+  it('avisa de error cuando la escritura al portapapeles falla', () => {
+    clipboardCopy.mockReturnValue(false);
+    create();
+
+    (fixture.nativeElement.querySelector('.copy-button') as HTMLButtonElement).click();
+
+    expect(clipboardCopy).toHaveBeenCalledTimes(1);
+    expect(snackBarOpen).toHaveBeenCalledWith('No se pudo copiar al portapapeles', 'Cerrar', {
+      duration: 5000,
+    });
   });
 
   it('copia sin línea de nivel cuando la raid no trae nivel', () => {

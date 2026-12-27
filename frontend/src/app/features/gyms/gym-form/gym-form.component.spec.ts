@@ -221,6 +221,26 @@ describe('GymFormComponent', () => {
     expect(snackBar.open).not.toHaveBeenCalled();
   });
 
+  it('no dispara una segunda petición de ubicación mientras hay una en vuelo', async () => {
+    let resolvePosition!: (value: { latitude: number; longitude: number }) => void;
+    const pending = new Promise<{ latitude: number; longitude: number }>((resolve) => {
+      resolvePosition = resolve;
+    });
+    const geolocation = TestBed.inject(GeolocationService);
+    (geolocation.getCurrentPosition as Mock).mockReturnValue(pending);
+
+    const first = fixture.componentInstance.useMyLocation();
+    const second = fixture.componentInstance.useMyLocation(); // en vuelo: no debe repetir
+
+    expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.locating()).toBe(true);
+
+    resolvePosition({ latitude: 7.06, longitude: -73.85 });
+    await Promise.all([first, second]);
+    expect(fixture.componentInstance.form.getRawValue().latitude).toBe(7.06);
+    expect(fixture.componentInstance.locating()).toBe(false);
+  });
+
   it('muestra el mensaje del backend cuando se supera la cuota diaria', async () => {
     (gymsService.createGym as Mock).mockReturnValue(
       throwError(() => ({ error: { detail: 'Límite diario alcanzado' } })),

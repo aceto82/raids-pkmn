@@ -49,7 +49,12 @@ export class GymCardComponent {
    */
   copyCoordinates(): void {
     const { latitude, longitude } = this.gym().coordinates;
-    this.clipboard.copy(`${latitude}, ${longitude}`);
-    this.snackBar.open('Coordenadas copiadas al portapapeles');
+    // `Clipboard.copy()` devuelve si la escritura realmente tuvo lugar (el API
+    // async del portapapeles puede fallar); el éxito solo se anuncia si es true.
+    if (this.clipboard.copy(`${latitude}, ${longitude}`)) {
+      this.snackBar.open('Coordenadas copiadas al portapapeles');
+    } else {
+      this.snackBar.open('No se pudieron copiar las coordenadas al portapapeles');
+    }
   }
 }

@@ -86,6 +86,9 @@ export class GymFormComponent implements OnDestroy {
 
   readonly submitting = signal(false);
 
+  /** Evita peticiones de geolocalización concurrentes al pulsar varias veces. */
+  readonly locating = signal(false);
+
   private readonly formValue = toSignal(this.form.valueChanges, {
     initialValue: this.form.getRawValue(),
   });
@@ -149,6 +152,10 @@ export class GymFormComponent implements OnDestroy {
   }
 
   async useMyLocation(): Promise<void> {
+    // Guard de petición en vuelo: un segundo clic mientras hay una geolocalización
+    // pendiente no dispara otra petición (el botón también queda deshabilitado).
+    if (this.locating()) return;
+    this.locating.set(true);
     try {
       const position = await this.geolocation.getCurrentPosition();
       if (this.destroyed) return;
@@ -157,6 +164,8 @@ export class GymFormComponent implements OnDestroy {
       if (!this.destroyed) {
         this.snackBar.open('No se pudo obtener tu ubicación', 'Cerrar', { duration: 6000 });
       }
+    } finally {
+      this.locating.set(false);
     }
   }
 
@@ -166,17 +175,24 @@ export class GymFormComponent implements OnDestroy {
       return;
     }
     const { name, address, city, latitude, longitude } = this.form.getRawValue();
+    // Las coordenadas son requeridas por el formulario; el early-return es una red
+    // de seguridad ante valores ausentes (el `?? 0` anterior las enmascaraba como (0, 0)).
+    if (latitude == null || longitude == null) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const editId = this.editId();
     const request: GymWriteRequest = {
       name: name ?? '',
       address: address ?? '',
       city: city ?? '',
-      latitude: latitude ?? 0,
-      longitude: longitude ?? 0,
+      latitude,
+      longitude,
     };
     this.submitting.set(true);
     try {
-      if (this.editId()) {
-        await firstValueFrom(this.gymsService.updateGym(this.editId()!, request));
+      if (editId) {
+        await firstValueFrom(this.gymsService.updateGym(editId, request));
         this.snackBar.open('Gimnasio actualizado', 'Cerrar', { duration: 6000 });
         await this.router.navigate(['/admin']);
       } else {

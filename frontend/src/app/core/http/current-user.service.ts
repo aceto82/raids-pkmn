@@ -1,6 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { catchError, of } from 'rxjs';
+import { Injectable, computed } from '@angular/core';
+import { httpResource } from '@angular/common/http';
 
 import { environment } from '@env/environment';
 
@@ -13,39 +12,37 @@ export interface CurrentUser {
 /**
  * Identidad del usuario autenticado (change gym-moderation-frontend).
  *
- * Carga `GET /api/v1/me` al crearse y expone el resultado como signals; el
+ * Carga `GET /api/v1/me` al crearse (change modernize-pre-signal-patterns: antes
+ * un `Promise` manual con `subscribe`) y expone el resultado como signals; el
  * guard de rol y la navegación consultan este servicio para mostrar solo las
- * acciones del rol. Sin sesión (401 u otro error), el usuario queda
- * `undefined` y la carga se considera resuelta.
+ * acciones del rol. Sin sesión (401 u otro error), el usuario queda `undefined`
+ * y `ready` se considera resuelto: el guard decide con los datos disponibles.
  */
 @Injectable({ providedIn: 'root' })
 export class CurrentUserService {
-  private readonly http = inject(HttpClient);
-  private readonly userSignal = signal<CurrentUser | undefined>(undefined);
-  private readonly loadingSignal = signal(true);
+  private readonly meResource = httpResource<CurrentUser>(() => ({
+    url: `${environment.backendUrl}/api/v1/me`,
+    method: 'GET' as const,
+    headers: { Accept: 'application/json' },
+  }));
 
-  /** Se resuelve cuando la carga inicial termina (con o sin sesión). */
-  readonly loaded: Promise<void>;
-
-  constructor() {
-    this.loaded = new Promise<void>((resolve) => {
-      this.http
-        .get<CurrentUser>(`${environment.backendUrl}/api/v1/me`)
-        .pipe(catchError(() => of(undefined)))
-        .subscribe({
-          next: (user) => this.userSignal.set(user ?? undefined),
-          complete: () => {
-            this.loadingSignal.set(false);
-            resolve();
-          },
-        });
-    });
-  }
-
-  /** Usuario actual resuelto, o `undefined` si no hay sesión o aún carga. */
-  readonly user = computed(() => this.userSignal());
+  /**
+   * Usuario actual resuelto, o `undefined` si no hay sesión o aún carga. Se consulta
+   * `hasValue()` antes que `value()`: en estado de error (401 u otro fallo) leer
+   * `value()` lanza, y el contrato del servicio es devolver `undefined` sin sesión.
+   */
+  readonly user = computed(() =>
+    this.meResource.hasValue() ? this.meResource.value() : undefined,
+  );
   readonly username = computed(() => this.user()?.username);
   readonly roles = computed<readonly string[]>(() => this.user()?.roles ?? []);
   readonly isAdmin = computed(() => this.roles().includes('admin'));
-  readonly loading = computed(() => this.loadingSignal());
+  readonly loading = computed(() => this.meResource.isLoading());
+
+  /**
+   * Se resuelve cuando la carga inicial termina (con o sin sesión): sustituye al
+   * `loaded` que antes era un `Promise` manual. `ready` se dispara una sola vez
+   * porque solo cambia al salir de `loading`; el guard lo espera una única vez.
+   */
+  readonly ready = computed(() => !this.loading() && this.meResource.status() !== 'idle');
 }

@@ -17,18 +17,18 @@
   </mat-autocomplete>
 </mat-form-field>
 
-@if (search().trim() && loading()) {
+@if (term().trim() && loading()) {
   <div class="search-state">
     <mat-spinner diameter="24" class="spinner"></mat-spinner>
   </div>
-} @else if (search().trim() && error()) {
+} @else if (term().trim() && error()) {
   <div class="search-state error">
     <mat-icon class="state-icon" aria-hidden="true">cloud_off</mat-icon>
     <p>No se pudo buscar el Pokémon.</p>
   </div>
-} @else if (search().trim() && pokemonOptions().length === 0) {
+} @else if (term().trim() && pokemonOptions().length === 0) {
   <div class="search-state empty">
     <mat-icon class="state-icon" aria-hidden="true">search_off</mat-icon>
-    <p>No hay resultados para «{{ search() }}».</p>
+    <p>No hay resultados para «{{ term() }}».</p>
   </div>
 }
