@@ -1,8 +1,8 @@
 # Raids PKMN
 
-Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los datos del gimnasio (ubicación, nivel, horario) para copiarlo y compartirlo en WhatsApp, Discord o Telegram y convocar a otros jugadores.
+Aplicación web para jugadores de Pokémon GO: publica raids con los datos del gimnasio (ubicación, nivel y horario) y copia el texto formateado de cada raid desde sus tarjetas para compartirlo en WhatsApp, Discord o Telegram y convocar a otros jugadores.
 
-> **Estado:** el backend expone una API REST de gimnasios, Pokémon, niveles y raids (con stream SSE en tiempo real). El frontend (Angular 22) permite seleccionar un gimnasio, rellenar los datos de la raid, generar el texto formateado y copiarlo al portapapeles con un clic, además de listar las raids activas y confirmar asistencia. Backend y frontend tienen CI propio (tests, lint, formato y build).
+> **Estado:** el backend expone una API REST de gimnasios, Pokémon, niveles y raids (con stream SSE en tiempo real) y documentación OpenAPI. El frontend (Angular 22) permite seleccionar un gimnasio, publicar la raid, listar las raids activas en tiempo real, confirmar asistencia y copiar el texto formateado desde las tarjetas. Backend y frontend tienen CI propio (tests, lint, formato y build).
 
 ## Estado del proyecto
 
@@ -10,18 +10,19 @@ Aplicación web para jugadores de Pokémon GO: arma el texto de una raid con los
 |-------|--------|
 | Backend — API REST de gimnasios, Pokémon y niveles (listado, filtros, detalle) | ✅ Implementado y con tests |
 | Backend — API REST de raids (publicar, listar activas, confirmar asistencia, borrar, stream SSE) | ✅ Implementado y con tests |
-| Frontend — selección de gimnasio, formulario de raid, generación del texto y copiado al portapapeles | ✅ Implementado |
-| Frontend — listado de raids en tiempo real (SSE) con confirmación de asistencia | ✅ Implementado |
+| Frontend — selección de gimnasio, publicación de raids, listado en tiempo real y confirmación de asistencia | ✅ Implementado |
+| Frontend — accesibilidad por teclado de tarjetas, header y mapas (foco visible, `prefers-reduced-motion` y acciones solo desde botones nativos) | ✅ Implementado |
+| Documentación OpenAPI (Swagger UI en `/swagger-ui` y documento en `/v3/api-docs`) | ✅ Implementado |
 | Creación y moderación de gimnasios (cuota diaria, estados, panel de administración por rol) | ✅ Implementado |
 | Autenticación con Keycloak (sesión de servidor, single sign-out) y tema claro/oscuro | ✅ Implementado |
-| CI de backend y frontend (GitHub Actions) | ✅ Implementado |
+| CI de backend, frontend y E2E (GitHub Actions) | ✅ Implementado |
 | Pruebas E2E del flujo completo | ✅ Implementado con Playwright (ver [Pruebas end-to-end](#pruebas-end-to-end)) |
 | Artefactos y estrategia de despliegue a producción | ⏳ Pendiente (ver [Qué falta](#qué-falta)) |
 
 ## Stack
 
-- **Backend:** Java 21, Spring Boot 4.1.1, Maven (wrapper `mvnw`). Gimnasios, niveles y raids persistidos en PostgreSQL (Spring Data JPA + Flyway); el catálogo Pokémon vive en memoria con refresco asíncrono desde PokeAPI. Autenticación OAuth 2.0 / OpenID Connect contra Keycloak.
-- **Frontend:** Angular 22 (zoneless, componentes standalone, signals y `httpResource`), gestionado con pnpm. El formulario de gimnasio usa Leaflet con tiles de OpenStreetMap para elegir la ubicación y geocodificación inversa (Nominatim) para rellenar dirección y ciudad.
+- **Backend:** Java 21, Spring Boot 4.1.1, Maven (wrapper `mvnw`). Gimnasios, niveles y raids persistidos en PostgreSQL (Spring Data JPA + Flyway); el catálogo Pokémon vive en memoria con refresco asíncrono desde PokeAPI. Autenticación OAuth 2.0 / OpenID Connect contra Keycloak, documentación OpenAPI con Springdoc y errores `ProblemDetail` (RFC 9457).
+- **Frontend:** Angular 22 (zoneless, componentes standalone, signals, `httpResource` y stores `@ngrx/signals`), gestionado con pnpm. El formulario de gimnasio usa Leaflet con tiles de OpenStreetMap para elegir la ubicación y geocodificación inversa (Nominatim) para rellenar dirección y ciudad.
 - **Infraestructura de desarrollo:** PostgreSQL 18 y Keycloak 26.8 vía Docker Compose.
 
 ## Diseño
@@ -97,7 +98,7 @@ pnpm install
 pnpm start
 ```
 
-Queda en <http://localhost:4200>. El flujo es: elegir un gimnasio → rellenar el formulario de la raid → generar el texto → copiarlo al portapapeles con un clic. La barra lateral de raids (`/raids`) muestra las raids activas en tiempo real con confirmación de asistencia; la búsqueda del listado de gimnasios se enfoca con `Ctrl+K` (`⌘K` en macOS).
+Queda en <http://localhost:4200>. El flujo es: elegir un gimnasio → rellenar el formulario de la raid → publicar la raid → copiar el texto formateado desde su tarjeta en `/raids`. La pantalla de raids (`/raids`) muestra las raids activas en tiempo real con confirmación de asistencia; la búsqueda del listado de gimnasios se enfoca con `Ctrl+K` (`⌘K` en macOS). Las acciones principales son operables con teclado: la selección de gimnasio y el mapa de una raid se activan desde botones nativos, sin depender del clic en el cuerpo de las tarjetas.
 
 El frontend no guarda tokens: la sesión vive en el backend (cookie `JSESSIONID`). Las peticiones se envían con credenciales y, ante una respuesta `401`, el interceptor redirige a `{backendUrl}/oauth2/authorization/keycloak?returnUrl={frontendUrl}`.
 
@@ -156,7 +157,7 @@ La protección CSRF se mantiene activa salvo en `/api/**` (consumida por XHR des
 
 Base: `http://localhost:8080/api/v1`
 
-Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin sesión válida la API responde `401 Unauthorized`.
+Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin sesión válida la API responde `401 Unauthorized`. La documentación interactiva está en `/swagger-ui` y el documento OpenAPI en `/v3/api-docs`; ambos son públicos, igual que `GET /actuator/health`.
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
@@ -179,14 +180,19 @@ Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin ses
 | `DELETE` | `/raids/{id}` | Elimina una raid (solo el creador) |
 | `GET` | `/raids/stream` | Stream SSE de eventos de raids en tiempo real |
 
-Además, `GET /actuator/health` está expuesto sin sesión (el único endpoint operativo público; el resto de la superficie de Actuator no está expuesta).
+Además, `GET /actuator/health`, `/v3/api-docs` y `/swagger-ui` están expuestos sin sesión; el resto de la superficie de Actuator no está expuesta.
 
 ### Errores
 
-Todos los errores devuelven el mismo cuerpo JSON:
+Todos los errores devuelven un cuerpo `ProblemDetail` (RFC 9457) con `status` y `detail`; los errores de validación añaden la extensión `errors` con una entrada `{ "field", "message" }` por violación:
 
 ```json
-{ "status": 404, "message": "No se encontró el gimnasio con id 00000000-0000-0000-0000-000000000000" }
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "No se encontró el gimnasio con id 00000000-0000-0000-0000-000000000000"
+}
 ```
 
 | Código | Cuándo |
@@ -251,7 +257,12 @@ curl 'http://localhost:8080/api/v1/gyms/00000000-0000-0000-0000-000000000000'
 ```
 
 ```json
-{ "status": 404, "message": "No se encontró el gimnasio con id 00000000-0000-0000-0000-000000000000" }
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "No se encontró el gimnasio con id 00000000-0000-0000-0000-000000000000"
+}
 ```
 
 ### Creación y moderación de gimnasios
@@ -468,10 +479,10 @@ Backend:
 
 ```bash
 cd backend
-./mvnw test     # 247 tests: endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids
+./mvnw test     # 341 tests: endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids
 ```
 
-Los tests de integración `@SpringBootTest` (controladores y configuración de seguridad) usan un PostgreSQL efímero vía Testcontainers (imagen `postgres:18.0`, la misma del stack de desarrollo): Flyway aplica las migraciones V1–V6 en cada arranque y siembra el catálogo que los tests verifican. La suite no necesita ninguna base de datos preconfigurada — el único prerrequisito es tener Docker disponible.
+Los tests de integración `@SpringBootTest` (controladores y configuración de seguridad) usan un PostgreSQL efímero vía Testcontainers (imagen `postgres:18.0`, la misma del stack de desarrollo): Flyway aplica las migraciones V1–V6 en cada arranque y siembra el catálogo que los tests verifican. La suite no necesita ninguna base de datos preconfigurada — el único prerrequisito es tener Docker disponible. `mvn test` también ejecuta el gate de cobertura JaCoCo (90 % de líneas y 75 % de ramas en el bundle; 85 % de líneas en los paquetes de dominio).
 
 Los tests de seguridad levantan un servidor OIDC simulado, por lo que no necesitan un Keycloak real ni variables de entorno.
 
@@ -479,15 +490,14 @@ Frontend:
 
 ```bash
 cd frontend
-# El browser headless necesita CHROME_BIN apuntando a un Chromium/Chrome instalado
-CHROME_BIN=/usr/bin/chromium pnpm exec ng test --watch=false --browsers=ChromeHeadlessNoSandbox
+pnpm exec ng test --watch=false
 ```
 
-321 tests: cubren los interceptores (autenticación y credenciales), la guarda de selección de gimnasio, el servicio de tiempo real (SSE), los servicios HTTP y de formato, los stores del listado de raids y de gimnasios, los componentes de página (gimnasios, formulario, raids, panel de administración y mis gimnasios), la geolocalización y el filtro por cercanía, el header, la raíz de la aplicación, las rutas y los componentes compartidos (pager, estado de lista, píldora de tipo, tarjetas de raid/gimnasio y modal de mapa).
+381 tests en 44 archivos, ejecutados con Vitest sobre jsdom (sin navegador): cubren los interceptores (autenticación y credenciales), la guarda de selección de gimnasio, el servicio de tiempo real (SSE), los servicios HTTP y de formato, los stores del listado de raids y de gimnasios, los componentes de página (gimnasios, formulario, raids, panel de administración y mis gimnasios), la geolocalización y el filtro por cercanía, el header, la raíz de la aplicación, las rutas, la accesibilidad por teclado de tarjetas, header y mapas y los componentes compartidos (pager, estado de lista, píldora de tipo, tarjetas de raid/gimnasio y modal de mapa).
 
 ## Pruebas end-to-end
 
-La suite E2E (`e2e/`) ejercita la aplicación completa contra el stack de desarrollo real (Keycloak + PostgreSQL + backend + frontend), sin mocks. Cubre los flujos críticos:
+La suite E2E (`e2e/`) ejercita la aplicación completa contra el stack de desarrollo real (Keycloak + PostgreSQL + backend + frontend), sin mocks. Son 20 tests en 9 archivos: 3 de autenticación en el proyecto `setup` y 17 en el proyecto `chromium`. Cubre los flujos críticos:
 
 | Spec | Flujo que verifica |
 |------|--------------------|
@@ -498,10 +508,12 @@ La suite E2E (`e2e/`) ejercita la aplicación completa contra el stack de desarr
 | `permissions.spec.ts` | El secundario ve la raid del principal pero no puede borrarla: sin control en la UI y 403 por API |
 | `gym-moderation.spec.ts` | Un usuario crea un gimnasio y un administrador lo aprueba; elegir ubicación con clic en el mapa |
 | `nearby-filter.spec.ts` | Filtro de cercanía en gimnasios y raids: radio, orden por cercanía, distancias y permiso denegado |
+| `keyboard-a11y.spec.ts` | Selección de gimnasio, modal de mapa, marca del header y marcador de cercanía solo con teclado; el clic en el cuerpo de las tarjetas no ejecuta la acción |
 
 ### Prerrequisitos
 
 - **Docker**: el `globalSetup` levanta `docker compose` (Keycloak + las dos PostgreSQL) y espera sus health checks.
+- **Chromium de Playwright**: si no está instalado, ejecuta `pnpm exec playwright install chromium --with-deps` dentro de `e2e/`.
 - **Identidades de prueba** en `e2e/.env.e2e` (sección siguiente).
 - **Node.js y pnpm**, con la misma versión que el frontend (`pnpm@12.30.1`).
 
@@ -552,7 +564,7 @@ pnpm format:check  # comprueba el formato sin escribir (útil en CI)
 GitHub Actions ejecuta en cada push a `main` y en cada pull request (con cancelación del run anterior en la misma ref):
 
 - **Backend** (`.github/workflows/backend-ci.yml`): `mvn test` con caché del repositorio Maven. La suite usa Testcontainers, para lo que el runner de Ubuntu trae Docker preinstalado.
-- **Frontend** (`.github/workflows/frontend-ci.yml`): los cuatro quality gates — `pnpm lint`, `pnpm format:check`, tests unitarios (Chrome aprovisionado determinísticamente y `ChromeHeadlessNoSandbox`) y build de producción (valida el `fileReplacements` de `environment.prod.ts`). Instala dependencias con `--frozen-lockfile` y usa la versión de pnpm del campo `packageManager`.
+- **Frontend** (`.github/workflows/frontend-ci.yml`): los cuatro quality gates — `pnpm lint`, `pnpm format:check`, tests unitarios con Vitest sobre jsdom (sin navegador) y build de producción (valida el `fileReplacements` de `environment.prod.ts`). Instala dependencias con `--frozen-lockfile` y usa la versión de pnpm del campo `packageManager`.
 - **E2E** (`.github/workflows/e2e-ci.yml`): levanta el stack de desarrollo en el runner (compose + provisioning de identidades), compila el backend con caché `~/.m2`, arranca backend y frontend con el `webServer` de Playwright y ejecuta la suite en Chromium. Sube el reporte HTML y los resultados (trazos, vídeos y capturas) como artefactos cuando algo falla; usa credenciales desechables coherentes con `.env.example`.
 
 ## Documentación

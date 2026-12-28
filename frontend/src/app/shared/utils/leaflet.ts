@@ -23,9 +23,13 @@ export type LeafletModule = typeof import('leaflet');
 /** URL del tile de OpenStreetMap (datos ODbL). */
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
-/** Icono por defecto de Leaflet servido desde el CDN oficial. */
-const MARKER_ICON_URL = 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png';
-const MARKER_SHADOW_URL = 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png';
+/**
+ * Icono por defecto de Leaflet autohospedado: las imágenes se copian al
+ * despliegue desde `node_modules/leaflet/dist/images/` vía `assets` en
+ * `angular.json`, de modo que la versión servida sigue a la dependencia.
+ */
+const MARKER_ICON_URL = '/leaflet/marker-icon.png';
+const MARKER_SHADOW_URL = '/leaflet/marker-shadow.png';
 
 /**
  * Carga Leaflet de forma diferida (import dinámico) y normaliza el módulo a
@@ -62,7 +66,7 @@ export async function createLeafletMap(
   return { L, map };
 }
 
-/** Icono por defecto del marcador (pin estándar de Leaflet desde el CDN). */
+/** Icono por defecto del marcador (pin estándar de Leaflet, autohospedado). */
 export function defaultIcon(L: LeafletModule): L.Icon {
   return L.icon({
     iconUrl: MARKER_ICON_URL,

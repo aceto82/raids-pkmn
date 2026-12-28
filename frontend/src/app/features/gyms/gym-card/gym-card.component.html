@@ -1,0 +1,40 @@
+<mat-card class="gym-card">
+  <div class="gym-head">
+    <span class="gym-icon" aria-hidden="true">
+      <mat-icon>place</mat-icon>
+    </span>
+    <h2 class="gym-title">{{ gym().name }}</h2>
+    <button type="button" class="gym-select" (click)="selected.emit(gym())">Seleccionar</button>
+  </div>
+  <p class="gym-desc">{{ gym().address }}</p>
+  <div class="gym-meta">
+    <!-- Distancia al punto del filtro de cercanía (change
+         add-geolocation-distance-filter): solo existe cuando el filtro está
+         activo; sin él la tarjeta mantiene su presentación actual. -->
+    @if (distanceLabel(); as distance) {
+      <span class="meta-item meta-distance">
+        <mat-icon class="meta-icon" aria-hidden="true">near_me</mat-icon>
+        {{ distance }}
+      </span>
+    }
+    <span class="meta-item">
+      <mat-icon class="meta-icon" aria-hidden="true">location_city</mat-icon>
+      {{ gym().city }}
+    </span>
+    <!-- Coordenadas fusionadas con el botón de copiado:
+         el texto visible son las coordenadas y el tooltip
+         es "Copiar coordenadas" (title + aria-label). -->
+    <button
+      type="button"
+      class="meta-item meta-copy"
+      title="Copiar coordenadas"
+      [attr.aria-label]="
+        'Copiar coordenadas ' + gym().coordinates.latitude + ', ' + gym().coordinates.longitude
+      "
+      (click)="copyCoordinates()"
+    >
+      <mat-icon class="meta-icon" aria-hidden="true">pin_drop</mat-icon>
+      {{ gym().coordinates.latitude }}, {{ gym().coordinates.longitude }}
+    </button>
+  </div>
+</mat-card>

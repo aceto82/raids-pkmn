@@ -1,0 +1,115 @@
+/* La tarjeta no es interactiva (change frontend-accessibility-fixes): la
+   selección y la retroalimentación viven en el botón "Seleccionar". */
+.gym-card {
+  position: relative;
+  border-radius: var(--rp-radius-md);
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-outline);
+  box-shadow: var(--rp-elevation-1);
+  padding: 20px 24px;
+  overflow: hidden;
+}
+
+.gym-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Ícono de acento (D2): el modelo Gym no expone color de equipo, así que
+ el indicador discreto del acento vive en el ícono. */
+.gym-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #8b5cf6, var(--rp-accent));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+}
+.gym-icon mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.gym-title {
+  margin: 0;
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--rp-text);
+}
+
+/* Retroalimentación de la acción de selección (change
+   frontend-accessibility-fixes): hover con tinte de acento y pulsación
+   breve al activar, antes solo en la tarjeta entera. */
+.gym-select {
+  flex: none;
+  border: none;
+  border-radius: var(--rp-radius-sm);
+  background: var(--rp-surface-strong);
+  color: var(--rp-text);
+  padding: 8px 18px;
+  font:
+    500 14px 'Inter',
+    'Roboto',
+    sans-serif;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  transition:
+    background-color var(--rp-transition-fast),
+    transform var(--rp-transition-fast);
+}
+
+@media (hover: hover) {
+  .gym-select:hover {
+    background: color-mix(in srgb, var(--rp-accent) 18%, var(--rp-surface-strong));
+  }
+}
+
+.gym-select:active {
+  transform: scale(0.97);
+}
+
+.gym-desc {
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: var(--rp-text-muted);
+}
+
+.gym-meta {
+  margin: 16px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--rp-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.meta-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  opacity: 0.8;
+}
+
+/* Coordenadas como botón de copiado: aspecto muted del meta
+ (heredado de .meta-item) con hover que aclara el texto. */
+.meta-copy {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.meta-copy:hover {
+  color: var(--rp-text);
+}

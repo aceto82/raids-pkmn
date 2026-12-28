@@ -15,6 +15,23 @@
   margin: 0.25rem 0 0;
 }
 
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.search-field {
+  flex: 1 1 14rem;
+}
+
+.city-field,
+.status-field {
+  flex: 0 0 auto;
+  min-width: 12rem;
+}
+
 .gym-list {
   display: flex;
   flex-direction: column;

@@ -151,24 +151,52 @@ async function provisionKeycloak(env = loadEnv()) {
     );
   }
 
-  // 1b. Fijar el loginTheme del realm. El --import-realm no reaplica cambios
-  // sobre datos existentes, así que este paso cubre bases ya creadas. Se lee la
-  // representación actual y se reenvía completa, cambiando solo loginTheme.
+  // 1b. Fijar loginTheme y la configuración de auto-registro del realm.
+  // El --import-realm no reaplica cambios sobre datos existentes, así que este
+  // paso cubre bases ya creadas. Se lee la representación actual y se reenvía
+  // completa, cambiando solo los campos que difieren (idempotente).
   const realmRep = await admin(`/admin/realms/${encodeURIComponent(config.realm)}`).then((r) =>
     r.json(),
   );
-  if (realmRep.loginTheme !== LOGIN_THEME) {
+  const realmFix = { loginTheme: LOGIN_THEME, registrationAllowed: true, registrationEmailAsUsername: true, verifyEmail: false };
+  const realmDrift = Object.entries(realmFix).filter(([key, value]) => realmRep[key] !== value);
+  if (realmDrift.length > 0) {
     await admin(`/admin/realms/${encodeURIComponent(config.realm)}`, {
       method: "PUT",
-      body: { ...realmRep, loginTheme: LOGIN_THEME },
+      body: { ...realmRep, ...realmFix },
     });
-    console.log(`✓ loginTheme '${LOGIN_THEME}' fijado en el realm '${config.realm}'.`);
+    console.log(`✓ Realm actualizado (${realmDrift.map(([key]) => key).join(", ")}).`);
   }
 
-  // 2. Roles de realm admin/user (idempotente; el export ya los declara, esto
-  // cubre bases ya creadas). La asignación de 'admin' es explícita, nunca por defecto.
-  for (const roleName of ["admin", "user"]) {
+  // 2. Roles de realm ROLE_USER/ROLE_ADMIN (idempotente; el export ya los declara,
+  // esto cubre bases ya creadas). La asignación de ROLE_ADMIN es explícita, nunca
+  // por defecto; ROLE_USER es el rol por defecto vía defaultRoles del export.
+  for (const roleName of ["ROLE_USER", "ROLE_ADMIN"]) {
     await ensureRealmRole(admin, config.realm, roleName);
+  }
+
+  // 2b. Limpieza de los roles legacy 'admin'/'user' (bases creadas antes del
+  // renombrado): reasignar sus usuarios a los nombres nuevos antes de borrarlos.
+  // El orden importa: un rol referenciado no se puede eliminar (Keycloak lo
+  // oculta del listado pero mantiene la referencia).
+  for (const [legacy, replacement] of [
+    ["admin", "ROLE_ADMIN"],
+    ["user", "ROLE_USER"],
+  ]) {
+    const legacyRole = await admin(`/admin/realms/${encodeURIComponent(config.realm)}/roles/${encodeURIComponent(legacy)}`)
+      .then((r) => r.json())
+      .catch(() => null);
+    if (!legacyRole) continue;
+    const holders = await admin(
+      `/admin/realms/${encodeURIComponent(config.realm)}/users-in-role?roleName=${encodeURIComponent(legacy)}&briefRepresentation=true`,
+    ).then((r) => r.json());
+    for (const holder of holders) {
+      await assignRealmRole(admin, config.realm, holder.id, replacement);
+    }
+    await admin(`/admin/realms/${encodeURIComponent(config.realm)}/roles/${encodeURIComponent(legacy)}`, {
+      method: "DELETE",
+    });
+    console.log(`✓ Rol legacy '${legacy}' eliminado (${holders.length} usuario(s) reasignado(s) a '${replacement}').`);
   }
 
   // 3. Fijar el secret del cliente del backend (el export no lo contiene).
@@ -194,8 +222,14 @@ async function provisionKeycloak(env = loadEnv()) {
     const found = await admin(
       `/admin/realms/${encodeURIComponent(config.realm)}/users?username=${encodeURIComponent(user.username)}`,
     ).then((r) => r.json());
-    const existing = found.find((u) => u.username === user.username);
     const profile = deriveProfile(user.username);
+    // La búsqueda por username es parcial (contiene), así que se filtra por
+    // igualdad exacta de username o email; sin esto, una cuenta registrada
+    // antes (email como username) puede no aparecer y reintentar su creación
+    // da 409 'User exists with same email'.
+    const existing = found.find(
+      (u) => u.username === user.username || u.email === profile.email,
+    );
     let userId;
     if (existing) {
       userId = existing.id;
@@ -224,9 +258,10 @@ async function provisionKeycloak(env = loadEnv()) {
     const userId = await upsertUser(admin, config, config.adminUser);
     provisioned.push({ username: config.adminUser.username, userId, isAdmin: true });
   }
-  // Asignar roles: 'admin' solo al usuario administrador dedicado; 'user' al resto.
+  // Asignar roles: ROLE_ADMIN solo al usuario administrador dedicado; el resto
+  // recibe ROLE_USER (ya lo trae por defaultRole, se reafirma por si acaso).
   for (const entry of provisioned) {
-    await assignRealmRole(admin, config.realm, entry.userId, entry.isAdmin ? "admin" : "user");
+    await assignRealmRole(admin, config.realm, entry.userId, entry.isAdmin ? "ROLE_ADMIN" : "ROLE_USER");
   }
 
   console.log("Provisioning E2E completado.");
@@ -260,7 +295,11 @@ async function upsertUser(admin, config, user) {
   const found = await admin(
     `/admin/realms/${encodeURIComponent(config.realm)}/users?username=${encodeURIComponent(user.username)}`,
   ).then((r) => r.json());
-  const existing = found.find((u) => u.username === user.username);
+  const profile = deriveProfile(user.username);
+  // Mismo criterio que el bucle principal: igualdad exacta por username o email.
+  const existing = found.find(
+    (u) => u.username === user.username || u.email === profile.email,
+  );
   let userId;
   if (existing) {
     userId = existing.id;

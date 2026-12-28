@@ -4,33 +4,72 @@
     <p class="page-subtitle">Revisa y modera los gimnasios de la plataforma.</p>
   </header>
 
-  <mat-form-field appearance="outline">
-    <mat-label>Estado</mat-label>
-    <mat-select
-      [value]="statusFilter()"
-      (selectionChange)="statusFilter.set($event.value || undefined)"
-      aria-label="Filtrar por estado"
-    >
-      <mat-option [value]="undefined">Todos</mat-option>
-      <mat-option value="PENDIENTE">Pendientes</mat-option>
-      <mat-option value="ACTIVO">Activos</mat-option>
-      <mat-option value="INACTIVO">Inactivos</mat-option>
-    </mat-select>
-  </mat-form-field>
+  <!-- Barra de herramientas: búsqueda, ciudad y estado en el mismo nivel. -->
+  <div class="admin-toolbar">
+    <mat-form-field class="search-field" appearance="outline">
+      <input
+        matInput
+        id="admin-gym-search"
+        [value]="search()"
+        (input)="onSearchInput($event)"
+        placeholder="Nombre o dirección"
+        aria-label="Buscar gimnasio"
+        autocomplete="off"
+      />
+    </mat-form-field>
 
-  @if (gyms.isLoading()) {
+    <mat-form-field class="city-field" appearance="outline">
+      <mat-label>Ciudad</mat-label>
+      <mat-select
+        id="admin-gym-city"
+        [value]="cityFilter()"
+        (selectionChange)="onCityChange($event.value)"
+        aria-label="Filtrar por ciudad"
+      >
+        <mat-option value="">Todas las ciudades</mat-option>
+        @for (cityName of cities(); track cityName) {
+          <mat-option [value]="cityName">{{ cityName }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field class="status-field" appearance="outline">
+      <mat-label>Estado</mat-label>
+      <mat-select
+        id="admin-gym-status"
+        [value]="statusFilter()"
+        (selectionChange)="onStatusChange($event.value)"
+        aria-label="Filtrar por estado"
+      >
+        <mat-option [value]="undefined">Todos</mat-option>
+        <mat-option value="PENDIENTE">Pendientes</mat-option>
+        <mat-option value="ACTIVO">Activos</mat-option>
+        <mat-option value="INACTIVO">Inactivos</mat-option>
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  @if (citiesError()) {
+    <app-list-state
+      variant="error"
+      icon="cloud_off"
+      message="No se pudieron cargar las ciudades del filtro."
+    />
+  }
+
+  @if (loading()) {
     <p class="state">Cargando gimnasios…</p>
-  } @else if (gyms.error()) {
+  } @else if (error()) {
     <app-list-state
       variant="error"
       icon="cloud_off"
       message="No se pudo cargar la lista de gimnasios."
     />
-  } @else if (gyms.hasValue() && gyms.value().length === 0) {
-    <p class="state">No hay gimnasios con este estado.</p>
+  } @else if (gyms().length === 0) {
+    <app-list-state variant="empty" icon="search_off" [message]="emptyMessage()" />
   } @else {
     <div class="gym-list">
-      @for (gym of gyms.value() ?? []; track gym.id) {
+      @for (gym of gyms(); track gym.id) {
         <mat-card>
           <mat-card-header>
             <mat-card-title>{{ gym.name }}</mat-card-title>
@@ -57,5 +96,14 @@
         </mat-card>
       }
     </div>
+
+    <!-- Paginador compartido con el resto de listados: ventana de números,
+         raya separadora, total y chevron prev/next. Se oculta con una sola página. -->
+    <app-pager
+      [page]="page()"
+      [totalPages]="totalPages()"
+      ariaLabel="Paginación de gimnasios administrados"
+      (pageChange)="gotoPage($event)"
+    />
   }
 </div>

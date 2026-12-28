@@ -14,5 +14,10 @@ export const routes: Routes = [
     path: 'raids',
     loadChildren: () => import('./features/raids/raids.routes').then((m) => m.raidsRoutes),
   },
+  {
+    path: 'perfil',
+    loadChildren: () =>
+      import('./features/user-profile/user-profile.routes').then((m) => m.userProfileRoutes),
+  },
   { path: '**', redirectTo: '' },
 ];

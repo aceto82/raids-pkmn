@@ -1,5 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer } from '@angular/platform-browser';
 import { httpResource } from '@angular/common/http';
 import { finalize, startWith } from 'rxjs';
@@ -26,7 +33,7 @@ import type { Gym } from '@features/gyms/models/gym';
 import type { Level } from '@features/levels/models/level';
 import type { Pokemon } from '@features/pokemons/models/pokemon';
 import type { GymColor } from '@features/raid-form/models/raid-form';
-import { POKEMON_TYPE_COLORS, typeIconUrl } from '@shared/utils/pokemon-type-colors';
+import { pokemonTypeColor, typeIconUrl } from '@shared/utils/pokemon-type-colors';
 import { GymSelectionService } from '@features/gyms/gym-selection.service';
 import { LevelService } from '@features/levels/level.service';
 import { buildOsmEmbedUrl } from '@shared/utils/osm';
@@ -77,7 +84,7 @@ function onlyNumeric(control: AbstractControl): ValidationErrors | null {
 }
 
 @Component({
-  selector: 'app-gym',
+  selector: 'app-raid-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -108,6 +115,7 @@ export class RaidFormComponent {
   private readonly snackBar = inject(MatSnackBar);
   private readonly raidsService = inject(RaidsService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly destroyRef = inject(DestroyRef);
   /** Evita doble envío mientras la creación está en vuelo. */
   readonly creating = signal(false);
 
@@ -150,7 +158,8 @@ export class RaidFormComponent {
     confirmed: this.confirmedControl,
   });
 
-  gym = signal<Gym | null>(null);
+  /** Gimnasio seleccionado en el listado de gimnasios (lo lee `GymSelectionService`). */
+  gym = signal<Gym | null>(this.gymSelection.selectedGym());
   /**
    * Catálogo de niveles: lo lee `httpResource()`, que cancela la petición al destruir
    * el componente (antes era un `subscribe` manual que sobrevivía a la destrucción).
@@ -200,11 +209,11 @@ export class RaidFormComponent {
   /** Primer tipo del jefe: da color al panel, la marca de agua y el tinte. */
   firstType = computed(() => this.pokemon()?.types?.[0] ?? '');
 
-  firstTypeColor = computed(() => this.colorOf(this.firstType()));
+  firstTypeColor = computed(() => pokemonTypeColor(this.firstType()));
 
   panelColor = computed(() => {
     const type = this.firstType();
-    return type ? this.colorOf(type) : 'var(--rp-surface-strong)';
+    return type ? pokemonTypeColor(type) : 'var(--rp-surface-strong)';
   });
 
   /**
@@ -215,10 +224,6 @@ export class RaidFormComponent {
     const type = this.firstType();
     return type ? typeIconUrl(type) : '';
   });
-
-  private colorOf(type: string): string {
-    return (POKEMON_TYPE_COLORS as Record<string, string>)[type] ?? '#919AA2';
-  }
 
   /**
    * Sprite del jefe: ilustración oficial shiny si el toggler está activo,
@@ -232,11 +237,6 @@ export class RaidFormComponent {
     const url = this.bossShiny() ? p.sprites.front_shiny : p.sprites.front_default;
     return this.sanitizer.bypassSecurityTrustResourceUrl(url);
   });
-
-  constructor() {
-    const gym = this.gymSelection.selectedGym();
-    this.gym.set(gym);
-  }
 
   /**
    * La señal `pokemon` es la única fuente de verdad del jefe: `bossId` y
@@ -312,7 +312,10 @@ export class RaidFormComponent {
     // lanza: sin él el botón quedaría bloqueado indefinidamente.
     this.raidsService
       .createRaid(request)
-      .pipe(finalize(() => this.creating.set(false)))
+      .pipe(
+        finalize(() => this.creating.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: () => this.router.navigate(['/raids']),
         error: (e: unknown) => {

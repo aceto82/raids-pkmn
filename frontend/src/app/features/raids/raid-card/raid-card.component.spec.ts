@@ -51,7 +51,8 @@ describe('RaidCardComponent', () => {
   }
 
   beforeEach(() => {
-    clipboardCopy = vi.fn();
+    // El mock simula una escritura exitosa; el test de fallo la revierte a `false`.
+    clipboardCopy = vi.fn().mockReturnValue(true);
     snackBarOpen = vi.fn();
     TestBed.configureTestingModule({
       imports: [RaidCardComponent],
@@ -212,23 +213,24 @@ describe('RaidCardComponent', () => {
     expect(fixture.nativeElement.querySelector('.raid-sprite-fallback')).not.toBeNull();
   });
 
-  it('emite openMap con la raid al hacer click en la card', () => {
+  it('el clic en el cuerpo de la tarjeta no emite openMap (la tarjeta no es interactiva)', () => {
     create();
     const emitted: Raid[] = [];
     fixture.componentInstance.openMap.subscribe((r) => emitted.push(r));
 
     (fixture.nativeElement.querySelector('.raid-card') as HTMLElement).click();
 
-    expect(emitted).toEqual([raid]);
+    expect(emitted).toEqual([]);
   });
 
-  it('emite openMap con la raid al presionar Enter en la card', () => {
+  it('el botón "Ver mapa" emite openMap con la raid y su etiqueta accesible', () => {
     create();
     const emitted: Raid[] = [];
     fixture.componentInstance.openMap.subscribe((r) => emitted.push(r));
 
-    const card = fixture.nativeElement.querySelector('.raid-card') as HTMLElement;
-    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const button = fixture.nativeElement.querySelector('.map-button') as HTMLButtonElement;
+    expect(button.getAttribute('aria-label')).toBe('Ver mapa');
+    button.click();
 
     expect(emitted).toEqual([raid]);
   });
@@ -257,18 +259,17 @@ describe('RaidCardComponent', () => {
     expect(emitted[0].event.type).toBe('click');
   });
 
-  it('el card reenvía el $event sin stopPropagation: el caller debe cancelarlo', () => {
-    // Contrato documentado: el card no corta la propagación; el caller
-    // (RaidsComponent) hace stopPropagation en sus handlers para que el clic
-    // en eliminar/confirmar no abra el modal de mapa. Aquí se verifica que el
-    // evento llega íntegro a la card cuando nadie lo detiene.
+  it('el clic en eliminar no abre el modal de mapa (la tarjeta ya no es clicable)', () => {
+    // Contrato actualizado por frontend-accessibility-fixes: la tarjeta ya no
+    // tiene handler de clic, así que ninguna acción del pie puede abrir el
+    // modal de forma incidental; solo el botón "Ver mapa" lo abre.
     create({ canDelete: true });
     const opened: Raid[] = [];
     fixture.componentInstance.openMap.subscribe((r) => opened.push(r));
 
     (fixture.nativeElement.querySelector('.delete-button') as HTMLButtonElement).click();
 
-    expect(opened.length).toBe(1);
+    expect(opened.length).toBe(0);
   });
 
   it('refleja el estado confirmado del botón solo con icono', () => {
@@ -291,6 +292,18 @@ describe('RaidCardComponent', () => {
       '*RAID POKEMON GO BARRANCABERMEJA*\nNivel: Nivel 5\nJefe: Mewtwo oscuro\nLugar: Av. Siempreviva 742\nGimnasio: Gimnasio Norte 💛\nHora: 3:30 PM\nCoordenadas: 7.06, -73.85\nRonda: 1\nConfirmados: 2\nConfirma tu asistencia',
     );
     expect(snackBarOpen).toHaveBeenCalled();
+  });
+
+  it('avisa de error cuando la escritura al portapapeles falla', () => {
+    clipboardCopy.mockReturnValue(false);
+    create();
+
+    (fixture.nativeElement.querySelector('.copy-button') as HTMLButtonElement).click();
+
+    expect(clipboardCopy).toHaveBeenCalledTimes(1);
+    expect(snackBarOpen).toHaveBeenCalledWith('No se pudo copiar al portapapeles', 'Cerrar', {
+      duration: 5000,
+    });
   });
 
   it('copia sin línea de nivel cuando la raid no trae nivel', () => {

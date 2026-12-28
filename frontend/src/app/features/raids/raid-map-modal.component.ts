@@ -19,7 +19,7 @@ export interface RaidMapModalData {
 /**
  * Modal con el mapa del gimnasio de una raid (change
  * add-raid-persistence-and-realtime). Reutiliza el endpoint de embedding de
- * OpenStreetMap (`export/embed.html`) que ya usa el formulario, porque la
+ * OpenStreetMap (`export/embed.html') que ya usa el formulario, porque la
  * página principal de OSM bloquea el framing con su CSP.
  */
 @Component({
@@ -27,70 +27,8 @@ export interface RaidMapModalData {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatDialogModule, MatButtonModule, MatIconModule],
-  template: `
-    <h2 mat-dialog-title class="modal-title">
-      <mat-icon class="gym-icon" aria-hidden="true">place</mat-icon>
-      {{ raid.gym.name }}
-    </h2>
-    <mat-dialog-content>
-      <p class="address">{{ raid.gym.address }}</p>
-      <div class="map">
-        <iframe
-          [src]="mapUrl()"
-          width="100%"
-          height="320"
-          frameborder="0"
-          loading="lazy"
-          [title]="'Mapa del gimnasio ' + raid.gym.name"
-        ></iframe>
-      </div>
-      <p class="coords">
-        <mat-icon class="coords-icon" aria-hidden="true">pin_drop</mat-icon>
-        {{ raid.gym.coordinates.latitude }}, {{ raid.gym.coordinates.longitude }}
-      </p>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button type="button" (click)="close()">Cerrar</button>
-    </mat-dialog-actions>
-  `,
-  styles: [
-    `
-      .modal-title {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 1.2rem;
-      }
-      .gym-icon {
-        color: var(--rp-accent);
-      }
-      .address {
-        margin: 0 0 12px;
-        opacity: 0.8;
-      }
-      .map {
-        border-radius: var(--rp-radius-md);
-        overflow: hidden;
-        border: 1px solid var(--rp-outline);
-      }
-      .map iframe {
-        display: block;
-      }
-      .coords {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        margin: 12px 0 0;
-        font-size: 0.85rem;
-        opacity: 0.75;
-      }
-      .coords-icon {
-        font-size: 18px;
-        width: 18px;
-        height: 18px;
-      }
-    `,
-  ],
+  templateUrl: './raid-map-modal.component.html',
+  styleUrl: './raid-map-modal.component.scss',
 })
 export class RaidMapModalComponent {
   private readonly dialogRef = inject(MatDialogRef<RaidMapModalComponent>);

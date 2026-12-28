@@ -139,25 +139,44 @@ El sistema SHALL redirigir al usuario al login de Keycloak cuando una llamada a 
 - **WHEN** un usuario autenticado pulsa "Cerrar sesión"
 - **THEN** la app llama al endpoint de logout del backend
 ### Requirement: Tema oscuro
-El sistema SHALL permitir alternar entre el tema claro y el tema oscuro.
+El sistema SHALL permitir alternar entre el tema claro y el tema oscuro. La elección del usuario SHALL persistir entre recargas, y mientras no exista una elección guardada el tema SHALL seguir la preferencia del sistema (`prefers-color-scheme`).
 
 #### Scenario: Alternar tema
 - **WHEN** un usuario pulsa el botón de tema
 - **THEN** la app cambia entre el tema claro y el tema oscuro
+
+#### Scenario: Persistencia de la elección
+- **WHEN** un usuario alterna el tema y recarga la aplicación
+- **THEN** la app restaura el tema elegido antes de la recarga
+
+#### Scenario: Seguir al sistema sin elección guardada
+- **WHEN** no hay tema guardado y el sistema cambia su preferencia claro/oscuro
+- **THEN** la app aplica el tema correspondiente a la nueva preferencia del sistema
+
+#### Scenario: Elección guardada prevalece sobre el sistema
+- **WHEN** hay un tema guardado y el sistema cambia su preferencia claro/oscuro
+- **THEN** la app conserva el tema guardado y no lo sobrescribe
 ### Requirement: Retroalimentación visual interactiva en los gimnasios
-El sistema SHALL dar retroalimentación visual al usuario cuando interactúa con las tarjetas de gimnasio: al pasar el mouse sobre una tarjeta y al hacer click en ella.
+El sistema SHALL dar retroalimentación visual al usuario al interactuar con el
+botón "Seleccionar" de una tarjeta de gimnasio: al pasar el mouse sobre el
+botón y al activarlo. El cuerpo de la tarjeta NO SHALL ser interactivo: hacer
+clic fuera de los botones de la tarjeta no SHALL seleccionar el gimnasio.
 
 #### Scenario: Hover sobre una tarjeta de gimnasio
 - **WHEN** el usuario pasa el mouse sobre una tarjeta de gimnasio
-- **THEN** la tarjeta eleva su sombra y se desplaza ligeramente hacia arriba con una transición suave, indicando que es interactiva
+- **THEN** la tarjeta no se eleva ni se desplaza (ya no es interactiva); la retroalimentación de hover aparece solo sobre el botón "Seleccionar"
 
 #### Scenario: Click en una tarjeta de gimnasio
-- **WHEN** el usuario hace click sobre una tarjeta de gimnasio
-- **THEN** la tarjeta muestra un efecto de pulsación (ripple y/o reducción temporal de escala) antes de ejecutar la acción de seleccionar
+- **WHEN** el usuario hace clic en el cuerpo de una tarjeta de gimnasio fuera de los botones de la tarjeta
+- **THEN** no se selecciona ningún gimnasio ni se navega
+
+#### Scenario: Activar el botón de seleccionar
+- **WHEN** el usuario pulsa el botón "Seleccionar" de una tarjeta de gimnasio
+- **THEN** el botón muestra un efecto de pulsación breve antes de ejecutar la acción de seleccionar
 
 #### Scenario: Sin retroalimentación en dispositivos táctiles
 - **WHEN** el usuario usa la aplicación en un dispositivo sin mouse
-- **THEN** la tarjeta sigue respondiendo al toque con el efecto de pulsación, sin efectos de hover bloqueantes
+- **THEN** el botón "Seleccionar" sigue respondiendo al toque con el efecto de pulsación, sin efectos de hover bloqueantes
 ### Requirement: Favicon de la aplicación
 La aplicación SHALL servir un favicon SVG con las iniciales "RP" para evitar el error 404 del favicon y mostrar la identidad de la app en la pestaña del navegador.
 
@@ -374,11 +393,21 @@ La tarjeta de raid SHALL mostrar el icono del gimnasio con el color del equipo s
 - **THEN** el icono del gimnasio se muestra con un tono neutro visible sobre la tarjeta
 
 ### Requirement: Modal de mapa al seleccionar una raid
-El sistema SHALL abrir un modal con un mapa centrado en las coordenadas del gimnasio de la raid cuando el usuario haga clic en la tarjeta de la raid. El mapa SHALL usar el mismo mecanismo de incrustación de OpenStreetMap que el formulario. El clic en el botón de confirmar o en el botón de copiar NO SHALL abrir el modal.
+El sistema SHALL abrir un modal con un mapa centrado en las coordenadas del
+gimnasio de la raid cuando el usuario active el botón "Ver mapa" de la
+tarjeta. El botón SHALL mostrarse solo con su icono y expresar su acción en
+texto accesible (tooltip y etiqueta accesible). El mapa SHALL usar el mismo
+mecanismo de incrustación de OpenStreetMap que el formulario. El clic en el
+cuerpo de la tarjeta, en el botón de confirmar o en el botón de copiar NO
+SHALL abrir el modal.
 
 #### Scenario: Abrir el modal de mapa
-- **WHEN** un usuario hace clic en la tarjeta de una raid (fuera del botón de confirmar)
+- **WHEN** un usuario pulsa el botón "Ver mapa" de una tarjeta de raid
 - **THEN** la app abre un modal con un mapa centrado en las coordenadas del gimnasio de la raid
+
+#### Scenario: Clic en el cuerpo de la tarjeta no abre el modal
+- **WHEN** un usuario hace clic en el cuerpo de una tarjeta de raid fuera de sus botones
+- **THEN** el modal de mapa no se abre
 
 #### Scenario: Clic en confirmar no abre el modal
 - **WHEN** un usuario pulsa el botón de confirmar asistencia de una tarjeta
@@ -761,7 +790,11 @@ El frontend SHALL ofrecer una pantalla de creación de gimnasios con nombre, dir
 - **THEN** el frontend rechaza el envío y señala el campo de coordenada inválido
 
 ### Requirement: Elegir la ubicación en el mapa
-El formulario de gimnasio SHALL permitir elegir la ubicación haciendo clic en un mapa interactivo, mostrando un marcador en el punto elegido que se puede arrastrar para afinar la coordenada.
+El formulario de gimnasio SHALL permitir elegir la ubicación haciendo clic en
+un mapa interactivo, mostrando un marcador en el punto elegido que se puede
+arrastrar para afinar la coordenada. El mapa SHALL ser operable con teclado
+(desplazamiento y zoom) y los campos numéricos de latitud y longitud SHALL
+seguir disponibles como alternativa para fijar la ubicación sin usar el mapa.
 
 #### Scenario: Elegir la ubicación con un clic en el mapa
 - **WHEN** un usuario hace clic en el mapa del formulario
@@ -774,6 +807,10 @@ El formulario de gimnasio SHALL permitir elegir la ubicación haciendo clic en u
 #### Scenario: Campos numéricos y mapa sincronizados
 - **WHEN** el usuario edita la latitud o la longitud en los campos numéricos
 - **THEN** el mapa reubica el marcador en la coordenada indicada
+
+#### Scenario: Desplazar y hacer zoom con teclado
+- **WHEN** el usuario enfoca el mapa y pulsa las teclas de dirección o +/−
+- **THEN** el mapa se desplaza o cambia de zoom sin necesidad de ratón
 
 ### Requirement: Liberar el mapa al salir del formulario de gimnasio
 El mapa interactivo del formulario de gimnasio SHALL liberar sus recursos al
@@ -797,7 +834,7 @@ aún se está cargando.
 - **THEN** el formulario conserva los valores actuales de dirección y ciudad sin mostrar error
 
 ### Requirement: Mis gimnasios con estado
-El frontend SHALL mostrar los gimnasios creados por el usuario autenticado indicando su estado (`PENDIENTE`, `ACTIVO` o `INACTIVO`).
+El frontend SHALL mostrar los gimnasios creados por el usuario autenticado indicando su estado (`PENDIENTE`, `ACTIVO` o `INACTIVO`). La vista SHALL filtrar por un término de búsqueda sobre nombre o dirección y por ciudad, y SHALL paginar el listado en servidor con 8 registros por página.
 
 #### Scenario: Ver mis gimnasios
 - **WHEN** un usuario autenticado abre la vista de sus gimnasios
@@ -811,8 +848,32 @@ El frontend SHALL mostrar los gimnasios creados por el usuario autenticado indic
 - **WHEN** la petición de gimnasios del usuario falla
 - **THEN** el frontend muestra un estado de error distinguible del estado vacío, sin mostrar la lista vacía como si no hubiera gimnasios
 
+#### Scenario: Buscar mis gimnasios por nombre o dirección
+- **WHEN** el usuario escribe un término de búsqueda en la vista de sus gimnasios
+- **THEN** el frontend muestra únicamente los gimnasios propios cuyo nombre o dirección coinciden con el término
+
+#### Scenario: Filtrar mis gimnasios por ciudad
+- **WHEN** el usuario selecciona una ciudad en la vista de sus gimnasios
+- **THEN** el frontend muestra únicamente los gimnasios propios de esa ciudad
+
+#### Scenario: Combinar búsqueda y ciudad en mis gimnasios
+- **WHEN** el usuario aplica simultáneamente un término de búsqueda y una ciudad
+- **THEN** el frontend muestra únicamente los gimnasios propios que cumplen ambos criterios
+
+#### Scenario: Cambio de filtro reinicia la paginación
+- **WHEN** el usuario cambia el término de búsqueda o la ciudad estando en una página posterior a la primera
+- **THEN** la vista vuelve a la primera página antes de mostrar los nuevos resultados
+
+#### Scenario: Paginador de mis gimnasios
+- **WHEN** el usuario tiene más de 8 gimnasios propios
+- **THEN** el frontend muestra 8 gimnasios por página y permite navegar entre páginas conservando los filtros activos
+
+#### Scenario: Fallo al cargar las ciudades de mis gimnasios
+- **WHEN** la petición de ciudades de los propios gimnasios falla
+- **THEN** el frontend muestra un aviso de error de ciudades sin impedir el resto de la vista
+
 ### Requirement: Panel de administración de gimnasios
-El frontend SHALL ofrecer, solo a usuarios con rol `admin`, un panel para listar todos los gimnasios filtrando por estado, aprobarlos, inactivarlos o reactivarlos, y editar sus campos.
+El frontend SHALL ofrecer, solo a usuarios con rol `admin`, un panel para listar todos los gimnasios filtrando por estado, aprobarlos, inactivarlos o reactivarlos, y editar sus campos. El panel SHALL filtrar además por ciudad y por un término de búsqueda sobre nombre o dirección, y SHALL paginar el listado en servidor con 8 registros por página.
 
 #### Scenario: Admin lista gimnasios por estado
 - **WHEN** un usuario con rol `admin` abre el panel y filtra por estado `PENDIENTE`
@@ -830,6 +891,10 @@ El frontend SHALL ofrecer, solo a usuarios con rol `admin`, un panel para listar
 - **WHEN** un usuario con rol `admin` edita nombre, dirección, ciudad o coordenadas de un gimnasio desde el panel
 - **THEN** el frontend guarda los cambios y el gimnasio conserva su estado
 
+#### Scenario: El formulario de edición precarga el gimnasio por id
+- **WHEN** un usuario con rol `admin` abre el formulario de edición de un gimnasio (`?edit=<id>`), esté el gimnasio en el estado que esté y aunque no aparezca en la primera página del listado
+- **THEN** el frontend consulta el gimnasio por su id vía de administración y precarga nombre, dirección, ciudad y coordenadas en el formulario
+
 #### Scenario: Usuario sin rol admin no accede al panel
 - **WHEN** un usuario autenticado sin rol `admin` intenta abrir el panel de administración
 - **THEN** el frontend no muestra el panel y lo redirige fuera de la ruta de administración
@@ -837,6 +902,30 @@ El frontend SHALL ofrecer, solo a usuarios con rol `admin`, un panel para listar
 #### Scenario: Fallo al cargar la lista del panel
 - **WHEN** la petición de gimnasios del panel falla
 - **THEN** el frontend muestra un estado de error distinguible del estado vacío, sin mostrar la lista vacía como si no hubiera gimnasios con el filtro aplicado
+
+#### Scenario: Admin busca por nombre o dirección
+- **WHEN** un usuario con rol `admin` escribe un término de búsqueda en el panel
+- **THEN** el frontend consulta el backend con ese término y muestra únicamente los gimnasios cuyo nombre o dirección lo contienen, sin distinguir mayúsculas
+
+#### Scenario: Admin filtra por ciudad
+- **WHEN** un usuario con rol `admin` elige una ciudad en el selector del panel
+- **THEN** el frontend consulta el backend con esa ciudad y muestra únicamente los gimnasios de esa ciudad
+
+#### Scenario: Admin combina búsqueda, ciudad y estado
+- **WHEN** un usuario con rol `admin` aplica simultáneamente búsqueda, ciudad y estado
+- **THEN** el frontend muestra únicamente los gimnasios que cumplen los tres filtros a la vez
+
+#### Scenario: Cambio de filtro reinicia la paginación
+- **WHEN** un usuario con rol `admin` cambia la búsqueda, la ciudad o el estado desde una página distinta de la primera
+- **THEN** el panel vuelve a la página 0 y muestra los resultados del primer bloque con los filtros aplicados
+
+#### Scenario: Paginador del panel
+- **WHEN** el listado admin tiene más de una página
+- **THEN** el panel muestra un paginador y permite navegar entre páginas conservando los filtros activos
+
+#### Scenario: Fallo al cargar las ciudades del panel
+- **WHEN** la petición de ciudades del panel admin falla
+- **THEN** el frontend informa del error en lugar de mostrar un selector de ciudad vacío sin aviso
 
 ### Requirement: Identidad y rol del usuario en el frontend
 El frontend SHALL conocer la identidad y los roles del usuario autenticado para mostrar solo las acciones que le corresponden.
@@ -885,11 +974,16 @@ toggle, sin desactivar el filtro de cercanía.
   filtro de distancia
 
 ### Requirement: Nombre del gimnasio al hacer clic en su marcador
-En el mapa de cercanía, al hacer clic en el marcador de un gimnasio SHALL mostrarse
-el nombre de ese gimnasio.
+En el mapa de cercanía, al hacer clic en el marcador de un gimnasio SHALL
+mostrarse el nombre de ese gimnasio. Los marcadores SHALL ser enfocables con
+teclado y accionables con Enter o Espacio para mostrar el mismo nombre.
 
 #### Scenario: Clic en un marcador de gimnasio
 - **WHEN** el usuario hace clic en el marcador de un gimnasio en el mapa
+- **THEN** se muestra el nombre del gimnasio marcado
+
+#### Scenario: Nombre del gimnasio desde el teclado
+- **WHEN** el usuario enfoca el marcador de un gimnasio con el teclado y lo activa con Enter o Espacio
 - **THEN** se muestra el nombre del gimnasio marcado
 
 #### Scenario: El mapa refleja la página actual
@@ -946,3 +1040,137 @@ petición de borrado por raid.
   raid antes de que el servidor responda
 - **THEN** el sistema envía una única petición de borrado y muestra como máximo
   una notificación de resultado
+
+### Requirement: Iconos de marcador de Leaflet autohospedados
+
+Las imágenes de los marcadores de los mapas Leaflet SHALL servirse desde el propio despliegue de la aplicación, sin depender de CDN externos en runtime. Los marcadores SHALL conservar su apariencia actual (pin estándar con sombra).
+
+#### Scenario: Marcadores sin acceso a dominios externos
+
+- **WHEN** la aplicación muestra un mapa con marcadores en un entorno sin acceso a dominios externos
+- **THEN** los marcadores se renderizan correctamente desde las imágenes servidas por el propio despliegue
+
+#### Scenario: Sin peticiones a CDN para los marcadores
+
+- **WHEN** se carga cualquier mapa de la aplicación
+- **THEN** no se realiza ninguna petición a dominios de terceros para las imágenes de los marcadores
+
+### Requirement: Uso de `effect()` limitado a side-effects y excepciones documentadas
+El frontend SHALL derivar el estado con `computed`/`linkedSignal` y SHALL reservar `effect()` para side-effects que no pueden expresarse como derivación. Solo son excepciones aceptadas: emitir un `output()` cuando un recurso async (`httpResource`) resuelve o falla; escribir un `FormGroup` imperativo (`patchValue`) desde una señal; y sincronizar `httpResource → store` cuando el store admite además mutaciones imperativas (eventos SSE, actualizaciones optimistas con rollback, restauración de cache) que una derivación sobrescribiría. Cada sitio que use `effect()` por alguna de estas excepciones SHALL dejarlo constancia en un comentario que lo vincule a esta regla.
+
+#### Scenario: Derivación preferida sobre `effect()`
+- **WHEN** un valor puede calcularse a partir de señales sin tocar APIs imperativas
+- **THEN** se expresa como `computed`/`linkedSignal` y no se usa `effect()`
+
+#### Scenario: Emisión de detalle resuelto
+- **WHEN** un componente hijo resuelve el detalle de un recurso async tras una selección del usuario
+- **THEN** el detalle (o `null` si falla) se emite al padre con un `effect()` documentado como excepción
+
+#### Scenario: Relleno de formulario desde una señal
+- **WHEN** un recurso async aporta los datos de un gimnasio en edición
+- **THEN** el `FormGroup` se rellena con `patchValue` desde un `effect()` documentado como excepción
+
+#### Scenario: Store con mutaciones imperativas
+- **WHEN** un store recibe respuestas de `httpResource` y además mutaciones imperativas de SSE, optimistas o de restauración de cache
+- **THEN** la sincronización desde el recurso se hace con un `effect()` documentado como excepción, sin reemplazar el store por una derivación
+
+#### Scenario: Nuevo uso de `effect()` sin encaje
+- **WHEN** un `effect()` no encaja en ninguna de las excepciones anteriores
+- **THEN** se refactoriza a derivación reactiva o se justifica y documenta antes de aceptarlo
+
+### Requirement: Marca del header como enlace enfocable
+La marca de la aplicación en el header SHALL ser un enlace enfocable que
+navegue a la pantalla de inicio, activable con teclado (Enter o Espacio) y
+con etiqueta accesible que identifique la aplicación.
+
+#### Scenario: Navegar al inicio desde la marca con teclado
+- **WHEN** un usuario enfoca la marca del header y pulsa Enter o Espacio
+- **THEN** la app navega a la pantalla de inicio
+
+#### Scenario: Marca identificable para asistencias técnicas
+- **WHEN** un lector de pantalla recorre el header
+- **THEN** la marca se anuncia como enlace de la aplicación con destino al inicio
+
+### Requirement: Foco visible en controles propios
+Los controles propios de la interfaz (botón "Seleccionar" de la tarjeta de
+gimnasio, botón de copiar coordenadas y marca del header) SHALL mostrar un
+indicador de foco visible cuando reciben el foco por teclado, distinto del
+estado de hover.
+
+#### Scenario: Foco por teclado en un control propio
+- **WHEN** el usuario navega con el teclado y enfoca un control propio
+- **THEN** el control muestra un contorno o resaltado de foco visible sobre la superficie de la tarjeta o del header
+
+### Requirement: Respeto de prefers-reduced-motion
+La aplicación SHALL desactivar o minimizar las transiciones y animaciones
+(elevaciones, desplazamientos y pulsaciones de tarjetas y botones) cuando el
+sistema operativo indica preferencia por movimiento reducido.
+
+#### Scenario: Movimiento reducido activo
+- **WHEN** el sistema operativo tiene activado `prefers-reduced-motion: reduce`
+- **THEN** las transiciones de hover y de pulsación de tarjetas y botones se desactivan o se reducen a cambios instantáneos, sin afectar a la funcionalidad
+
+### Requirement: Submenú de gimnasios en el header
+El header SHALL agrupar las acciones de gimnasios de autenticados — «Crear
+gimnasio» y «Mis gimnasios» — en un único submenú desplegable abierto desde
+un disparador de icono, en lugar de botones sueltos. El submenú SHALL
+desplegarse solo cuando el usuario tiene sesión y SHALL llevar a las mismas
+rutas que hoy: creación de gimnasio y listado de los gimnasios del usuario.
+Un visitante sin sesión SHALL no ver el disparador ni el submenú.
+
+#### Scenario: Abrir el submenú de gimnasios
+- **WHEN** un usuario autenticado pulsa el disparador de gimnasios del header
+- **THEN** se despliega un menú con las opciones «Crear gimnasio» y «Mis gimnasios»
+
+#### Scenario: Crear gimnasio desde el submenú
+- **WHEN** un usuario autenticado elige «Crear gimnasio» en el submenú de gimnasios
+- **THEN** la app navega a la pantalla de creación de gimnasio
+
+#### Scenario: Mis gimnasios desde el submenú
+- **WHEN** un usuario autenticado elige «Mis gimnasios» en el submenú de gimnasios
+- **THEN** la app navega a la pantalla de sus gimnasios
+
+#### Scenario: Sin sesión no hay submenú de gimnasios
+- **WHEN** un visitante sin sesión autenticada navega la aplicación
+- **THEN** el header no muestra el disparador de gimnasios ni sus opciones
+
+### Requirement: Raids convocadas junto a Inicio en el header
+El header SHALL colocar la acción «Raids convocadas» inmediatamente junto a
+la acción «Inicio», como parte de la navegación principal de primer nivel,
+disponible desde cualquier pantalla.
+
+#### Scenario: Raids convocadas junto a Inicio
+- **WHEN** un usuario navega por la aplicación
+- **THEN** el header muestra «Raids convocadas» junto a «Inicio», antes de las acciones de gimnasios, administración y tema
+
+#### Scenario: Navegar a raids desde el header
+- **WHEN** un usuario pulsa «Raids convocadas» en el header
+- **THEN** la app navega a la pantalla de raids
+
+### Requirement: Avatar de usuario con submenú de perfil y cierre de sesión
+El header SHALL mostrar, al final de la barra, un avatar circular con la
+primera letra en mayúscula del nombre de usuario de la sesión. El avatar
+SHALL abrir un submenú con «Actualizar perfil» y, debajo, «Cerrar sesión»:
+la primera navega a `/perfil` y la segunda conserva el cierre de sesión
+actual (endpoint de logout del backend). Sin sesión SHALL no haber avatar
+ni submenú, y SHALL no quedar botón de cierre de sesión suelto.
+
+#### Scenario: Avatar con la inicial del usuario
+- **WHEN** un usuario autenticado navega la aplicación
+- **THEN** el header muestra al final un círculo con la primera letra en mayúscula de su nombre de usuario
+
+#### Scenario: Abrir el submenú del avatar
+- **WHEN** un usuario autenticado pulsa su avatar
+- **THEN** se despliega un menú con «Actualizar perfil» y, debajo, «Cerrar sesión»
+
+#### Scenario: Actualizar el perfil desde el avatar
+- **WHEN** un usuario autenticado elige «Actualizar perfil» en el submenú del avatar
+- **THEN** la app navega a la pantalla `/perfil`
+
+#### Scenario: Cerrar sesión desde el submenú del avatar
+- **WHEN** un usuario autenticado elige «Cerrar sesión» en el submenú del avatar
+- **THEN** la app llama al endpoint de logout del backend
+
+#### Scenario: Sin sesión no hay avatar
+- **WHEN** un visitante sin sesión autenticada navega la aplicación
+- **THEN** el header no muestra avatar ni submenú de usuario

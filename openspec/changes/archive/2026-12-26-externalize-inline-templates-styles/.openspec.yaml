@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-26
+# Refactorización sin cambio de comportamiento: la externalización de
+# templates/estilos y los budgets de build no alteran requisitos de la spec
+# `frontend`.
+skip_specs: true

@@ -7,7 +7,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { GymsComponent } from './gyms.component';
 import { GymsListStore } from '@features/gyms/gyms-list.store';
 import { GeolocationService, type GeoPosition } from '@core/geolocation/geolocation.service';
-import type { Gym, GymPageResponse } from '@features/gyms/models/gym';
+import { buildGym, buildGymPage } from '@app/testing/factories';
 
 /** Falso servicio de geolocalización configurable por test. */
 class GeolocationServiceStub extends GeolocationService {
@@ -29,22 +29,8 @@ describe('GymsComponent', () => {
   let store: InstanceType<typeof GymsListStore>;
   let geolocation: GeolocationServiceStub;
 
-  const gym: Gym = {
-    id: 'gym-1',
-    name: 'Gimnasio Norte',
-    address: 'Av. Siempreviva 742',
-    city: 'Springfield',
-    coordinates: { latitude: 1, longitude: 2 },
-    status: 'ACTIVO',
-  };
-
-  const pageResponse: GymPageResponse = {
-    content: [gym],
-    totalPages: 3,
-    totalElements: 17,
-    pageNumber: 0,
-    pageSize: 8,
-  };
+  const gym = buildGym({ city: 'Springfield', coordinates: { latitude: 1, longitude: 2 } });
+  const pageResponse = buildGymPage([gym], { totalPages: 3, totalElements: 17 });
 
   /** Peticiones del listado capturadas (se retiran de las pendientes al extraerlas). */
   const listRequests = () => httpMock.match((request) => request.url.endsWith('/api/v1/gyms'));
@@ -156,7 +142,7 @@ describe('GymsComponent', () => {
 
   it('cambio de página: actualiza el estado conservado con la respuesta fresca', async () => {
     store.setResults([gym], 0, 5);
-    const otherGym: Gym = { ...gym, id: 'gym-2', name: 'Gimnasio Sur' };
+    const otherGym = buildGym({ id: 'gym-2', name: 'Gimnasio Sur' });
     const fixture = TestBed.createComponent(GymsComponent);
     fixture.detectChanges();
     fixture.componentInstance.gotoPage(1);

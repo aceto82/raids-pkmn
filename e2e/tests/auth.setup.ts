@@ -11,6 +11,12 @@ const AUTH_DIR = join(E2E_DIR, ".auth");
 
 const env = loadEnv();
 
+// El realm usa `registrationEmailAsUsername: true` (change
+// enable-keycloak-self-registration): el username de toda cuenta es su email.
+// El provisioning crea los usuarios de prueba con email = `<username>@e2e.local`,
+// así que el login se hace con ese email, no con el nombre corto.
+const loginEmail = (username: string): string => `${username}@e2e.local`;
+
 /**
  * Login real por UI: el frontend (sin sesión) redirige al backend
  * (/oauth2/authorization/keycloak?returnUrl=...) y de ahí a Keycloak. Rellenamos
@@ -21,7 +27,7 @@ async function login(page: Page, username: string, password: string): Promise<vo
   await page.goto("/");
   // Espera a que atraviese las redirecciones hasta el formulario de Keycloak.
   await page.locator("#username").waitFor({ state: "visible", timeout: 30_000 });
-  await page.fill("#username", username);
+  await page.fill("#username", loginEmail(username));
   await page.fill("#password", password);
   await page.locator("#kc-login").click();
   // El flujo termina de vuelta en el frontend (returnUrl = environment.frontendUrl).

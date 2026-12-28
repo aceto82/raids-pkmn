@@ -1,5 +1,10 @@
 <mat-toolbar class="app-header">
-  <div class="brand" routerLink="/" title="Ir al inicio">
+  <!-- Enlace enfocable (change frontend-accessibility-fixes): la marca
+       navegaba desde un <div> sin foco de teclado. -->
+  <!-- El nombre accesible incluye el "RP" del logo (texto visible del svg):
+       la regla axe label-content-name-mismatch exige que el texto visible sea
+       parte del nombre accesible (change frontend-review-followups). -->
+  <a class="brand" routerLink="/" aria-label="RP Raids PKMN — ir al inicio" title="Ir al inicio">
     <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="Raids PKMN">
       <defs>
         <linearGradient id="rp-logo-gradient" x1="0" y1="0" x2="1" y2="1">
@@ -21,7 +26,7 @@
       </text>
     </svg>
     <span class="brand-name">Raids PKMN</span>
-  </div>
+  </a>
   <div class="header-actions">
     @if (realtimeService.isOffline()) {
       <span
@@ -33,26 +38,40 @@
         <mat-icon>wifi_off</mat-icon>
       </span>
     }
+    <!-- Navegación principal de primer nivel: inicio y raids convocadas,
+         juntas (change user-profile-frontend-and-header-nav). -->
     <button mat-icon-button routerLink="/" matTooltip="Inicio" aria-label="Inicio">
       <mat-icon>home</mat-icon>
     </button>
+    <button
+      mat-icon-button
+      routerLink="/raids"
+      matTooltip="Raids convocadas"
+      aria-label="Raids convocadas"
+    >
+      <mat-icon>emoji_events</mat-icon>
+    </button>
+    <!-- Gimnasios agrupados en un submenú (solo con sesión): crear y listar
+         los propios. El disparador es un icono, como el resto de la barra. -->
     @if (currentUser.user()) {
       <button
         mat-icon-button
-        routerLink="/nuevo"
-        matTooltip="Crear gimnasio"
-        aria-label="Crear gimnasio"
+        [matMenuTriggerFor]="gymsMenu"
+        matTooltip="Gimnasios"
+        aria-label="Gimnasios"
       >
         <mat-icon>add_location_alt</mat-icon>
       </button>
-      <button
-        mat-icon-button
-        routerLink="/mios"
-        matTooltip="Mis gimnasios"
-        aria-label="Mis gimnasios"
-      >
-        <mat-icon>list_alt</mat-icon>
-      </button>
+      <mat-menu #gymsMenu="matMenu">
+        <button mat-menu-item routerLink="/nuevo">
+          <mat-icon aria-hidden="true">add_location_alt</mat-icon>
+          <span>Crear gimnasio</span>
+        </button>
+        <button mat-menu-item routerLink="/mios">
+          <mat-icon aria-hidden="true">list_alt</mat-icon>
+          <span>Mis gimnasios</span>
+        </button>
+      </mat-menu>
     }
     @if (currentUser.isAdmin()) {
       <button
@@ -66,14 +85,6 @@
     }
     <button
       mat-icon-button
-      routerLink="/raids"
-      matTooltip="Raids convocadas"
-      aria-label="Raids convocadas"
-    >
-      <mat-icon>emoji_events</mat-icon>
-    </button>
-    <button
-      mat-icon-button
       (click)="themeService.toggle()"
       [matTooltip]="
         themeService.theme() === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
@@ -82,13 +93,28 @@
     >
       <mat-icon>{{ themeService.theme() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
     </button>
-    <button
-      mat-icon-button
-      (click)="logout()"
-      matTooltip="Cerrar sesión"
-      aria-label="Cerrar sesión"
-    >
-      <mat-icon>logout</mat-icon>
-    </button>
+    <!-- Avatar con la inicial del usuario: abre el submenú de perfil y cierre
+         de sesión (change user-profile-frontend-and-header-nav). -->
+    @if (currentUser.user()) {
+      <button
+        mat-icon-button
+        class="avatar-button"
+        [matMenuTriggerFor]="userMenu"
+        matTooltip="Cuenta de {{ currentUser.username() }}"
+        aria-label="Cuenta de {{ currentUser.username() }}"
+      >
+        <span class="avatar" aria-hidden="true">{{ avatarInitial() }}</span>
+      </button>
+      <mat-menu #userMenu="matMenu">
+        <button mat-menu-item routerLink="/perfil">
+          <mat-icon aria-hidden="true">account_circle</mat-icon>
+          <span>Actualizar perfil</span>
+        </button>
+        <button mat-menu-item (click)="logout()">
+          <mat-icon aria-hidden="true">logout</mat-icon>
+          <span>Cerrar sesión</span>
+        </button>
+      </mat-menu>
+    }
   </div>
 </mat-toolbar>
