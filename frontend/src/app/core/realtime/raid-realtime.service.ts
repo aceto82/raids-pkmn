@@ -1,13 +1,15 @@
 import { DestroyRef, Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
+import { PlatformLocation } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Subject } from 'rxjs';
+import { filter, Subject } from 'rxjs';
 import type { Observable } from 'rxjs';
 
 import { environment } from '@env/environment';
 import type { Raid, RaidRealtimeEvent } from '@features/raids/models/raid';
 import { AuthNavigationService } from '@core/http/auth-navigation.service';
+import { isPublicRaidPath } from '@core/routing/public-raid-route';
 
 /**
  * Conexión en tiempo real al stream SSE de raids
@@ -26,6 +28,10 @@ import { AuthNavigationService } from '@core/http/auth-navigation.service';
  * - Notificación agrupada: cuando llega una raid nueva y el usuario está en
  *   otra pantalla, muestra un único snackbar indicando la cantidad tras una
  *   ventana de ráfaga de ~3 s.
+ *
+ * El stream se abre solo fuera del detalle público de una raid (change
+ * add-public-raid-share-view, design D7): esa vista no requiere sesión y un 401
+ * del stream redirigiría al login a un visitante anónimo.
  */
 @Injectable({ providedIn: 'root' })
 export class RaidRealtimeService implements OnDestroy {
@@ -39,6 +45,7 @@ export class RaidRealtimeService implements OnDestroy {
   static readonly SESSION_PROBE_TIMEOUT_MS = 5000;
 
   private readonly router = inject(Router);
+  private readonly platformLocation = inject(PlatformLocation);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
   private readonly authNavigation = inject(AuthNavigationService);
@@ -72,7 +79,41 @@ export class RaidRealtimeService implements OnDestroy {
   private probing = false;
 
   constructor() {
+    // La política de ruta se aplica desde el arranque (un visitante puede aterrizar
+    // directo en la vista pública) y se reaplica en cada navegación: al entrar en
+    // la vista pública se cierra el stream y al salir se reabre. El arranque usa
+    // el `pathname` real del navegador: `router.url` aún es `/` porque la
+    // navegación inicial no se ha resuelto cuando `AppComponent` crea este
+    // servicio, así que la vista pública se detectaría solo tras el primer
+    // `NavigationEnd`, con un EventSource y una sonda de sesión de más.
+    this.applyRoutePolicy(this.platformLocation.pathname);
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.applyRoutePolicy(this.router.url));
+  }
+
+  /**
+   * Abre o cierra el stream según la ruta actual (change
+   * add-public-raid-share-view): en el detalle público no hay sesión que sondear,
+   * así que no se conecta.
+   */
+  private applyRoutePolicy(url: string): void {
+    if (isPublicRaidPath(url)) {
+      this.disconnect();
+      return;
+    }
     this.connect();
+  }
+
+  /** Cierra el stream y cancela cualquier reintento pendiente. */
+  private disconnect(): void {
+    this.clearReconnectTimer();
+    this.source?.close();
+    this.source = null;
+    this.isConnected.set(false);
   }
 
   /**
