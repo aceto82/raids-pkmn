@@ -90,3 +90,19 @@ body {
   outline: 2px solid var(--rp-accent);
   outline-offset: 2px;
 }
+
+/*
+ * Iconos de los submenús (change user-profile-frontend-and-header-nav):
+ * dentro de `mat-menu-item` el <mat-icon> heredaba el font-size del texto
+ * (14px) y, con el line-height global de 1, el glifo quedaba pequeño y
+ * desalineado respecto al texto. Se fija el tamaño canónico de 24px con su
+ * misma altura de línea para que el glifo quede centrado verticalmente.
+ * Los menús se renderizan en el overlay (fuera del componente), por eso el
+ * ajuste vive en los estilos globales.
+ */
+.mat-mdc-menu-item .mat-icon {
+  font-size: 24px;
+  width: 24px;
+  height: 24px;
+  line-height: 24px;
+}

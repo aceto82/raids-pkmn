@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -11,18 +12,26 @@ import { ThemeService } from '@core/theme/theme.service';
 import { environment } from '@env/environment';
 
 /**
- * Cabecera de la aplicación: logotipo, indicador de stream en tiempo real caído
- * (change harden-sse-event-handling), toggle de tema claro/oscuro y cierre de
- * sesión. Aplica el fondo "fractal-glass" del rediseño
- * (change ui-redesign-dark-hybrid) en ambos temas: halos violeta + tiras
- * verticales con backdrop-blur y mix-blend-overlay, reproducidos en CSS puro
- * contra los tokens de theme-fractal.scss.
+ * Cabecera de la aplicación: logotipo, navegación principal (inicio y raids
+ * convocadas), submenú de gimnasios para autenticados, toggle de tema claro/
+ * oscuro y avatar de usuario con su submenú de perfil y cierre de sesión
+ * (change user-profile-frontend-and-header-nav). Aplica el fondo "fractal-glass"
+ * del rediseño (change ui-redesign-dark-hybrid) en ambos temas: halos violeta +
+ * tiras verticales con backdrop-blur y mix-blend-overlay, reproducidos en CSS
+ * puro contra los tokens de theme-fractal.scss.
  */
 @Component({
   selector: 'app-header',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatToolbarModule, MatIconModule, MatTooltipModule, RouterLink],
+  imports: [
+    MatButtonModule,
+    MatMenuModule,
+    MatToolbarModule,
+    MatIconModule,
+    MatTooltipModule,
+    RouterLink,
+  ],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss',
 })
@@ -30,6 +39,16 @@ export class HeaderComponent {
   themeService = inject(ThemeService);
   readonly currentUser = inject(CurrentUserService);
   readonly realtimeService = inject(RaidRealtimeService);
+
+  /**
+   * Inicial del avatar: primera letra en mayúscula del nombre de usuario de la
+   * sesión (change user-profile-frontend-and-header-nav). Sin usuario (sin
+   * sesión o aún cargando) no hay inicial y el avatar no se muestra.
+   */
+  readonly avatarInitial = computed(() => {
+    const username = this.currentUser.username();
+    return username ? username.charAt(0).toUpperCase() : '';
+  });
 
   /**
    * Cierra la sesión enviando un formulario POST oculto al endpoint de logout del

@@ -97,3 +97,29 @@
 .header-actions mat-icon-button:hover mat-icon {
   color: var(--rp-accent-bright);
 }
+
+/* Avatar de usuario: círculo con la inicial en mayúscula del nombre de la
+   sesión (change user-profile-frontend-and-header-nav). El botón se centra
+   explícitamente: `mat-icon-button` no garantiza el centrado del contenido
+   aquí y el círculo quedaba pegado al borde izquierdo. */
+.avatar-button {
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--rp-accent-bright), var(--rp-accent));
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+}
