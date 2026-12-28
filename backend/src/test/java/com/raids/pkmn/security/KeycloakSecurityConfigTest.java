@@ -2,6 +2,7 @@ package com.raids.pkmn.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -17,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
@@ -86,6 +88,25 @@ class KeycloakSecurityConfigTest {
     }
 
     /**
+     * Los endpoints de perfil de usuario (change add-user-profile) exigen sesión:
+     * sin autenticación, GET y PATCH /api/v1/users/me responden 401, igual que el
+     * resto de la API (/api/**). GET /api/v1/me sigue protegido sin cambios.
+     */
+    @Test
+    void userProfileEndpointsRequireAuthentication() throws Exception {
+        mockMvc.perform(get("/api/v1/users/me"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(patch("/api/v1/users/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferredCity\":\"Bucaramanga\",\"team\":\"red\"}"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/me"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    /**
      * Health check sondeable sin sesión (change harden-backend-robustness, spec
      * backend-observability): responde el estado agregado sin detalles de componentes.
      */
@@ -112,6 +133,19 @@ class KeycloakSecurityConfigTest {
 
         mockMvc.perform(get("/api/v1/gyms"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * La documentación OpenAPI generada expone los endpoints de perfil de usuario
+     * (change add-user-profile): GET y PATCH /api/v1/users/me aparecen en el
+     * documento servido en /v3/api-docs.
+     */
+    @Test
+    void apiDocumentationExposesUserProfileEndpoints() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/v1/users/me'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/users/me'].patch").exists());
     }
 
     /**
