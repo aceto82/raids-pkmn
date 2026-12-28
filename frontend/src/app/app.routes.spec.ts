@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter, Router, RouterStateSnapshot } from '@angular/router';
 
 import { routes } from './app.routes';
 
@@ -20,5 +20,14 @@ describe('app.routes', () => {
     const router = TestBed.inject(Router);
     await router.navigate(['/']);
     expect(router.url).toBe('/');
+  });
+
+  it('carga la pantalla de perfil en /perfil', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigate(['/perfil']);
+    expect(router.url).toBe('/perfil');
+    const snapshot = router.routerState.snapshot as RouterStateSnapshot;
+    const matched = snapshot.root.children[0];
+    expect(matched.routeConfig?.path).toBe('perfil');
   });
 });

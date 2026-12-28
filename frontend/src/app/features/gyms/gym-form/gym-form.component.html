@@ -60,7 +60,7 @@
         }
       </mat-form-field>
 
-      <button mat-stroked-button type="button" (click)="useMyLocation()">
+      <button mat-stroked-button type="button" [disabled]="locating()" (click)="useMyLocation()">
         <mat-icon aria-hidden="true">my_location</mat-icon>
         Usar mi ubicación
       </button>

@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { selectGymByName } from "../helpers/gym-search";
 import { fillRaidForm } from "../helpers/raid-form";
 import { deleteRaidsByName } from "../helpers/raid-api";
+import { raidCard } from "../helpers/raid-card";
 
 // Gym distintivo del seed (Barrancabermeja); único por título.
 const GYM = "Armadillos";
@@ -10,8 +11,6 @@ const GYM = "Armadillos";
 const BOSS_SEARCH = "snorlax";
 const BOSS = "Snorlax";
 const LEVEL = "Nivel 5";
-// aria-label de la card: 'Raid de ' + bossName + ' en ' + gym.name.
-const CARD_LABEL = `Raid de ${BOSS} en ${GYM}`;
 
 /**
  * 3.3 — Ciclo de vida de la raid: el usuario principal la publica (formulario →
@@ -26,7 +25,7 @@ const CARD_LABEL = `Raid de ${BOSS} en ${GYM}`;
 test.describe("ciclo de vida de la raid", () => {
   test.beforeEach(async ({ page }) => {
     // Estado limpio: borra leftovers de corridas fallidas previas (evita además
-    // violaciones de strict-mode por cards duplicadas con el mismo aria-label).
+    // violaciones de strict-mode por cards duplicadas del mismo gym + jefe).
     await deleteRaidsByName(page, GYM, BOSS);
   });
 
@@ -42,7 +41,7 @@ test.describe("ciclo de vida de la raid", () => {
     await page.locator("button.create-button").click();
     await page.waitForURL(/\/raids/);
 
-    const card = page.locator(`[aria-label="${CARD_LABEL}"]`);
+    const card = raidCard(page, BOSS, GYM);
     await expect(card).toBeVisible({ timeout: 10_000 });
 
     // Estado inicial: initialConfirmed=1 (formulario) y el creador aún no ha

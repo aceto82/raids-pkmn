@@ -17,8 +17,8 @@ export async function selectGymByName(page: Page, gymName: string): Promise<void
     .locator(".gym-card", { has: page.locator(".gym-title", { hasText: gymName }) })
     .first();
   await card.waitFor({ state: "visible", timeout: 15_000 });
-  // El botón "Seleccionar" emite `selected` sin burbujear a la card (evita pulsar
-  // por encima del botón de coordenadas, que no selecciona).
+  // La tarjeta ya no es interactiva (change frontend-accessibility-fixes): el
+  // botón "Seleccionar" es el único disparador de la selección.
   await card.locator(".gym-select").click();
   await page.waitForURL(/\/formato/, { timeout: 10_000 });
 }

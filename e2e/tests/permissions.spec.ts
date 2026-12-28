@@ -3,13 +3,13 @@ import { test, expect } from "@playwright/test";
 import { selectGymByName } from "../helpers/gym-search";
 import { fillRaidForm } from "../helpers/raid-form";
 import { deleteRaidsByName, findRaidByName, BACKEND_URL } from "../helpers/raid-api";
+import { raidCard } from "../helpers/raid-card";
 
 // Gym y jefe distintos de los de los specs anteriores para evitar interferencias.
 const GYM = "Bella mujer";
 const BOSS_SEARCH = "bulbasaur";
 const BOSS = "Bulbasaur";
 const LEVEL = "Nivel 5";
-const CARD_LABEL = `Raid de ${BOSS} en ${GYM}`;
 const SECONDARY_STATE = ".auth/secondary.json";
 
 /**
@@ -41,7 +41,7 @@ test.describe("permisos de borrado", () => {
 
       // Secundario: la raid es visible en su lista (se carga fresca, ya publicada).
       await secPage.goto("/raids");
-      const card = secPage.locator(`[aria-label="${CARD_LABEL}"]`);
+      const card = raidCard(secPage, BOSS, GYM);
       await expect(card).toBeVisible({ timeout: 10_000 });
 
       // El control de borrado solo se renderiza para el creador (canDelete=false).

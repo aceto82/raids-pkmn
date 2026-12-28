@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { selectGymByName } from "../helpers/gym-search";
 import { fillRaidForm } from "../helpers/raid-form";
 import { deleteRaidsByName } from "../helpers/raid-api";
+import { raidCard } from "../helpers/raid-card";
 
 // Gym distintivo del seed (Barrancabermeja); único por título.
 const GYM = "Armadillos";
@@ -10,8 +11,6 @@ const GYM = "Armadillos";
 const BOSS_SEARCH = "snorlax";
 const BOSS = "Snorlax";
 const LEVEL = "Nivel 5";
-// aria-label de la card: 'Raid de ' + bossName + ' en ' + gym.name.
-const CARD_LABEL = `Raid de ${BOSS} en ${GYM}`;
 
 /**
  * Flujo principal: buscar un gimnasio, llenar el formulario y publicar la
@@ -25,6 +24,6 @@ test("flujo de gym: buscar, formulario y publicar raid", async ({ page }) => {
   await page.locator("button.create-button").click();
   await page.waitForURL(/\/raids/);
 
-  await expect(page.locator(`[aria-label="${CARD_LABEL}"]`)).toBeVisible({ timeout: 10_000 });
+  await expect(raidCard(page, BOSS, GYM)).toBeVisible({ timeout: 10_000 });
   await deleteRaidsByName(page, GYM, BOSS);
 });

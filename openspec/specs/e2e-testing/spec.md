@@ -91,3 +91,65 @@ El repositorio SHALL incluir un workflow de integración continua que ejecute la
 #### Scenario: Dependencias estrictas
 - **WHEN** el workflow instala las dependencias de la suite
 - **THEN** usa las versiones exactas del lockfile (`--frozen-lockfile`)
+
+### Requirement: La suite verifica la operabilidad por teclado de los flujos principales
+La suite end-to-end SHALL verificar que las acciones principales de la
+aplicación son operables usando solo el teclado: seleccionar un gimnasio
+desde su botón "Seleccionar", abrir el modal de mapa de una raid desde su
+botón "Ver mapa", navegar al inicio desde la marca del header y mostrar el
+nombre de un gimnasio desde el marcador del mapa de cercanía. El clic en el
+cuerpo de las tarjetas de gimnasio o de raid NO SHALL ejecutar esas acciones.
+
+#### Scenario: Selección de gimnasio por teclado
+- **WHEN** la suite enfoca el botón "Seleccionar" de una tarjeta de gimnasio y pulsa Enter
+- **THEN** la app navega al formulario con ese gimnasio cargado
+
+#### Scenario: Modal de mapa por teclado
+- **WHEN** la suite enfoca el botón "Ver mapa" de una tarjeta de raid y pulsa Enter
+- **THEN** se abre el modal de mapa centrado en el gimnasio de la raid
+
+#### Scenario: Navegación al inicio por teclado desde la marca
+- **WHEN** la suite enfoca la marca del header y pulsa Enter
+- **THEN** la app navega a la pantalla de inicio
+
+#### Scenario: Nombre del gimnasio por teclado en el marcador
+- **WHEN** la suite enfoca el marcador de un gimnasio en el mapa de cercanía y pulsa Enter
+- **THEN** se muestra el nombre de ese gimnasio
+
+#### Scenario: El clic en el cuerpo de una tarjeta no ejecuta la acción
+- **WHEN** la suite hace clic en el cuerpo de una tarjeta de gimnasio o de una tarjeta de raid
+- **THEN** no se selecciona el gimnasio ni se abre el modal de mapa
+
+### Requirement: La suite verifica la accesibilidad de las páginas principales con axe
+La suite end-to-end SHALL verificar que las páginas principales de la aplicación
+no reportan violaciones de accesibilidad de impacto `serious` o `critical`
+según axe: la lista de gimnasios, la lista de raids y el formulario de gimnasio.
+Las violaciones de impacto `minor` o `moderate` SHALL reportarse pero no SHALL
+hacer fallar la prueba.
+
+#### Scenario: Página principal sin violaciones graves
+- **WHEN** la suite escanea con axe la lista de gimnasios, la lista de raids y el formulario de gimnasio, ya cargadas y con los datos de prueba presentes
+- **THEN** ninguna de las tres páginas reporta violaciones de impacto `serious` o `critical` y el test pasa
+
+#### Scenario: Violación grave detectada
+- **WHEN** el escaneo de axe de una página reporta una violación de impacto `serious` o `critical`
+- **THEN** el test falla e informa la página, la regla afectada y el elemento responsable
+
+#### Scenario: Violaciones menores no bloquean
+- **WHEN** el escaneo de axe de una página reporta únicamente violaciones de impacto `minor` o `moderate`
+- **THEN** el test pasa y la salida del test lista esas violaciones como advertencia
+
+### Requirement: La suite verifica el auto-registro
+La suite end-to-end SHALL cubrir el auto-registro de un usuario nuevo desde la página de login de Keycloak hasta la sesión autenticada en la aplicación, usando credenciales generadas en tiempo de ejecución.
+
+#### Scenario: Registro exitoso queda autenticado
+- **WHEN** un visitante se registra con un email no usado y una contraseña válida desde la página de login
+- **THEN** la aplicación muestra la sesión autenticada del usuario recién registrado
+
+#### Scenario: Usuario registrado con rol por defecto
+- **WHEN** un visitante completa el registro con un email no usado
+- **THEN** el usuario recién registrado posee el rol `ROLE_USER` y no posee el rol `ROLE_ADMIN`
+
+#### Scenario: Registro con email ya registrado es rechazado
+- **WHEN** un visitante intenta registrarse con un email que ya tiene una cuenta en el realm
+- **THEN** el sistema rechaza el registro y no establece ninguna sesión autenticada

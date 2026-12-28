@@ -49,16 +49,15 @@ describe('GymCardComponent', () => {
     expect(element.textContent).toContain('1.5, -2.25');
   });
 
-  it('el clic en la tarjeta emite `selected` con el gimnasio', () => {
+  it('el clic en el cuerpo de la tarjeta no emite `selected` (la tarjeta no es interactiva)', () => {
     const fixture = createComponent();
     const emitted: Gym[] = [];
     fixture.componentInstance.selected.subscribe((value) => emitted.push(value));
     (fixture.nativeElement.querySelector('.gym-card') as HTMLElement).click();
-    expect(emitted.length).toBe(1);
-    expect(emitted[0].id).toBe('gym-1');
+    expect(emitted.length).toBe(0);
   });
 
-  it('el botón "Seleccionar" emite `select` una sola vez sin duplicar con el root', () => {
+  it('el botón "Seleccionar" emite `selected` una sola vez con el gimnasio', () => {
     const fixture = createComponent();
     const emitted: Gym[] = [];
     fixture.componentInstance.selected.subscribe((value) => emitted.push(value));
@@ -72,13 +71,27 @@ describe('GymCardComponent', () => {
     const emitted: Gym[] = [];
     fixture.componentInstance.selected.subscribe((value) => emitted.push(value));
     const button = fixture.nativeElement.querySelector('.meta-copy') as HTMLElement;
-    expect(button.getAttribute('aria-label')).toBe('Copiar coordenadas');
+    // El nombre accesible incluye las coordenadas visibles (regla axe
+    // label-content-name-mismatch, change frontend-review-followups).
+    expect(button.getAttribute('aria-label')).toBe('Copiar coordenadas 1.5, -2.25');
     button.click();
     expect(clipboardCopy).toHaveBeenCalledTimes(1);
     expect(clipboardCopy).toHaveBeenCalledWith('1.5, -2.25');
     expect(snackBarOpen).toHaveBeenCalledTimes(1);
     expect(snackBarOpen).toHaveBeenCalledWith('Coordenadas copiadas al portapapeles');
     expect(emitted.length).toBe(0);
+  });
+
+  it('avisa de error cuando la escritura de coordenadas al portapapeles falla', () => {
+    clipboardCopy.mockReturnValue(false);
+    const fixture = createComponent();
+
+    (fixture.nativeElement.querySelector('.meta-copy') as HTMLElement).click();
+
+    expect(clipboardCopy).toHaveBeenCalledTimes(1);
+    expect(snackBarOpen).toHaveBeenCalledWith(
+      'No se pudieron copiar las coordenadas al portapapeles',
+    );
   });
 
   it('refleja el gimnasio recibido por input', () => {

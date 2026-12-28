@@ -74,6 +74,18 @@ describe('NearbyGymsMapComponent', () => {
     expect(popup?.textContent).toContain('Gimnasio Norte');
   });
 
+  it('los marcadores son enfocables con teclado y tienen nombre accesible', async () => {
+    await create(userPosition, gyms);
+
+    // Leaflet asigna tabIndex=0 y role=button al icono cuando `keyboard` está
+    // activo (por defecto); title/alt aportan el nombre del gimnasio.
+    const icon = markerIcons()[0] as HTMLElement;
+    expect(icon.tabIndex).toBe(0);
+    expect(icon.getAttribute('role')).toBe('button');
+    expect(icon.getAttribute('title')).toBe('Gimnasio Norte');
+    expect(icon.getAttribute('alt')).toBe('Gimnasio Norte');
+  });
+
   it('reemplaza los marcadores al cambiar la página sin residuales', async () => {
     await create(userPosition, gyms);
     expect(markerIcons().length).toBe(2);

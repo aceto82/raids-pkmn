@@ -154,6 +154,76 @@ class GymRepositoryAdapterTest {
     }
 
     @Test
+    void searchAdminCombinesOptionalFiltersInSpecificationAndOrdersByCreatedAt() {
+        org.springframework.data.domain.Pageable expected = PageRequest.of(1, 8,
+                org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt")
+                        .and(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.ASC, "id")));
+        when(gymJpaRepository.findAll(any(Specification.class), eq(expected)))
+                .thenReturn(new PageImpl<>(List.of(GYM), expected, 9L));
+
+        com.raids.pkmn.shared.pagination.Page<Gym> result = adapter.searchAdmin(
+                GymStatus.PENDIENTE, "Bucaramanga", "calle", 1, 8);
+
+        assertThat(result.page()).isEqualTo(1);
+        assertThat(result.totalElements()).isEqualTo(9);
+        verify(gymJpaRepository).findAll(any(Specification.class), eq(expected));
+    }
+
+    @Test
+    void searchAdminWithoutStatusIncludesEveryStatus() {
+        when(gymJpaRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(GYM)));
+
+        adapter.searchAdmin(null, null, null, 0, 8);
+
+        verify(gymJpaRepository).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    void findAllCitiesDelegatesToRepository() {
+        when(gymJpaRepository.findAllCities()).thenReturn(List.of("Barrancabermeja", "Bucaramanga"));
+
+        assertThat(adapter.findAllCities()).containsExactly("Barrancabermeja", "Bucaramanga");
+        verify(gymJpaRepository).findAllCities();
+    }
+
+    @Test
+    void findCitiesByCreatedByDelegatesToRepository() {
+        when(gymJpaRepository.findCitiesByCreatedBy("usuario1"))
+                .thenReturn(List.of("Bucaramanga", "Barrancabermeja"));
+
+        assertThat(adapter.findCitiesByCreatedBy("usuario1"))
+                .containsExactly("Bucaramanga", "Barrancabermeja");
+        verify(gymJpaRepository).findCitiesByCreatedBy("usuario1");
+    }
+
+    @Test
+    void searchMyGymsOrdersByCreatedAtDescAndIdAsc() {
+        org.springframework.data.domain.Pageable expected = PageRequest.of(1, 8,
+                org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt")
+                        .and(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.ASC, "id")));
+        when(gymJpaRepository.findAll(any(Specification.class), eq(expected)))
+                .thenReturn(new PageImpl<>(List.of(GYM), expected, 9L));
+
+        com.raids.pkmn.shared.pagination.Page<Gym> result = adapter.searchMyGyms(
+                "usuario1", "Bucaramanga", "calle", 1, 8);
+
+        assertThat(result.page()).isEqualTo(1);
+        assertThat(result.totalElements()).isEqualTo(9);
+        verify(gymJpaRepository).findAll(any(Specification.class), eq(expected));
+    }
+
+    @Test
+    void searchMyGymsWithoutFiltersStillQueriesByOwner() {
+        when(gymJpaRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(GYM)));
+
+        adapter.searchMyGyms("usuario1", null, null, 0, 8);
+
+        verify(gymJpaRepository).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
     void findIdsByCityDelegatesToRepository() {
         when(gymJpaRepository.findIdsByCity("Barrancabermeja", GymStatus.ACTIVO)).thenReturn(List.of(GYM_ID));
 

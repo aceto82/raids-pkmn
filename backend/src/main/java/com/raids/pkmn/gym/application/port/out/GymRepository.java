@@ -56,14 +56,42 @@ public interface GymRepository {
     /** Identificadores de los gimnasios {@code ACTIVO} a distancia Haversine menor o igual a {@code radiusKm} km del punto. */
     List<UUID> findIdsWithinRadius(double lat, double lng, int radiusKm);
 
-    /** Gimnasios creados por el usuario dado, en cualquier estado. */
-    List<Gym> findByCreatedBy(String createdBy);
+    /**
+     * Gimnasios paginados creados por el usuario dado, en cualquier estado,
+     * con los filtros opcionales combinables mediante AND: ciudad (coincidencia
+     * exacta) y búsqueda de texto sobre nombre y dirección (case-insensitive).
+     * Ordenados por {@code createdAt} descendente y desempate por {@code id}
+     * para que la paginación sea estable.
+     */
+    Page<Gym> searchMyGyms(String createdBy, String city, String search, int page, int size);
 
     /** Gimnasio con el identificador dado, en cualquier estado (vía de administración). */
     Optional<Gym> findByIdForAdmin(UUID id);
 
     /** Gimnasios con el estado dado (vía de administración). */
     List<Gym> findAllByStatus(GymStatus status);
+
+    /**
+     * Gimnasios paginados para la vista de administración (vía de
+     * {@code admin}), con los tres filtros opcionales combinables mediante AND:
+     * estado, ciudad (coincidencia exacta) y búsqueda de texto sobre nombre y
+     * dirección (case-insensitive). Con {@code status} nulo el listado incluye
+     * gimnasios de todos los estados, ordenados por {@code createdAt}
+     * descendente y desempate por {@code id} para que la paginación sea estable.
+     */
+    Page<Gym> searchAdmin(GymStatus status, String city, String search, int page, int size);
+
+    /**
+     * Ciudades distintas de todos los gimnasios persistidos, sin importar su
+     * estado, ordenadas alfabéticamente (vía de administración).
+     */
+    List<String> findAllCities();
+
+    /**
+     * Ciudades distintas de los gimnasios creados por {@code createdBy}, sin
+     * importar su estado, ordenadas alfabéticamente.
+     */
+    List<String> findCitiesByCreatedBy(String createdBy);
 
     /** Persiste el gimnasio (creación o actualización). */
     Gym save(Gym gym);

@@ -721,7 +721,10 @@ body {
     color: #c4aef7;
 }
 
-#kc-login {
+/* Botones primarios de las páginas del tema (login y registro): el login usa
+   #kc-login; el registro y otras páginas del flujo usan pf-c-button.pf-m-primary. */
+#kc-login,
+.pf-c-button.pf-m-primary {
     background: #6d28d9;
     border: 1px solid #6d28d9;
     border-radius: 8px;
@@ -731,12 +734,15 @@ body {
 }
 
 #kc-login:hover,
-#kc-login:focus {
+#kc-login:focus,
+.pf-c-button.pf-m-primary:hover,
+.pf-c-button.pf-m-primary:focus {
     background: #7c3aed;
     border-color: #7c3aed;
 }
 
-#kc-login:active {
+#kc-login:active,
+.pf-c-button.pf-m-primary:active {
     background: #5b21b6;
     border-color: #5b21b6;
 }
@@ -762,4 +768,57 @@ body {
 .pf-c-input-group .pf-c-button.pf-m-control:hover {
     border-bottom: 2px solid #a87af3;
     color: #a87af3;
+}
+
+/* Bloque de registro ("New user? Register") del sign-in: la base de PatternFly
+   lo pinta como una franja gris (#F0F0F0) a sangre con sangría negativa,
+   ajena al modelo oscuro. Se integra al tema con fondo transparente y la
+   acción como botón secundario (contorno #6d28d9) para no competir con el
+   botón primario #kc-login. */
+.login-pf #kc-info {
+    margin: 24px 0 0;
+}
+
+.login-pf #kc-info-wrapper {
+    background-color: transparent;
+    font-size: 14px;
+    padding: 0;
+}
+
+.login-pf #kc-registration {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 0;
+    text-align: center;
+}
+
+.login-pf #kc-registration span {
+    align-items: center;
+    color: rgba(255, 255, 255, 0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.login-pf #kc-registration a {
+    align-items: center;
+    background: transparent;
+    border: 1px solid #6d28d9;
+    border-radius: 8px;
+    color: #a87af3;
+    display: inline-flex;
+    font-weight: 500;
+    height: 44px;
+    justify-content: center;
+    padding: 0 20px;
+}
+
+.login-pf #kc-registration a:hover,
+.login-pf #kc-registration a:focus {
+    background: #6d28d9;
+    border-color: #6d28d9;
+    color: #ffffff;
+    text-decoration: none;
 }

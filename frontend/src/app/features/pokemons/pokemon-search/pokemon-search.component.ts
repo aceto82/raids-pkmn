@@ -54,11 +54,12 @@ import { PokemonsService } from '@features/pokemons/pokemons.service';
 export class PokemonSearchComponent {
   private readonly pokemonsService = inject(PokemonsService);
 
-  /** Control del input de búsqueda. */
-  searchControl = new FormControl('');
-
-  /** Término de búsqueda (se mantiene en sync con el control). */
-  search = signal('');
+  /**
+   * Control del input de búsqueda. Mientras se teclea contiene el texto; al
+   * seleccionar una opción del autocomplete recibe el objeto `PokemonSummary`
+   * completo (el display del input lo formatea `pokemonDisplayName`).
+   */
+  searchControl = new FormControl<string | PokemonSummary | null>('');
 
   /** Emite el Pokémon seleccionado (con sprites) al seleccionar una opción. */
   selectedPokemon = output<Pokemon | null>();
@@ -66,11 +67,12 @@ export class PokemonSearchComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   /**
-   * Término debounced que alimenta la búsqueda: el recurso solo se dispara cuando
-   * cambia, y `httpResource` cancela la petición anterior si llega una nueva
-   * (garantía de race condition, change fix-pokemon-search-race).
+   * Término de búsqueda debounced: alimenta el recurso (que solo se dispara cuando
+   * cambia, y `httpResource` cancela la petición anterior si llega una nueva —
+   * garantía de race condition, change fix-pokemon-search-race) y lo lee el template
+   * para los estados de carga/error/vacío y el mensaje de sin resultados.
    */
-  private readonly term = signal('');
+  readonly term = signal('');
 
   /** ID del Pokémon del que se pide el detalle; `null` significa que no hay ninguno pendiente. */
   private readonly detailId = signal<number | null>(null);
@@ -111,12 +113,12 @@ export class PokemonSearchComponent {
         // Al seleccionar una opción el control recibe el objeto completo; el término de
         // búsqueda siempre se mantiene como string para no romper el template ni la API.
         const value = typeof query === 'string' ? query : '';
-        this.search.set(value);
         this.term.set(value);
       });
 
-    // El detalle se emite cuando el recurso lo resuelve; si falla se emite `null`,
-    // el mismo contrato que tenía la suscripción manual anterior.
+    // Excepción documentada de `effect()` (change document-effect-state-sync-exception):
+    // side-effect legítimo, emite el detalle al padre cuando el recurso lo resuelve;
+    // si falla se emite `null`, el mismo contrato que tenía la suscripción manual anterior.
     effect(() => {
       if (this.detailId() === null) {
         return;

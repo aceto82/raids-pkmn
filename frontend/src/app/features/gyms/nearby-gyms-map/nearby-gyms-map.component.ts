@@ -26,13 +26,18 @@ import type { Gym } from '@features/gyms/models/gym';
  * sobre usuario + gimnasios. La carga de Leaflet es diferida (import
  * dinámico) para no pesar en el bundle inicial, como en el picker del
  * formulario.
+ *
+ * Accesibilidad (change frontend-accessibility-fixes): el contenedor se
+ * anuncia como `region` (no `application`); los marcadores de gimnasio son
+ * enfocables con Tab y se activan con Enter/Espacio gracias al `keyboard`
+ * por defecto de Leaflet (`tabIndex=0` + `role=button` en el icono), y su
+ * `title`/`alt` dan nombre accesible al icono.
  */
 @Component({
   selector: 'app-nearby-gyms-map',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template:
-    '<div #mapContainer class="nearby-gyms-map" role="application" aria-label="Mapa de gimnasios cercanos"></div>',
+  templateUrl: './nearby-gyms-map.component.html',
   styleUrl: './nearby-gyms-map.component.scss',
 })
 export class NearbyGymsMapComponent implements OnDestroy {
@@ -117,6 +122,11 @@ export class NearbyGymsMapComponent implements OnDestroy {
     for (const gym of this.gyms()) {
       L.marker([gym.coordinates.latitude, gym.coordinates.longitude], {
         icon: defaultIcon(L),
+        // Nombre accesible del icono para asistencias técnicas (el foco y la
+        // activación con Enter/Espacio los da el `keyboard` por defecto de
+        // Leaflet; ver JSDoc de la clase).
+        title: gym.name,
+        alt: gym.name,
       })
         .bindPopup(gym.name)
         .addTo(this.markersLayer);

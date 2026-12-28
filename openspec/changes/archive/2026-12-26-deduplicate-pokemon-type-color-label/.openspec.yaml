@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-26
+# Refactorización sin cambio de comportamiento: la resolución de color y
+# etiqueta de tipo ya está cubierta por los specs de `frontend` y no cambia.
+skip_specs: true

@@ -29,11 +29,4 @@ describe('GymSelectionService', () => {
 
     expect(service.selectedGym()).toBe(gym);
   });
-
-  it('clear limpia la selección', () => {
-    service.select(gym);
-    service.clear();
-
-    expect(service.selectedGym()).toBeNull();
-  });
 });

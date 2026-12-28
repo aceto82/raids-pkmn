@@ -39,10 +39,10 @@ class KeycloakOidcUserServiceTest {
     void mapsRealmRolesToAuthoritiesAndUsesPreferredUsername() {
         OidcUser user = service.loadUser(request(Map.of(
                 "sub", "u1", "preferred_username", "admin1",
-                "realm_access", Map.of("roles", List.of("admin", "user")))));
+                "realm_access", Map.of("roles", List.of("ROLE_ADMIN", "ROLE_USER")))));
 
         assertThat(user.getAuthorities()).map(a -> a.getAuthority())
-                .containsExactlyInAnyOrder("ROLE_admin", "ROLE_user");
+                .containsExactlyInAnyOrder("ROLE_ADMIN", "ROLE_USER");
         assertThat(user.getName()).isEqualTo("admin1");
     }
 
@@ -51,7 +51,7 @@ class KeycloakOidcUserServiceTest {
         String header = java.util.Base64.getUrlEncoder().withoutPadding()
                 .encodeToString("{}".getBytes());
         String payload = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
-                "{\"realm_access\":{\"roles\":[\"admin\"]}}".getBytes());
+                "{\"realm_access\":{\"roles\":[\"ROLE_ADMIN\"]}}".getBytes());
         OidcUserRequest request = request(Map.of("sub", "u3", "preferred_username", "admin1"));
         // Reemplaza el access token plano por un JWT con realm_access.
         OidcUserRequest withJwt = new OidcUserRequest(
@@ -63,7 +63,7 @@ class KeycloakOidcUserServiceTest {
 
         OidcUser user = service.loadUser(withJwt);
 
-        assertThat(user.getAuthorities()).map(a -> a.getAuthority()).containsExactly("ROLE_admin");
+        assertThat(user.getAuthorities()).map(a -> a.getAuthority()).containsExactly("ROLE_ADMIN");
     }
 
     @Test

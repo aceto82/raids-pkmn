@@ -1,6 +1,7 @@
 import { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { BehaviorSubject } from 'rxjs';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -16,18 +17,25 @@ describe('GymFormComponent', () => {
   let fixture: ComponentFixture<GymFormComponent>;
   let gymsService: GymsService;
   let snackBar: MockedObject<MatSnackBar>;
+  /**
+   * Query params del route como subject: permite emitir `?edit=<id>` dentro del
+   * test de precarga sin reconfigurar el TestBed (el componente lo lee con
+   * `toSignal`, así que una emisión posterior re-dispara el `httpResource`).
+   */
+  let queryParams: BehaviorSubject<Map<string, string>>;
 
   beforeEach(() => {
     snackBar = {
       open: vi.fn(),
     } as unknown as MockedObject<MatSnackBar>;
+    queryParams = new BehaviorSubject(new Map());
     TestBed.configureTestingModule({
       imports: [GymFormComponent, HttpClientTestingModule],
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
         { provide: MatSnackBar, useValue: snackBar },
-        { provide: ActivatedRoute, useValue: { queryParamMap: of(new Map()) } },
+        { provide: ActivatedRoute, useValue: { queryParamMap: queryParams.asObservable() } },
         {
           provide: GeocodingService,
           useValue: {
@@ -219,6 +227,65 @@ describe('GymFormComponent', () => {
     rejectPosition(new Error('permiso denegado'));
     await locating;
     expect(snackBar.open).not.toHaveBeenCalled();
+  });
+
+  it('no dispara una segunda petición de ubicación mientras hay una en vuelo', async () => {
+    let resolvePosition!: (value: { latitude: number; longitude: number }) => void;
+    const pending = new Promise<{ latitude: number; longitude: number }>((resolve) => {
+      resolvePosition = resolve;
+    });
+    const geolocation = TestBed.inject(GeolocationService);
+    (geolocation.getCurrentPosition as Mock).mockReturnValue(pending);
+
+    const first = fixture.componentInstance.useMyLocation();
+    const second = fixture.componentInstance.useMyLocation(); // en vuelo: no debe repetir
+
+    expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.locating()).toBe(true);
+
+    resolvePosition({ latitude: 7.06, longitude: -73.85 });
+    await Promise.all([first, second]);
+    expect(fixture.componentInstance.form.getRawValue().latitude).toBe(7.06);
+    expect(fixture.componentInstance.locating()).toBe(false);
+  });
+
+  it('en modo edición precarga el gimnasio cargándolo por id vía de administración', async () => {
+    const gym = {
+      id: 'gym-1',
+      name: 'Gimnasio Norte',
+      address: 'Av. Siempreviva 742',
+      city: 'Springfield',
+      coordinates: { latitude: 7.1, longitude: -73.1 },
+      status: 'PENDIENTE',
+    } as const;
+
+    // El parámetro `edit` llega después de la creación: el componente reacciona
+    // con `toSignal` y dispara el GET /api/v1/gyms/admin/gym-1.
+    queryParams.next(new Map([['edit', 'gym-1']]));
+    fixture.detectChanges();
+
+    const httpMock = TestBed.inject(HttpTestingController);
+    const request = httpMock.expectOne((r) => r.url.endsWith('/api/v1/gyms/admin/gym-1'));
+    expect(request.request.method).toBe('GET');
+    request.flush(gym);
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    // El `effect()` documentado que parchea el FormGroup corre en el scheduler
+    // zoneless, que se drena en una macrotask: un `setTimeout(0)` y un ciclo de
+    // cambios bastan para el aserto.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.editingGym()).toEqual(gym);
+    expect(fixture.componentInstance.form.getRawValue()).toEqual({
+      name: 'Gimnasio Norte',
+      address: 'Av. Siempreviva 742',
+      city: 'Springfield',
+      latitude: 7.1,
+      longitude: -73.1,
+    });
+    httpMock.verify();
   });
 
   it('muestra el mensaje del backend cuando se supera la cuota diaria', async () => {

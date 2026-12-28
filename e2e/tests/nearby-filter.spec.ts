@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { createRaidViaApi } from "../helpers/nearby";
 import { deleteRaidsByName } from "../helpers/raid-api";
+import { raidCard } from "../helpers/raid-card";
 
 // Gimnasios del seed (V2__seed_data.sql, 87 de Barrancabermeja) usados como
 // referencia de distancia. El punto de prueba cae junto a los gimnasios del
@@ -173,15 +174,16 @@ test.describe("filtro de cercanía — raids", () => {
 
     // Ambas raids visibles, ordenadas por cercanía: la del sur (~0,6 km) antes
     // que la del centro (~16 km).
-    const southCard = page.locator(`[aria-label="Raid de ${BOSS} en ${GYM_SOUTH}"]`);
-    const cityCard = page.locator(`[aria-label="Raid de ${BOSS} en ${GYM_CITY}"]`);
+    const southCard = raidCard(page, BOSS, GYM_SOUTH);
+    const cityCard = raidCard(page, BOSS, GYM_CITY);
     await expect(southCard).toBeVisible();
     await expect(cityCard).toBeVisible();
-    const labels = await page
-      .locator(".raid-card")
-      .evaluateAll((cards) => cards.map((card) => card.getAttribute("aria-label")));
-    const southIndex = labels.indexOf(`Raid de ${BOSS} en ${GYM_SOUTH}`);
-    const cityIndex = labels.indexOf(`Raid de ${BOSS} en ${GYM_CITY}`);
+    // Orden por cercanía: los nombres de gym de las tarjetas, en orden de DOM.
+    const gymNames = await page
+      .locator(".raid-card .raid-gym-name")
+      .evaluateAll((names) => names.map((name) => name.textContent?.trim()));
+    const southIndex = gymNames.indexOf(GYM_SOUTH);
+    const cityIndex = gymNames.indexOf(GYM_CITY);
     expect(southIndex).toBeGreaterThanOrEqual(0);
     expect(cityIndex).toBeGreaterThan(southIndex);
 
