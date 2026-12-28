@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -92,8 +93,10 @@ class RaidReadServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(clock.instant()).thenReturn(FIXED_NOW.toInstant());
-        when(clock.getZone()).thenReturn(ZoneId.of("UTC"));
+        // Lenient: no todos los casos usan el reloj (p. ej. el detalle público de
+        // una raid inexistente rechaza antes de consultar la hora).
+        lenient().when(clock.instant()).thenReturn(FIXED_NOW.toInstant());
+        lenient().when(clock.getZone()).thenReturn(ZoneId.of("UTC"));
     }
 
     private GymView gym() {
@@ -303,6 +306,51 @@ class RaidReadServiceTest {
         verifyNoInteractions(raidRepository);
     }
 
-    // --- 2.3 confirmación por usuario ---
+    // --- Detalle público por id (change add-public-raid-share-view, task 1.1) ---
+
+    @Test
+    void getPublicByIdReturnsActiveRaidWithUserFlagsFalse() {
+        Raid raid = raid(UUID.randomUUID(), FIXED_NOW.plusMinutes(30), "ana");
+        when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
+        when(confirmationRepository.findByRaidIdIn(anyList()))
+                .thenReturn(List.of(new RaidConfirmation(raid.getId(), "pedro", FIXED_NOW)));
+        when(gymDirectory.findAllByIds(any())).thenReturn(Map.of(GYM_ID, gym()));
+        when(levelDirectory.findAllByIds(any())).thenReturn(Map.of(LEVEL_ID, level()));
+        when(pokemonDirectory.findAllByIds(any())).thenReturn(Map.of(150, pokemon()));
+
+        RaidDetailView view = readService.getPublicById(raid.getId());
+
+        assertThat(view.raid()).isSameAs(raid);
+        // initial_confirmed (2) + 1 confirmación en la app.
+        assertThat(view.confirmedCount()).isEqualTo(3);
+        // Sin usuario actual: los indicadores de sesión van en falso.
+        assertThat(view.confirmedByMe()).isFalse();
+        assertThat(view.canDelete()).isFalse();
+        assertThat(view.distanceKm()).isNull();
+        assertThat(view.gym().id()).isEqualTo(GYM_ID);
+        assertThat(view.level().id()).isEqualTo(LEVEL_ID);
+        // La lectura pública no consulta quién confirmó.
+        verify(confirmationRepository, never()).findByRaidIdInAndUsername(anyList(), any());
+    }
+
+    @Test
+    void getPublicByIdOfMissingRaidThrowsNotFound() {
+        UUID id = UUID.randomUUID();
+        when(raidRepository.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> readService.getPublicById(id))
+                .isInstanceOf(RaidNotFoundException.class);
+    }
+
+    @Test
+    void getPublicByIdOfInactiveRaidThrowsNotFound() {
+        // Raid cuya ventana activa (20 minutos) ya terminó.
+        Raid raid = raid(UUID.randomUUID(), FIXED_NOW.minusMinutes(30), "ana");
+        when(raidRepository.findById(raid.getId())).thenReturn(Optional.of(raid));
+
+        assertThatThrownBy(() -> readService.getPublicById(raid.getId()))
+                .isInstanceOf(RaidNotFoundException.class);
+        verifyNoInteractions(confirmationRepository, gymDirectory, levelDirectory, pokemonDirectory);
+    }
 
 }

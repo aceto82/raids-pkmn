@@ -189,6 +189,39 @@ class RaidControllerTest {
         assertThat(raid.get("canDelete")).isEqualTo(false);
     }
 
+    /**
+     * Detalle público sin sesión (change add-public-raid-share-view, task 1.2):
+     * 200 con los indicadores del usuario actual en falso aunque la raid exista.
+     */
+    @Test
+    void getPublicByIdReturnsRaidWithoutSession() throws Exception {
+        Raid raid = saveRaidDirectly(OffsetDateTime.now().plusMinutes(10), "owner");
+
+        byte[] body = mockMvc.perform(get("/api/v1/raids/{id}", raid.getId()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        Map<String, Object> detail = objectMapper.readValue(body, Map.class);
+        assertThat(detail.get("id")).isEqualTo(raid.getId().toString());
+        assertThat(detail.get("bossName")).isEqualTo("Mewtwo");
+        assertThat(detail.get("gym")).isNotNull();
+        assertThat(detail.get("level")).isNotNull();
+        assertThat(detail.get("confirmedCount")).isEqualTo(2);
+        assertThat(detail.get("confirmedByMe")).isEqualTo(false);
+        assertThat(detail.get("canDelete")).isEqualTo(false);
+    }
+
+    /** El detalle público de una raid inactiva o inexistente responde 404. */
+    @Test
+    void getPublicByIdOfInactiveOrMissingRaidReturnsNotFound() throws Exception {
+        Raid expired = saveRaidDirectly(OffsetDateTime.now().minusMinutes(40), "owner");
+
+        mockMvc.perform(get("/api/v1/raids/{id}", expired.getId()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/raids/{id}", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+    }
+
     @Test
     void listActiveWithCityReturnsOnlyRaidsOfThatCity() throws Exception {
         RaidResponse created = RaidResponseAssembler.toResponse(writeService.create(toCommand(validRequest(OffsetDateTime.now().plusHours(1))), "owner"));

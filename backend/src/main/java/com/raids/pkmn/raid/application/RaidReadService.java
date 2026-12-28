@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -24,6 +25,7 @@ import com.raids.pkmn.raid.application.port.out.RaidRepository;
 import com.raids.pkmn.raid.domain.Raid;
 import com.raids.pkmn.raid.domain.RaidConfirmation;
 import com.raids.pkmn.raid.domain.RaidSchedule;
+import com.raids.pkmn.raid.domain.exception.RaidNotFoundException;
 import com.raids.pkmn.shared.geo.GeoDistance;
 
 /**
@@ -149,6 +151,24 @@ public class RaidReadService {
         return new Page<>(content, page, size, totalElements, totalPages);
     }
 
+    /**
+     * Detalle de una raid por id para el endpoint público (change
+     * add-public-raid-share-view): resuelve gimnasio, nivel y sprite del jefe y
+     * el conteo de confirmados, con los indicadores de usuario actual en falso
+     * ({@code confirmedByMe=false} y {@code canDelete=false}). Lanza
+     * {@link RaidNotFoundException} (404) si la raid no existe o ya no está
+     * activa.
+     */
+    @Transactional(readOnly = true)
+    public RaidDetailView getPublicById(UUID id) {
+        Raid raid = raidRepository.findById(id)
+                .orElseThrow(() -> new RaidNotFoundException(id));
+        if (!raid.isActive(OffsetDateTime.now(clock))) {
+            throw new RaidNotFoundException(id);
+        }
+        return toDetailViews(List.of(raid), null, Map.of()).getFirst();
+    }
+
     /** Distancia Haversine al punto del filtro; {@code null} si el gimnasio no se resolvió. */
     private static Double distanceKm(GymView gym, double lat, double lng) {
         if (gym == null) {
@@ -169,9 +189,12 @@ public class RaidReadService {
         List<UUID> raidIds = content.stream().map(Raid::getId).toList();
         Map<UUID, Long> confirmedCounts = confirmationRepository.findByRaidIdIn(raidIds).stream()
                 .collect(Collectors.groupingBy(RaidConfirmation::getRaidId, Collectors.counting()));
-        Set<UUID> confirmedByMe = confirmationRepository.findByRaidIdInAndUsername(raidIds, username).stream()
-                .map(RaidConfirmation::getRaidId)
-                .collect(Collectors.toSet());
+        // Sin usuario actual (lectura pública) no se consulta quién confirmó: el
+        // indicador se queda en falso sin gastar la consulta.
+        Set<UUID> confirmedByMe = username == null ? Set.of()
+                : confirmationRepository.findByRaidIdInAndUsername(raidIds, username).stream()
+                        .map(RaidConfirmation::getRaidId)
+                        .collect(Collectors.toSet());
         Map<UUID, GymView> gyms = gymDirectory.findAllByIds(
                 content.stream().map(Raid::getGymId).distinct().toList());
         Map<UUID, LevelView> levels = levelDirectory.findAllByIds(
@@ -185,8 +208,11 @@ public class RaidReadService {
                 raid.getBossTypes(),
                 (int) (raid.getInitialConfirmed()
                         + confirmedCounts.getOrDefault(raid.getId(), 0L)),
-                confirmedByMe.contains(raid.getId()),
-                raid.canBeDeletedBy(username),
+                // username nulo indica la lectura pública (change
+                // add-public-raid-share-view): sin usuario actual no hay
+                // confirmación propia ni permiso de borrado.
+                username != null && confirmedByMe.contains(raid.getId()),
+                username != null && raid.canBeDeletedBy(username),
                 distanceKmByRaid.get(raid.getId()))).toList();
     }
 

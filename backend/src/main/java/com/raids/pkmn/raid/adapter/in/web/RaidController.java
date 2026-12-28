@@ -35,9 +35,11 @@ import com.raids.pkmn.raid.application.RaidWriteService;
 /**
  * API REST de las raids convocadas (change add-raid-persistence-and-realtime).
  *
- * Todos los endpoints requieren una sesión autenticada de Keycloak. El stream
- * SSE difunde en tiempo real la creación de raids, los cambios de asistencia y
- * los borrados a todos los clientes conectados.
+ * Todos los endpoints requieren una sesión autenticada de Keycloak, salvo el
+ * detalle público por id ({@code GET /{id}}), pensado para la vista compartible
+ * sin sesión (change add-public-raid-share-view). El stream SSE difunde en tiempo
+ * real la creación de raids, los cambios de asistencia y los borrados a todos los
+ * clientes conectados.
  */
 @Validated
 @RestController
@@ -88,6 +90,17 @@ public class RaidController {
         }
         return RaidResponseAssembler.toPageResponse(readService.listActive(
                 principal.getName(), city, page, Math.min(size, Pagination.MAX_PAGE_SIZE)));
+    }
+
+    /**
+     * Detalle público de una raid por id (change add-public-raid-share-view):
+     * accesible sin sesión, con los indicadores del usuario actual en falso
+     * ({@code confirmedByMe=false} y {@code canDelete=false}). 404 si la raid no
+     * existe o ya no está activa, igual que las operaciones sobre una raid.
+     */
+    @GetMapping("/{id}")
+    public RaidResponse getById(@PathVariable UUID id) {
+        return RaidResponseAssembler.toResponse(readService.getPublicById(id));
     }
 
     /**

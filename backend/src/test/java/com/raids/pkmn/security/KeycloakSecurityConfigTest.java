@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -132,6 +133,39 @@ class KeycloakSecurityConfigTest {
                 .andExpect(jsonPath("$.paths['/api/v1/raids']").exists());
 
         mockMvc.perform(get("/api/v1/gyms"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * Superficie pública de raids (change add-public-raid-share-view, task 2.2):
+     * el detalle de una raid por id y su página de compartir se sirven sin sesión.
+     * Un id con shape distinto no casa con el patrón público.
+     */
+    @Test
+    void publicRaidEndpointsAreAccessibleWithoutSession() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        // Sin sesión se alcanza el caso de uso: con un id inexistente responde 404
+        // (no 401), lo que prueba que la petición pasó la autorización.
+        mockMvc.perform(get("/api/v1/raids/{id}", id))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/r/{id}", id))
+                .andExpect(status().isNotFound());
+    }
+
+    /**
+     * El listado, el stream SSE y las mutaciones siguen autenticados: el patrón
+     * público está acotado a un UUID y no cubre {@code /api/v1/raids/stream}.
+     */
+    @Test
+    void raidListAndStreamRemainProtectedWithoutSession() throws Exception {
+        mockMvc.perform(get("/api/v1/raids"))
+                .andExpect(status().isUnauthorized());
+
+        MvcResult stream = mockMvc.perform(get("/api/v1/raids/stream")).andReturn();
+        assertThat(stream.getResponse().getStatus()).isNotEqualTo(200);
+
+        mockMvc.perform(post("/api/v1/raids"))
                 .andExpect(status().isUnauthorized());
     }
 
