@@ -65,18 +65,22 @@
         >
           <div class="progress-fill" [style.width.%]="progressPercent()"></div>
         </div>
-        <button
-          mat-icon-button
-          type="button"
-          class="confirm-button"
-          [class.confirmed]="raid().confirmedByMe"
-          [matTooltip]="raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'"
-          [attr.aria-label]="raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'"
-          [attr.aria-pressed]="raid().confirmedByMe"
-          (click)="toggleConfirm.emit({ raid: raid(), event: $event })"
-        >
-          <mat-icon>{{ raid().confirmedByMe ? 'remove_circle' : 'add_circle' }}</mat-icon>
-        </button>
+        @if (!publicMode()) {
+          <button
+            mat-icon-button
+            type="button"
+            class="confirm-button"
+            [class.confirmed]="raid().confirmedByMe"
+            [matTooltip]="raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'"
+            [attr.aria-label]="
+              raid().confirmedByMe ? 'Quitar confirmación' : 'Confirmar asistencia'
+            "
+            [attr.aria-pressed]="raid().confirmedByMe"
+            (click)="toggleConfirm.emit({ raid: raid(), event: $event })"
+          >
+            <mat-icon>{{ raid().confirmedByMe ? 'remove_circle' : 'add_circle' }}</mat-icon>
+          </button>
+        }
       </div>
       <span class="progress-count">{{ confirmedShort() }}</span>
     </div>
@@ -98,17 +102,21 @@
       }
       <div class="raid-footer-actions">
         <!-- Único disparador del modal de mapa (change
-             frontend-accessibility-fixes): la tarjeta ya no es clicable. -->
-        <button
-          mat-icon-button
-          type="button"
-          class="map-button"
-          matTooltip="Ver mapa"
-          aria-label="Ver mapa"
-          (click)="openMap.emit(raid())"
-        >
-          <mat-icon>place</mat-icon>
-        </button>
+             frontend-accessibility-fixes): la tarjeta ya no es clicable. En la
+             vista pública el mapa va en línea debajo de la card, así que el
+             botón no aparece (change add-public-raid-share-view). -->
+        @if (!publicMode()) {
+          <button
+            mat-icon-button
+            type="button"
+            class="map-button"
+            matTooltip="Ver mapa"
+            aria-label="Ver mapa"
+            (click)="openMap.emit(raid())"
+          >
+            <mat-icon>place</mat-icon>
+          </button>
+        }
         <button
           mat-icon-button
           type="button"
@@ -118,6 +126,18 @@
           (click)="copy(); $event.stopPropagation()"
         >
           <mat-icon>content_copy</mat-icon>
+        </button>
+        <!-- Comparte la URL pública con OpenGraph de la raid (change
+             add-public-raid-share-view), junto al botón de copiar formato. -->
+        <button
+          mat-icon-button
+          type="button"
+          class="share-button"
+          matTooltip="Compartir enlace"
+          aria-label="Compartir enlace"
+          (click)="share(); $event.stopPropagation()"
+        >
+          <mat-icon>share</mat-icon>
         </button>
         @if (raid().canDelete) {
           <button

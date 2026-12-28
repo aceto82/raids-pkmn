@@ -8,6 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
+import { environment } from '@env/environment';
 import { pokemonTypeColor } from '@shared/utils/pokemon-type-colors';
 import { formatDistanceKm } from '@shared/utils/geo-distance';
 import type { Raid } from '@features/raids/models/raid';
@@ -55,6 +56,14 @@ export class RaidCardComponent {
 
   /** Raid a representar; el caller la pasa tal cual viene del listado. */
   readonly raid = input.required<Raid>();
+
+  /**
+   * Modo público (change add-public-raid-share-view): la vista compartida sin
+   * sesión oculta las acciones que requieren sesión (confirmar asistencia y
+   * abrir el modal de mapa, porque el mapa ya va en línea debajo) y conserva
+   * copiar y compartir.
+   */
+  readonly publicMode = input<boolean>(false);
 
   /** Activación del botón "Ver mapa": abrir el modal de mapa del gimnasio. */
   readonly openMap = output<Raid>();
@@ -116,6 +125,39 @@ export class RaidCardComponent {
     const url = raid.bossShiny ? raid.sprites?.front_shiny : raid.sprites?.front_default;
     return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
   });
+
+  /**
+   * URL compartible con OpenGraph de la raid (backend `/r/{id}`), la que se
+   * difunde en WhatsApp, Discord o Telegram.
+   */
+  readonly shareUrl = computed(() => `${environment.backendUrl}/r/${this.raid().id}`);
+
+  /**
+   * Comparte la URL pública de la raid (change add-public-raid-share-view):
+   * usa la Web Share API cuando el navegador la soporta y, si no está disponible
+   * o el compartido falla, copia la URL al portapapeles como alternativa.
+   */
+  async share(): Promise<void> {
+    const url = this.shareUrl();
+    const title = `Raid ${this.raid().bossName}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (error) {
+        // El usuario canceló el menú compartido: no se copia nada ni se avisa.
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+        // Cualquier otro rechazo cae en el copia al portapapeles.
+      }
+    }
+    if (this.clipboard.copy(url)) {
+      this.snackBar.open('Enlace de la raid copiado', 'Cerrar', { duration: 5000 });
+    } else {
+      this.snackBar.open('No se pudo copiar el enlace', 'Cerrar', { duration: 5000 });
+    }
+  }
 
   /**
    * Copia al portapapeles el texto formateado para redes sociales, reutilizando
