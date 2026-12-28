@@ -1,0 +1,54 @@
+<div class="profile-page">
+  <header class="page-header">
+    <h1>Perfil</h1>
+    <p class="page-subtitle">Ciudad de preferencia y equipo de tu cuenta principal en el juego.</p>
+  </header>
+
+  @if (loading()) {
+    <app-list-state variant="loading" />
+  } @else if (loadError()) {
+    <app-list-state
+      variant="error"
+      icon="cloud_off"
+      message="No se pudo cargar tu perfil"
+      hint="Comprueba tu conexión e inténtalo de nuevo."
+    />
+  } @else {
+    <mat-card>
+      <form [formGroup]="form" class="profile-form" (ngSubmit)="onSubmit()">
+        <mat-form-field appearance="outline">
+          <mat-label>Ciudad de preferencia</mat-label>
+          <input
+            matInput
+            id="profile-city"
+            type="text"
+            formControlName="preferredCity"
+            placeholder="Ej. Bucaramanga"
+          />
+          @if (form.controls.preferredCity.hasError('maxlength')) {
+            <mat-error>La ciudad no puede superar los 100 caracteres</mat-error>
+          } @else if (form.controls.preferredCity.hasError('blank')) {
+            <mat-error>La ciudad no puede contener solo espacios</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Equipo</mat-label>
+          <mat-select id="profile-team" formControlName="team">
+            <mat-option [value]="null">Sin definir</mat-option>
+            @for (team of teamOptions; track team) {
+              <mat-option [value]="team">{{ teamLabel(team) }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <div class="form-actions">
+          <button mat-raised-button type="submit" [disabled]="saving()">
+            <mat-icon aria-hidden="true">save</mat-icon>
+            Guardar cambios
+          </button>
+        </div>
+      </form>
+    </mat-card>
+  }
+</div>
