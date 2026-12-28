@@ -30,6 +30,7 @@ import com.raids.pkmn.raid.domain.exception.RaidLimitExceededException;
 import com.raids.pkmn.raid.domain.exception.RaidNotFoundException;
 import com.raids.pkmn.raid.domain.exception.UnknownGymException;
 import com.raids.pkmn.raid.domain.exception.UnknownLevelException;
+import com.raids.pkmn.user.domain.exception.InvalidUserProfileException;
 
 /**
  * Manejo global de errores de la API (change harden-pagination-and-exception-handling,
@@ -164,6 +165,12 @@ public class GlobalExceptionHandler {
     /** Invariantes de dominio incumplidos al crear o moderar un gimnasio: 400. */
     @ExceptionHandler(InvalidGymException.class)
     public ResponseEntity<ProblemDetail> handleInvalidGym(InvalidGymException ex) {
+        return problem(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    /** Invariantes de dominio incumplidos al actualizar el perfil de usuario: 400. */
+    @ExceptionHandler(InvalidUserProfileException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidUserProfile(InvalidUserProfileException ex) {
         return problem(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 

@@ -33,6 +33,7 @@ import com.raids.pkmn.raid.adapter.out.streaming.RaidEventStreamRegistry;
 import com.raids.pkmn.raid.application.RaidReadService;
 import com.raids.pkmn.raid.application.RaidWriteService;
 import com.raids.pkmn.raid.domain.exception.InvalidRaidException;
+import com.raids.pkmn.user.domain.exception.InvalidUserProfileException;
 
 /**
  * Tests del contrato de forma de error de la API (change harden-backend-robustness,
@@ -132,6 +133,28 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.detail").value("La latitud debe estar entre -90 y 90"));
+    }
+
+    /**
+     * Un invariante de dominio del perfil de usuario incumplido (change
+     * add-user-profile) responde 400 con su mensaje, igual que los de raid y
+     * gimnasio: no se degrada al 500 genérico del catch-all.
+     */
+    @Test
+    void invalidUserProfileDomainExceptionReturns400WithDomainMessage() throws Exception {
+        when(writeService.create(any(), anyString()))
+                .thenThrow(new InvalidUserProfileException(
+                        "La ciudad de preferencia no puede exceder 100 caracteres"));
+
+        mockMvc.perform(post("/api/v1/raids")
+                        .with(SecurityMockMvcRequestPostProcessors.user("test-user"))
+                        .with(principal("test-user"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRaidBody()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value(
+                        "La ciudad de preferencia no puede exceder 100 caracteres"));
     }
 
     /**
