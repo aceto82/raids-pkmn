@@ -28,7 +28,7 @@ import com.raids.pkmn.raid.adapter.in.web.RaidResponse;
 import com.raids.pkmn.shared.web.NearbyFilterValidator;
 import com.raids.pkmn.shared.web.Pagination;
 import com.raids.pkmn.raid.application.RaidCreateCommand;
-import com.raids.pkmn.raid.adapter.out.streaming.RaidEventStreamRegistry;
+import com.raids.pkmn.raid.application.port.out.RaidEventStream;
 import com.raids.pkmn.raid.application.RaidReadService;
 import com.raids.pkmn.raid.application.RaidWriteService;
 
@@ -50,10 +50,10 @@ public class RaidController {
 
     private final RaidWriteService writeService;
     private final RaidReadService readService;
-    private final RaidEventStreamRegistry eventStream;
+    private final RaidEventStream eventStream;
 
     public RaidController(RaidWriteService writeService, RaidReadService readService,
-                          RaidEventStreamRegistry eventStream) {
+                          RaidEventStream eventStream) {
         this.writeService = writeService;
         this.readService = readService;
         this.eventStream = eventStream;
@@ -152,9 +152,11 @@ public class RaidController {
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> stream() {
-        return eventStream.subscribe()
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build());
+        SseEmitter emitter = new SseEmitter(0L);
+        if (!eventStream.subscribe(new SseEmitterSink(emitter))) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        return ResponseEntity.ok(emitter);
     }
 
     /** Mapeo campo a campo del DTO web ya validado al comando del caso de uso. */

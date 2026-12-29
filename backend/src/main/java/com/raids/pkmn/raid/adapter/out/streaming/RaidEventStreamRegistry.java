@@ -1,7 +1,6 @@
 package com.raids.pkmn.raid.adapter.out.streaming;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -10,32 +9,39 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import com.raids.pkmn.raid.application.port.out.RaidEventSink;
+import com.raids.pkmn.raid.application.port.out.RaidEventStream;
 
 /**
  * Registro de clientes conectados al stream SSE de raids
  * (change add-raid-persistence-and-realtime; cola acotada y escritores dedicados
- * en change harden-sse-broadcast-backpressure).
+ * en change harden-sse-broadcast-backpressure; puerto {@link RaidEventStream} en
+ * change fix-raid-controller-stream-port).
  *
- * <p>Mantiene una {@link Subscription} por conexión. Cada suscripción tiene una
- * cola acotada ({@link ArrayBlockingQueue}) y un escritor en thread virtual —el
- * único que llama a {@link SseEmitter#send}— de modo que la difusión y el
- * heartbeat solo encolan y nunca escriben en red: un cliente lento no retrasa a
- * los demás ni bloquea la operación que originó el evento ni el scheduler.
+ * <p>Implementa {@link RaidEventStream}: la aplicación y el adapter de entrada
+ * solo conocen el puerto, y este adapter es el dueño de la backpressure. Mantiene
+ * una {@link Subscription} por conexión. Cada suscripción tiene una cola acotada
+ * ({@link ArrayBlockingQueue}) y un escritor en thread virtual —el único que
+ * entrega mensajes— de modo que la difusión y el heartbeat solo encolan y nunca
+ * escriben en red: un cliente lento no retrasa a los demás ni bloquea la
+ * operación que originó el evento ni el scheduler. La escritura en la conexión
+ * la hace el {@link RaidEventSink} provisto por el adapter de entrada; una
+ * excepción al entregar (conexión caída) evicta solo a esa suscripción.
  *
  * <p>La evicción de una suscripción es idempotente y la disparan cualquiera de:
- * fallo de {@code send} (conexión caída), cola llena porque el cliente no consume
- * (consumidor lento), {@code onCompletion} o {@code onError} del emitter. Se
- * retira del registro, se cierra su conexión y se interrumpe su escritor. El
- * heartbeat, además de encolarse, mantiene la conexión viva ante proxies
- * intermedios. El volumen esperado es bajo (app de comunidad), por lo que un
- * registro en memoria es suficiente para la instancia única del backend.
+ * fallo de entrega (conexión caída), cola llena porque el cliente no consume
+ * (consumidor lento), o el callback de {@link RaidEventSink#onDisconnect}
+ * ({@code onCompletion}/{@code onError} del emitter). Se retira del registro, se
+ * cierra su conexión y se interrumpe su escritor. El heartbeat, además de
+ * encolarse, mantiene la conexión viva ante proxies intermedios. El volumen
+ * esperado es bajo (app de comunidad), por lo que un registro en memoria es
+ * suficiente para la instancia única del backend.
  */
 @Component
-public class RaidEventStreamRegistry {
+public class RaidEventStreamRegistry implements RaidEventStream {
 
     private static final Logger log = LoggerFactory.getLogger(RaidEventStreamRegistry.class);
 
@@ -56,27 +62,27 @@ public class RaidEventStreamRegistry {
     }
 
     /**
-     * Registra un nuevo cliente y devuelve su emitter, o vacío si ya se alcanzó
-     * el límite global de suscriptores (el controller responde 503). La admisión
-     * es atómica respecto al límite: dos altas concurrentes no lo superan. El
-     * emitter no expira por timeout (se crean con timeout 0): la reconexión la
-     * gestiona el cliente (EventSource nativo) y las conexiones muertas o
-     * consumidoras lentas las retira la evicción.
+     * Registra un nuevo cliente y devuelve si fue admitido; {@code false} si ya
+     * se alcanzó el límite global de suscriptores (el adapter de entrada responde
+     * 503). La admisión es atómica respecto al límite: dos altas concurrentes no
+     * lo superan. La conexión no expira por timeout: la reconexión la gestiona
+     * el cliente (EventSource nativo) y las conexiones muertas o consumidoras
+     * lentas las retira la evicción.
      */
-    public Optional<SseEmitter> subscribe() {
+    @Override
+    public boolean subscribe(RaidEventSink sink) {
         synchronized (this) {
             if (subscriberCount.get() >= properties.maxSubscribers()) {
-                return Optional.empty();
+                return false;
             }
-            Subscription subscription = new Subscription(createEmitter());
-            subscriptions.add(subscription);
+            subscriptions.add(new Subscription(sink));
             subscriberCount.incrementAndGet();
-            return Optional.of(subscription.emitter());
+            return true;
         }
     }
 
     /**
-     * Envía un comentario heartbeat (ignorado por los clientes EventSource según
+     * Encola un comentario heartbeat (ignorado por los clientes EventSource según
      * la especificación SSE) a todos los suscritos. El comentario se encola en la
      * misma cola que los eventos de dominio, de modo que un suscriptor que no
      * consume se evicta igual que un cliente lento. Así las conexiones muertas en
@@ -86,7 +92,7 @@ public class RaidEventStreamRegistry {
     @Scheduled(fixedDelay = HEARTBEAT_INTERVAL_MILLIS)
     public void heartbeat() {
         for (Subscription subscription : subscriptions) {
-            subscription.offer(SseEmitter.event().comment("hb"));
+            subscription.offer(new Heartbeat());
         }
     }
 
@@ -97,13 +103,7 @@ public class RaidEventStreamRegistry {
      */
     public void broadcast(RaidEvent event) {
         for (Subscription subscription : subscriptions) {
-            // Un builder nuevo por suscriptor: SseEventBuilder es mutable y su
-            // build() lo altera y devuelve su set interno, por lo que no puede
-            // compartirse entre los escritores de varias suscripciones (provocaría
-            // ConcurrentModificationException y la evicción del suscriptor).
-            subscription.offer(SseEmitter.event()
-                    .name(event.type())
-                    .data(event.data(), MediaType.APPLICATION_JSON));
+            subscription.offer(new DomainEvent(event.type(), event.data()));
         }
     }
 
@@ -113,36 +113,40 @@ public class RaidEventStreamRegistry {
     }
 
     /**
-     * Fábrica de emitters separada para poder sustituirlos en tests (spy).
+     * Mensaje encolado para una suscripción: conjunto cerrado de evento de
+     * dominio y heartbeat. El escritor lo traduce a una entrega en el sink; el
+     * registro nunca construye eventos SSE ni conoce el transporte.
      */
-    protected SseEmitter createEmitter() {
-        return new SseEmitter(0L);
+    private sealed interface Delivery permits DomainEvent, Heartbeat {
+    }
+
+    /** Evento de dominio con su nombre y payload serializable. */
+    private record DomainEvent(String name, Object data) implements Delivery {
+    }
+
+    /** Comentario heartbeat. */
+    private record Heartbeat() implements Delivery {
     }
 
     /**
-     * Suscripción de un cliente: su emitter, la cola acotada que recibe eventos y
-     * heartbeats, y el escritor (thread virtual) que es el único llamante a
-     * {@code send()}. Un suscriptor cerrado queda inerte: sus ofertas se ignoran
-     * y su escritor termina.
+     * Suscripción de un cliente: su sink, la cola acotada que recibe eventos y
+     * heartbeats, y el escritor (thread virtual) que es el único llamante a las
+     * entregas del sink. Un suscriptor cerrado queda inerte: sus ofertas se
+     * ignoran y su escritor termina.
      */
     private final class Subscription {
 
-        private final SseEmitter emitter;
-        private final BlockingQueue<SseEmitter.SseEventBuilder> queue;
+        private final RaidEventSink sink;
+        private final BlockingQueue<Delivery> queue;
         private final Thread writer;
         private final AtomicBoolean closed = new AtomicBoolean(false);
 
-        private Subscription(SseEmitter emitter) {
-            this.emitter = emitter;
+        private Subscription(RaidEventSink sink) {
+            this.sink = sink;
             this.queue = new ArrayBlockingQueue<>(properties.queueCapacity());
             this.writer = Thread.ofVirtual().name("sse-writer").unstarted(this::run);
-            this.emitter.onCompletion(this::evict);
-            this.emitter.onError(ignored -> evict());
+            this.sink.onDisconnect(this::evict);
             this.writer.start();
-        }
-
-        SseEmitter emitter() {
-            return emitter;
         }
 
         /**
@@ -151,7 +155,7 @@ public class RaidEventStreamRegistry {
          * nunca se descargan eventos de dominio en silencio para un cliente que
          * sigue conectado.
          */
-        private void offer(SseEmitter.SseEventBuilder message) {
+        private void offer(Delivery message) {
             if (closed.get()) {
                 return;
             }
@@ -165,8 +169,8 @@ public class RaidEventStreamRegistry {
         /**
          * Evicción idempotente: retira la suscripción del registro, cierra su
          * conexión, descarta lo encolado y detiene su escritor. La disparan el
-         * fallo de {@code send}, la cola llena, {@code onCompletion} y
-         * {@code onError}, sea cual sea la primera en llegar.
+         * fallo de entrega, la cola llena y el callback de {@code onDisconnect},
+         * sea cual sea la primera en llegar.
          */
         private void evict() {
             if (!closed.compareAndSet(false, true)) {
@@ -176,7 +180,7 @@ public class RaidEventStreamRegistry {
             subscriberCount.decrementAndGet();
             queue.clear();
             try {
-                emitter.complete();
+                sink.close();
             } catch (Exception e) {
                 log.debug("Fallo al cerrar la conexión de un suscriptor ya retirado", e);
             }
@@ -184,21 +188,24 @@ public class RaidEventStreamRegistry {
         }
 
         /**
-         * Bucle del escritor: extrae de la cola y envía en orden FIFO. Un fallo
-         * de {@code send} evicta la suscripción; la interrupción (evicción) lo
-         * detiene. El estado {@code closed} se comprueba antes de cada envío:
-         * aunque {@code take()} ya haya devuelto un mensaje, si la suscripción se
+         * Bucle del escritor: extrae de la cola y entrega en orden FIFO al sink.
+         * Un fallo evicta la suscripción; la interrupción (evicción) lo detiene.
+         * El estado {@code closed} se comprueba antes de cada entrega: aunque
+         * {@code take()} ya haya devuelto un mensaje, si la suscripción se
          * evictó mientras el hilo se despertaba ya no se entrega.
          */
         private void run() {
             try {
                 while (!Thread.currentThread().isInterrupted() && !closed.get()) {
-                    SseEmitter.SseEventBuilder message = queue.take();
+                    Delivery message = queue.take();
                     if (closed.get()) {
                         return;
                     }
                     try {
-                        emitter.send(message);
+                        switch (message) {
+                            case DomainEvent event -> sink.send(event.name(), event.data());
+                            case Heartbeat ignored -> sink.sendHeartbeat();
+                        }
                     } catch (Exception e) {
                         log.debug("Fallo el envío a un cliente SSE (conexión caída); se evicta la suscripción", e);
                         evict();

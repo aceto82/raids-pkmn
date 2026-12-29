@@ -1,51 +1,37 @@
 package com.raids.pkmn.raid.adapter.out.streaming;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.raids.pkmn.raid.application.RaidDetailView;
+import com.raids.pkmn.raid.application.port.out.RaidEventSink;
 import com.raids.pkmn.raid.application.port.out.PokemonView;
 import com.raids.pkmn.raid.domain.Raid;
 
 /**
  * Tests de {@link RaidEventStreamRegistry} (change add-raid-persistence-and-realtime,
  * task 3.1; heartbeat en change add-sse-heartbeat; entrega asíncrona, cola acotada
- * y evicción en change harden-sse-broadcast-backpressure): difusión a todos los
- * suscritos, heartbeat periódico, retiro de conexiones muertas, cola llena y límite
- * global. La entrega es asíncrona (escritor en thread virtual), así que la
- * verificación usa un helper de polling acotado por deadline, sin Awaitility.
+ * y evicción en change harden-sse-broadcast-backpressure; sinks en change
+ * fix-raid-controller-stream-port): difusión a todos los suscritos, heartbeat
+ * periódico, retiro de conexiones muertas, cola llena y límite global. La entrega
+ * es asíncrona (escritor en thread virtual), así que la verificación usa un
+ * helper de polling acotado por deadline, sin Awaitility. Los sinks falsos
+ * registran las entregas y pueden fallar o bloquear a demanda, en equivalencia
+ * al spy de emitter anterior.
  */
 class RaidEventStreamRegistryTest {
 
     private static final long AWAIT_TIMEOUT_MILLIS = 2_000L;
-
-    /** Registry con emitters espía para observar los envíos sin servidor real. */
-    private static class SpyRegistry extends RaidEventStreamRegistry {
-        final List<SseEmitter> created = new ArrayList<>();
-
-        @Override
-        protected SseEmitter createEmitter() {
-            SseEmitter emitter = spy(new SseEmitter(0L));
-            created.add(emitter);
-            return emitter;
-        }
-    }
 
     /**
      * Polling acotado hasta que la condición se cumpla o expire el deadline.
@@ -62,18 +48,6 @@ class RaidEventStreamRegistryTest {
         }
     }
 
-    /** Espera activa de un envío en un emitter espía (hasta el deadline). */
-    private static void awaitSend(SseEmitter emitter) {
-        awaitUntil(() -> invocationCount(emitter) > 0);
-    }
-
-    /** Cantidad de llamadas a send() sobre un emitter espía. */
-    private static long invocationCount(SseEmitter emitter) {
-        return org.mockito.Mockito.mockingDetails(emitter).getInvocations().stream()
-                .filter(invocation -> "send".equals(invocation.getMethod().getName()))
-                .count();
-    }
-
     /** Ceda el hilo brevemente para dar oportunidad a los escritores de procesar. */
     private static void awaitQuietly() {
         try {
@@ -85,34 +59,36 @@ class RaidEventStreamRegistryTest {
 
     @Test
     void broadcastDeliversTheEventToEverySubscriber() throws Exception {
-        SpyRegistry registry = new SpyRegistry();
-        SseEmitter first = registry.subscribe().orElseThrow();
-        SseEmitter second = registry.subscribe().orElseThrow();
+        RaidEventStreamRegistry registry = new RaidEventStreamRegistry();
+        FakeSink first = new FakeSink();
+        FakeSink second = new FakeSink();
+        assertThat(registry.subscribe(first)).isTrue();
+        assertThat(registry.subscribe(second)).isTrue();
         assertThat(registry.subscriberCount()).isEqualTo(2);
 
         registry.broadcast(RaidEvent.created(detail()));
 
-        awaitSend(first);
-        awaitSend(second);
-        verify(first).send(any(SseEmitter.SseEventBuilder.class));
-        verify(second).send(any(SseEmitter.SseEventBuilder.class));
+        awaitUntil(() -> first.sendCount.get() > 0 && second.sendCount.get() > 0);
+        assertThat(first.received).containsExactly("raid_created");
+        assertThat(second.received).containsExactly("raid_created");
     }
 
     @Test
     void broadcastRemovesSubscribersWhoseSendFails() throws Exception {
-        SpyRegistry registry = new SpyRegistry();
-        SseEmitter healthy = registry.subscribe().orElseThrow();
-        SseEmitter broken = registry.subscribe().orElseThrow();
-        doThrow(new IllegalStateException("conexión caída")).when(broken)
-                .send(any(SseEmitter.SseEventBuilder.class));
+        RaidEventStreamRegistry registry = new RaidEventStreamRegistry();
+        FakeSink healthy = new FakeSink();
+        FakeSink broken = new FakeSink();
+        broken.failOnSend = true;
+        registry.subscribe(healthy);
+        registry.subscribe(broken);
 
         registry.broadcast(RaidEvent.deleted(UUID.randomUUID()));
 
-        awaitSend(healthy);
-        // La evicción del roto ocurre en su thread de escritura tras el fallo de send.
+        awaitUntil(() -> healthy.sendCount.get() > 0);
+        // La evicción del roto ocurre en su thread de escritura tras el fallo.
         awaitUntil(() -> registry.subscriberCount() == 1);
         assertThat(registry.subscriberCount()).isEqualTo(1);
-        verify(healthy).send(any(SseEmitter.SseEventBuilder.class));
+        assertThat(healthy.received).containsExactly("raid_deleted");
     }
 
     @Test
@@ -126,37 +102,39 @@ class RaidEventStreamRegistryTest {
 
     @Test
     void heartbeatDeliversACommentToEverySubscriber() throws Exception {
-        SpyRegistry registry = new SpyRegistry();
-        SseEmitter first = registry.subscribe().orElseThrow();
-        SseEmitter second = registry.subscribe().orElseThrow();
+        RaidEventStreamRegistry registry = new RaidEventStreamRegistry();
+        FakeSink first = new FakeSink();
+        FakeSink second = new FakeSink();
+        registry.subscribe(first);
+        registry.subscribe(second);
 
         registry.heartbeat();
 
-        awaitSend(first);
-        awaitSend(second);
-        verify(first).send(any(SseEmitter.SseEventBuilder.class));
-        verify(second).send(any(SseEmitter.SseEventBuilder.class));
+        awaitUntil(() -> first.sendCount.get() > 0 && second.sendCount.get() > 0);
+        assertThat(first.received).containsExactly("heartbeat");
+        assertThat(second.received).containsExactly("heartbeat");
         assertThat(registry.subscriberCount()).isEqualTo(2);
     }
 
     @Test
     void heartbeatRemovesSubscribersWhoseSendFails() throws Exception {
-        SpyRegistry registry = new SpyRegistry();
-        SseEmitter healthy = registry.subscribe().orElseThrow();
-        SseEmitter broken = registry.subscribe().orElseThrow();
-        doThrow(new IllegalStateException("conexión caída")).when(broken)
-                .send(any(SseEmitter.SseEventBuilder.class));
+        RaidEventStreamRegistry registry = new RaidEventStreamRegistry();
+        FakeSink healthy = new FakeSink();
+        FakeSink broken = new FakeSink();
+        broken.failOnSend = true;
+        registry.subscribe(healthy);
+        registry.subscribe(broken);
 
         registry.heartbeat();
 
-        awaitSend(healthy);
+        awaitUntil(() -> healthy.sendCount.get() > 0);
         awaitUntil(() -> registry.subscriberCount() == 1);
         assertThat(registry.subscriberCount()).isEqualTo(1);
-        verify(healthy).send(any(SseEmitter.SseEventBuilder.class));
-        // El emitter retirado deja de recibir heartbeats posteriores.
+        // El suscriptor retirado deja de recibir heartbeats posteriores.
         registry.heartbeat();
         awaitQuietly();
-        verify(broken, times(1)).send(any(SseEmitter.SseEventBuilder.class));
+        assertThat(broken.sendCount.get()).isEqualTo(1);
+        assertThat(healthy.sendCount.get()).isEqualTo(2);
     }
 
     @Test
@@ -168,35 +146,36 @@ class RaidEventStreamRegistryTest {
         assertThat(registry.subscriberCount()).isZero();
     }
 
-    /** Un suscriptor que no consume (cola llena) se evicta y los demás siguen recibiendo. */
+    /** Un suscriptor que no consume (cola llena) se evicta sin afectar a los demás. */
     @Test
     void slowSubscriberWithFullQueueIsEvictedWhileOthersKeepReceiving() throws Exception {
-        // Bloquear el escritor del lento en send (sin dreno), llenar su cola (cap 1)
-        // y comprobar que la siguiente entrega lo evicta sin afectar al suscriptor sano.
-        CountDownLatch sendEntered = new CountDownLatch(1);
-        CountDownLatch releaseSend = new CountDownLatch(1);
-        CapacitySpyRegistry registry = new CapacitySpyRegistry(1);
-        SseEmitter slow = registry.subscribe().orElseThrow();
-        doAnswer(invocation -> {
-            sendEntered.countDown();
-            releaseSend.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
-            return null;
-        }).when(slow).send(any(SseEmitter.SseEventBuilder.class));
+        // Bloquear el escritor del lento en la entrega (sin dreno), llenar su cola
+        // (cap 1) y comprobar que la siguiente entrega lo evicta.
+        BlockingSink slow = new BlockingSink();
+        FakeSink healthy = new FakeSink();
+        RaidEventStreamRegistry registry =
+                new RaidEventStreamRegistry(new SseProperties(1, SseProperties.DEFAULT_MAX_SUBSCRIBERS));
+        registry.subscribe(slow);
+        registry.subscribe(healthy);
 
-        // Primera entrega: la toma el writer del lento y se bloquea en send.
+        // Primera entrega: la toma el writer del lento y se bloquea en la entrega.
         registry.broadcast(RaidEvent.attendanceChanged(UUID.randomUUID(), 1));
-        sendEntered.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
-        // Segunda entrega: la cola del lento está llena (capacidad 1) -> evicción.
+        slow.sendEntered.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        // Segunda entrega: llena la cola del lento (capacidad 1), que ya no drena.
         registry.broadcast(RaidEvent.attendanceChanged(UUID.randomUUID(), 2));
+        // Tercera entrega: la cola del lento está llena -> evicción; el sano sigue.
+        registry.broadcast(RaidEvent.deleted(UUID.randomUUID()));
 
         awaitUntil(() -> registry.subscriberCount() == 1);
         assertThat(registry.subscriberCount()).isEqualTo(1);
+        awaitUntil(() -> healthy.sendCount.get() == 3);
 
         // El lento evictado ya no recibe nada más.
-        registry.broadcast(RaidEvent.deleted(UUID.randomUUID()));
-        releaseSend.countDown(); // liberar al writer bloqueado (ya evictado)
+        slow.release.countDown(); // liberar al writer bloqueado (ya evictado)
         awaitQuietly();
-        verify(slow, times(1)).send(any(SseEmitter.SseEventBuilder.class));
+        assertThat(slow.sendCount.get()).isEqualTo(1);
+        assertThat(healthy.received).containsExactly(
+                "raid_attendance_changed", "raid_attendance_changed", "raid_deleted");
     }
 
     /** El límite global rechaza la suscripción excedente sin crear conexión. */
@@ -204,26 +183,21 @@ class RaidEventStreamRegistryTest {
     void subscribeRejectsWhenGlobalLimitIsReached() {
         RaidEventStreamRegistry registry = new RaidEventStreamRegistry(new SseProperties(1, 1));
 
-        assertThat(registry.subscribe()).isPresent();
-        assertThat(registry.subscribe()).isEmpty();
+        assertThat(registry.subscribe(new FakeSink())).isTrue();
+        assertThat(registry.subscribe(new FakeSink())).isFalse();
         assertThat(registry.subscriberCount()).isEqualTo(1);
     }
 
     /** El evictado no vuelve a recibir nada. */
     @Test
     void evictedSubscriberStopsReceiving() throws Exception {
-        CountDownLatch sendEntered = new CountDownLatch(1);
-        CountDownLatch releaseSend = new CountDownLatch(1);
-        CapacitySpyRegistry registry = new CapacitySpyRegistry(1);
-        SseEmitter slow = registry.subscribe().orElseThrow();
-        doAnswer(invocation -> {
-            sendEntered.countDown();
-            releaseSend.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
-            return null;
-        }).when(slow).send(any(SseEmitter.SseEventBuilder.class));
+        BlockingSink slow = new BlockingSink();
+        RaidEventStreamRegistry registry =
+                new RaidEventStreamRegistry(new SseProperties(1, SseProperties.DEFAULT_MAX_SUBSCRIBERS));
+        registry.subscribe(slow);
 
         registry.broadcast(RaidEvent.attendanceChanged(UUID.randomUUID(), 1));
-        sendEntered.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        slow.sendEntered.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         // La cola (capacidad 1) recibe la segunda entrega y queda llena.
         registry.broadcast(RaidEvent.attendanceChanged(UUID.randomUUID(), 2));
         // La tercera oferta encuentra la cola llena y evicta al suscriptor de
@@ -232,9 +206,9 @@ class RaidEventStreamRegistryTest {
         awaitUntil(() -> registry.subscriberCount() == 0);
 
         // El escritor liberado ya no entrega nada más: la suscripción fue evictada.
-        releaseSend.countDown();
+        slow.release.countDown();
         awaitQuietly();
-        verify(slow, times(1)).send(any(SseEmitter.SseEventBuilder.class));
+        assertThat(slow.sendCount.get()).isEqualTo(1);
     }
 
     @Test
@@ -269,23 +243,77 @@ class RaidEventStreamRegistryTest {
         assertThat(created).isInstanceOf(RaidEvent.Created.class);
     }
 
-    /** SpyRegistry con capacidad de cola limitada (para evicción por cola llena). */
-    private static class CapacitySpyRegistry extends RaidEventStreamRegistry {
-        final List<SseEmitter> created = new ArrayList<>();
+    /** Sink falso que registra las entregas; puede fallar a demanda. */
+    private static class FakeSink implements RaidEventSink {
+        final List<String> received = new CopyOnWriteArrayList<>();
+        final AtomicInteger sendCount = new AtomicInteger();
+        volatile boolean failOnSend = false;
+        private Runnable disconnectHandler;
 
-        private CapacitySpyRegistry(int queueCapacity) {
-            this(queueCapacity, SseProperties.DEFAULT_MAX_SUBSCRIBERS);
-        }
-
-        private CapacitySpyRegistry(int queueCapacity, int maxSubscribers) {
-            super(new SseProperties(queueCapacity, maxSubscribers));
+        @Override
+        public void send(String eventName, Object data) {
+            sendCount.incrementAndGet();
+            if (failOnSend) {
+                throw new IllegalStateException("conexión caída");
+            }
+            received.add(eventName);
         }
 
         @Override
-        protected SseEmitter createEmitter() {
-            SseEmitter emitter = spy(new SseEmitter(0L));
-            created.add(emitter);
-            return emitter;
+        public void sendHeartbeat() {
+            sendCount.incrementAndGet();
+            if (failOnSend) {
+                throw new IllegalStateException("conexión caída");
+            }
+            received.add("heartbeat");
+        }
+
+        @Override
+        public void onDisconnect(Runnable handler) {
+            this.disconnectHandler = handler;
+        }
+
+        @Override
+        public void close() {
+            if (disconnectHandler != null) {
+                disconnectHandler.run();
+            }
+        }
+    }
+
+    /** Sink cuya entrega se bloquea hasta liberarla (simula un cliente lento). */
+    private static class BlockingSink implements RaidEventSink {
+        final CountDownLatch sendEntered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final AtomicInteger sendCount = new AtomicInteger();
+        private Runnable disconnectHandler;
+
+        @Override
+        public void send(String eventName, Object data) {
+            sendCount.incrementAndGet();
+            sendEntered.countDown();
+            try {
+                release.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        @Override
+        public void sendHeartbeat() {
+            send("heartbeat", null);
+        }
+
+        @Override
+        public void onDisconnect(Runnable handler) {
+            this.disconnectHandler = handler;
+        }
+
+        @Override
+        public void close() {
+            if (disconnectHandler != null) {
+                disconnectHandler.run();
+            }
         }
     }
 
