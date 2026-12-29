@@ -1,0 +1,42 @@
+name: CodeQL
+
+# Análisis estático de seguridad sobre el código Java y TypeScript/JavaScript.
+# Se ejecuta en push a main, en cada PR y en una programación semanal para
+# detectar nuevas alertas aunque no haya cambios.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Programación semanal (lunes 06:00 UTC), alineada con los schedules de los
+  # workflows de CI del repo.
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [java, javascript]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # autobuild: el wrapper de CodeQL compila el código (Maven en el backend,
+      # TypeScript en el frontend) sin pasos de build manuales.
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: autobuild
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
