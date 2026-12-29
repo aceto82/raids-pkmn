@@ -1,0 +1,35 @@
+name: Docker Build CI
+
+# Construye las imágenes de producción (backend y frontend) en cada push a la
+# rama principal y en cada pull request, para validar los Dockerfiles en CI.
+# NO publica imágenes a ningún registro: eso queda fuera de este workflow
+# (change add-production-docker-deployment).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Cancela el run en curso si llega un push nuevo a la misma ref (ahorra minutos
+# del free tier), igual que los demás workflows del repo.
+concurrency:
+  group: docker-build-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build images (backend + frontend)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # Mismos comandos que el despliegue local: el backend compila el fat jar
+      # (los tests del backend los gatea backend-ci; algunos necesitan Docker).
+      - name: Build backend image
+        run: docker build -t raids-pkmn-backend:ci backend/
+
+      # El build-arg FRONTEND_URL es obligatorio en la imagen del frontend; en
+      # CI se usa un origen de ejemplo solo para validar el build.
+      - name: Build frontend image
+        run: docker build --build-arg FRONTEND_URL=https://raids-pkmn.example -t raids-pkmn-frontend:ci frontend/

@@ -4,6 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
+import { environment } from '@env/environment';
 import { RaidCardComponent } from './raid-card.component';
 import type { Gym } from '@features/gyms/models/gym';
 import { Raid, toIsoWithOffset } from '@features/raids/models/raid';
@@ -344,5 +345,82 @@ describe('RaidCardComponent', () => {
     create({ distanceKm: null });
 
     expect(fixture.nativeElement.querySelector('.meta-distance')).toBeNull();
+  });
+
+  // --- Modo público y botón Compartir (change add-public-raid-share-view) ---
+
+  it('en modo público oculta confirmar y ver mapa, y conserva copiar y compartir', () => {
+    create({ canDelete: true });
+    fixture.componentRef.setInput('publicMode', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.confirm-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.map-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.copy-button')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.share-button')).not.toBeNull();
+  });
+
+  it('muestra confirmar y ver mapa fuera del modo público', () => {
+    create();
+
+    expect(fixture.nativeElement.querySelector('.confirm-button')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.map-button')).not.toBeNull();
+  });
+
+  it('comparte la URL pública con la Web Share API cuando está disponible', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, share });
+    create();
+
+    (fixture.nativeElement.querySelector('.share-button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(share).toHaveBeenCalledWith({
+      title: 'Raid Mewtwo',
+      url: `${environment.backendUrl}/r/raid-1`,
+    });
+    expect(clipboardCopy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('cancelar el menú compartido no copia ni avisa', async () => {
+    const abort = new DOMException('cancelado', 'AbortError');
+    vi.stubGlobal('navigator', { ...navigator, share: vi.fn().mockRejectedValue(abort) });
+    create();
+
+    (fixture.nativeElement.querySelector('.share-button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(clipboardCopy).not.toHaveBeenCalled();
+    expect(snackBarOpen).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('sin Web Share API copia la URL pública al portapapeles', async () => {
+    vi.stubGlobal('navigator', { ...navigator, share: undefined });
+    create();
+
+    (fixture.nativeElement.querySelector('.share-button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(clipboardCopy).toHaveBeenCalledWith(`${environment.backendUrl}/r/raid-1`);
+    expect(snackBarOpen).toHaveBeenCalledWith('Enlace de la raid copiado', 'Cerrar', {
+      duration: 5000,
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it('avisa si copiar el enlace falla', async () => {
+    clipboardCopy.mockReturnValue(false);
+    vi.stubGlobal('navigator', { ...navigator, share: undefined });
+    create();
+
+    (fixture.nativeElement.querySelector('.share-button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(snackBarOpen).toHaveBeenCalledWith('No se pudo copiar el enlace', 'Cerrar', {
+      duration: 5000,
+    });
+    vi.unstubAllGlobals();
   });
 });

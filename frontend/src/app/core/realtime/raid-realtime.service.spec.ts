@@ -1,6 +1,7 @@
 import { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { PlatformLocation } from '@angular/common';
+import { NavigationEnd, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
 
@@ -76,7 +77,8 @@ class FakeEventSource {
 describe('RaidRealtimeService', () => {
   let service: RaidRealtimeService;
   let source: FakeEventSource;
-  let routerMock: { url: string; navigate: Mock };
+  let routerMock: { url: string; navigate: Mock; events: Subject<unknown> };
+  let platformLocationMock: { pathname: string };
   let snackBarOpen: Mock;
   let snackBarAction: Subject<void>;
   let fetchSpy: Mock;
@@ -111,13 +113,28 @@ describe('RaidRealtimeService', () => {
     createdBy: 'ana',
   };
 
-  /** Inyecta el servicio (conecta al crearlo) y devuelve su EventSource falso. */
+  /**
+   * Inyecta el servicio y devuelve su EventSource falso. Las rutas autenticadas
+   * conectan al crearlo, así que la última instancia siempre existe; en la vista
+   * pública no se conecta y los tests consultan `FakeEventSource.instances`.
+   */
   function startService(url = '/'): FakeEventSource {
+    // La política inicial se decide con el `pathname` real del navegador
+    // (en el bootstrap `router.url` aún es `/`), así que ambos mocks quedan
+    // sincronizados con la URL simulada.
+    platformLocationMock.pathname = url;
     routerMock.url = url;
     TestBed.inject(RaidRealtimeService);
-    source = FakeEventSource.instances[FakeEventSource.instances.length - 1];
+    source = FakeEventSource.instances[FakeEventSource.instances.length - 1]!;
     service = TestBed.inject(RaidRealtimeService);
     return source;
+  }
+
+  /** Simula una navegación completada hacia `url`. */
+  function navigateTo(url: string): void {
+    platformLocationMock.pathname = url;
+    routerMock.url = url;
+    routerMock.events.next(new NavigationEnd(0, url, url));
   }
 
   /**
@@ -142,7 +159,8 @@ describe('RaidRealtimeService', () => {
       .mockImplementation(() => Promise.resolve(new Response(null, { status: 200 })));
     (window as unknown as { fetch: unknown }).fetch = fetchSpy;
 
-    routerMock = { url: '/', navigate: vi.fn() };
+    routerMock = { url: '/', navigate: vi.fn(), events: new Subject<unknown>() };
+    platformLocationMock = { pathname: '/' };
     snackBarAction = new Subject<void>();
     snackBarOpen = vi.fn().mockReturnValue({ onAction: () => snackBarAction });
     authNavGoToLogin = vi.fn();
@@ -150,6 +168,7 @@ describe('RaidRealtimeService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: Router, useValue: routerMock },
+        { provide: PlatformLocation, useValue: platformLocationMock },
         { provide: MatSnackBar, useValue: { open: snackBarOpen } },
         {
           provide: AuthNavigationService,
@@ -472,6 +491,28 @@ describe('RaidRealtimeService', () => {
     snackBarAction.next();
 
     expect(routerMock.navigate).toHaveBeenCalledWith(['/raids']);
+  });
+
+  // --- Vista pública de una raid (change add-public-raid-share-view, task 4.2) ---
+
+  it('no abre el stream al aterrizar en el detalle público de una raid', () => {
+    startService('/raids/abc-123');
+
+    expect(FakeEventSource.instances.length).toBe(0);
+  });
+
+  it('cierra el stream al navegar al detalle público y lo reabre al salir', () => {
+    startService('/');
+    source.open();
+
+    navigateTo('/raids/abc-123');
+    expect(source.closed).toBeTruthy();
+    expect(service.isConnected()).toBe(false);
+
+    // Al salir de la vista pública el stream vuelve a abrirse: el usuario que
+    // navega al listado sí tiene sesión que sondear.
+    navigateTo('/raids');
+    expect(FakeEventSource.instances.length).toBe(2);
   });
 
   it('al destruirse cierra la conexión y limpia el temporizador', () => {

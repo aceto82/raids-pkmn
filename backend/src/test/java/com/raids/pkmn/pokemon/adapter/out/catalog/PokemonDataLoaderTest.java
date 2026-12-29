@@ -1,450 +1,129 @@
 package com.raids.pkmn.pokemon.adapter.out.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.DefaultResourceLoader;
-import org.springframework.http.MediaType;
-import org.springframework.http.client.ClientHttpRequestInterceptor;
-import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestClient;
 
 import com.raids.pkmn.pokemon.domain.Pokemon;
+import com.raids.pkmn.pokemon.domain.PokemonSprites;
 
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Test unitario de {@link PokemonDataLoader}: el arranque carga el snapshot empaquetado
- * sin llamadas de red y el refresco desde la PokeAPI reemplaza el catálogo al éxito, lo
- * conserva al fallar agotando los reintentos o lo recupera ante un fallo transitorio
- * (changes speed-up-pokemon-catalog-loading y periodic-pokemon-catalog-refresh).
+ * Test unitario de {@link PokemonDataLoader} (change extract-pokeapi-client): el arranque
+ * carga el snapshot empaquetado sin depender del cliente, el refresco reemplaza el catálogo
+ * de forma atómica cuando {@link PokeApiClient#fetchCatalog()} tiene éxito y lo conserva
+ * cuando el cliente falla, y la guarda anti-solapamiento descarta la invocación solapada
+ * sin llegar al cliente. Las llamadas HTTP las cubre {@link PokeApiClientTest}.
  */
 class PokemonDataLoaderTest {
 
-    private static final String BASE_URL = "http://pokeapi.test";
     private static final String SPRITES_BASE =
             "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/";
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-    private PokemonDataLoader newLoader(RestClient.Builder builder) {
+    /** Catálogo que devolvería un refresco exitoso (id 25, no presente en el snapshot). */
+    private static final List<Pokemon> REFRESHED = List.of(new Pokemon(25L, "pikachu", List.of("electric"),
+            SPRITES_BASE + "25.png", new PokemonSprites(SPRITES_BASE + "25.png", SPRITES_BASE + "shiny/25.png")));
+
+    private static PokemonProperties properties(boolean refreshEnabled) {
+        return new PokemonProperties(
+                new PokemonProperties.Api("http://pokeapi.test", 2, Duration.ofSeconds(2), Duration.ofSeconds(5),
+                        refreshEnabled, Duration.ofHours(6), 3, Duration.ofMillis(1)),
+                new PokemonProperties.Data("classpath:test-pokemons.json"));
+    }
+
+    private PokemonDataLoader newLoader(PokeApiClient pokeApiClient, boolean refreshEnabled) {
         return new PokemonDataLoader(new DefaultResourceLoader(), OBJECT_MAPPER,
-                new PokemonProperties(
-                        new PokemonProperties.Api(BASE_URL, 2, Duration.ofSeconds(2), Duration.ofSeconds(5),
-                                true, Duration.ofHours(6), 3, Duration.ofMillis(1)),
-                        new PokemonProperties.Data("classpath:test-pokemons.json")),
-                builder.baseUrl(BASE_URL).build());
+                properties(refreshEnabled), pokeApiClient);
     }
 
     @Test
-    void loadsSnapshotAtStartupWithoutNetworkCalls() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    void loadsSnapshotAtStartupWithoutConsultingTheClient() {
+        PokeApiClient pokeApiClient = mock(PokeApiClient.class);
 
-        PokemonDataLoader loader = newLoader(builder);
+        PokemonDataLoader loader = newLoader(pokeApiClient, true);
         loader.load();
 
         assertThat(loader.getPokemons()).isNotEmpty();
         assertThat(loader.getPokemons().get(0).name()).isEqualTo("bulbasaur");
         assertThat(loader.getPokemons().get(0).types()).containsExactly("grass", "poison");
-        server.verify(); // el arranque no hace ninguna llamada HTTP
+        verifyNoInteractions(pokeApiClient);
     }
 
     @Test
-    void refreshReplacesCatalogWithPokeApiData() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    void refreshReplacesCatalogAtomicallyWhenClientSucceeds() {
+        PokeApiClient pokeApiClient = mock(PokeApiClient.class);
+        when(pokeApiClient.fetchCatalog()).thenReturn(REFRESHED);
 
-        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
-                .andRespond(withSuccess("""
-                        {"next": "http://pokeapi.test/pokemon?limit=2&offset=2",
-                         "results": [
-                           {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"},
-                           {"name": "ivysaur", "url": "https://pokeapi.co/api/v2/pokemon/2/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=2"))
-                .andRespond(withSuccess("""
-                        {"next": null,
-                         "results": [
-                           {"name": "pikachu", "url": "https://pokeapi.co/api/v2/pokemon/25/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type?limit=100&offset=0"))
-                .andRespond(withSuccess("""
-                        {"next": null,
-                         "results": [
-                           {"name": "grass", "url": "https://pokeapi.co/api/v2/type/grass/"},
-                           {"name": "poison", "url": "https://pokeapi.co/api/v2/type/poison/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type/grass"))
-                .andRespond(withSuccess("""
-                        {"pokemon": [
-                          {"pokemon": {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}, "slot": 1},
-                          {"pokemon": {"name": "ivysaur", "url": "https://pokeapi.co/api/v2/pokemon/2/"}, "slot": 1}
-                        ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type/poison"))
-                .andRespond(withSuccess("""
-                        {"pokemon": [
-                          {"pokemon": {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}, "slot": 2},
-                          {"pokemon": {"name": "ivysaur", "url": "https://pokeapi.co/api/v2/pokemon/2/"}, "slot": 2}
-                        ]}
-                        """, MediaType.APPLICATION_JSON));
-
-        PokemonDataLoader loader = newLoader(builder);
+        PokemonDataLoader loader = newLoader(pokeApiClient, true);
         loader.load();
         loader.refreshFromPokeApi();
 
         List<Pokemon> pokemons = loader.getPokemons();
-        assertThat(pokemons).hasSize(3);
-        assertThat(pokemons.get(0)).satisfies(pokemon -> {
-            assertThat(pokemon.id()).isEqualTo(1L);
-            assertThat(pokemon.name()).isEqualTo("bulbasaur");
-            assertThat(pokemon.spriteUrl()).isEqualTo(SPRITES_BASE + "1.png");
-            assertThat(pokemon.sprites().frontDefault()).isEqualTo(SPRITES_BASE + "1.png");
-            assertThat(pokemon.sprites().frontShiny()).isEqualTo(SPRITES_BASE + "shiny/1.png");
-            assertThat(pokemon.types()).containsExactly("grass", "poison");
-        });
-        assertThat(pokemons.get(2).id()).isEqualTo(25L);
-        server.verify();
+        assertThat(pokemons).hasSize(1);
+        assertThat(pokemons).isSameAs(REFRESHED);
+        assertThat(pokemons.get(0).name()).isEqualTo("pikachu");
+        assertThat(pokemons.get(0).types()).containsExactly("electric");
     }
 
     @Test
-    void refreshFailureKeepsSnapshotAfterAllAttempts() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    void refreshKeepsPreviousCatalogWhenClientFails() {
+        PokeApiClient pokeApiClient = mock(PokeApiClient.class);
+        // maxAttempts los aplica el cliente; el loader solo ve el fallo definitivo.
+        when(pokeApiClient.fetchCatalog()).thenThrow(new IllegalStateException("La PokeAPI devolvió un catálogo vacío"));
 
-        // maxAttempts=3 (newLoader): un fallo por intento, todos contra el mismo endpoint.
-        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
-                .andRespond(withServerError());
-        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
-                .andRespond(withServerError());
-        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
-                .andRespond(withServerError());
-
-        PokemonDataLoader loader = newLoader(builder);
+        PokemonDataLoader loader = newLoader(pokeApiClient, true);
         loader.load();
         loader.refreshFromPokeApi();
 
-        assertThat(loader.getPokemons()).isNotEmpty();
+        assertThat(loader.getPokemons()).hasSize(1);
         assertThat(loader.getPokemons().get(0).name()).isEqualTo("bulbasaur");
         assertThat(loader.getPokemons().get(0).types()).containsExactly("grass", "poison");
-        server.verify();
-    }
-
-    @Test
-    void refreshRetriesTransientFailureThenSucceeds() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-
-        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
-                .andRespond(withServerError());
-        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
-                .andRespond(withSuccess("""
-                        {"next": "http://pokeapi.test/pokemon?limit=2&offset=2",
-                         "results": [
-                           {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"},
-                           {"name": "ivysaur", "url": "https://pokeapi.co/api/v2/pokemon/2/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=2"))
-                .andRespond(withSuccess("""
-                        {"next": null,
-                         "results": [
-                           {"name": "pikachu", "url": "https://pokeapi.co/api/v2/pokemon/25/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        // El segundo intento tiene éxito: el ciclo completa también la inversión de /type.
-        server.expect(requestTo(BASE_URL + "/type?limit=100&offset=0"))
-                .andRespond(withSuccess("""
-                        {"next": null,
-                         "results": [
-                           {"name": "grass", "url": "https://pokeapi.co/api/v2/type/grass/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type/grass"))
-                .andRespond(withSuccess("""
-                        {"pokemon": [
-                          {"pokemon": {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}, "slot": 1}
-                        ]}
-                        """, MediaType.APPLICATION_JSON));
-
-        PokemonDataLoader loader = newLoader(builder);
-        loader.load();
-        loader.refreshFromPokeApi();
-
-        List<Pokemon> pokemons = loader.getPokemons();
-        assertThat(pokemons).hasSize(3);
-        assertThat(pokemons.get(0).name()).isEqualTo("bulbasaur");
-        assertThat(pokemons.get(2).id()).isEqualTo(25L);
-        server.verify();
+        verify(pokeApiClient).fetchCatalog();
     }
 
     @Test
     void concurrentRefreshIsSkippedByOverlapGuard() throws Exception {
-        RestClient.Builder builder = RestClient.builder();
-        CountDownLatch firstRequestStarted = new CountDownLatch(1);
-        CountDownLatch releaseFirstRequest = new CountDownLatch(1);
-        ClientHttpRequestInterceptor blocker = (request, body, execution) -> {
-            firstRequestStarted.countDown();
-            try {
-                releaseFirstRequest.await();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            return execution.execute(request, body);
-        };
-        builder.requestInterceptor(blocker);
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        PokeApiClient pokeApiClient = mock(PokeApiClient.class);
+        CountDownLatch firstCallStarted = new CountDownLatch(1);
+        CountDownLatch releaseFirstCall = new CountDownLatch(1);
+        when(pokeApiClient.fetchCatalog()).thenAnswer(invocation -> {
+            firstCallStarted.countDown();
+            releaseFirstCall.await();
+            return REFRESHED;
+        });
 
-        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
-                .andRespond(withSuccess("""
-                        {"next": null,
-                         "results": [
-                           {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type?limit=100&offset=0"))
-                .andRespond(withSuccess("""
-                        {"next": null,
-                         "results": [
-                           {"name": "grass", "url": "https://pokeapi.co/api/v2/type/grass/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type/grass"))
-                .andRespond(withSuccess("""
-                        {"pokemon": [
-                          {"pokemon": {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}, "slot": 1}
-                        ]}
-                        """, MediaType.APPLICATION_JSON));
-
-        PokemonDataLoader loader = newLoader(builder);
+        PokemonDataLoader loader = newLoader(pokeApiClient, true);
         loader.load();
 
         Thread first = new Thread(loader::refreshFromPokeApi, "refresh-first");
         first.start();
-        assertThat(firstRequestStarted.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(firstCallStarted.await(5, TimeUnit.SECONDS)).isTrue();
 
-        // Segunda invocación concurrente: la guarda la descarta sin llegar a HTTP.
+        // Segunda invocación concurrente: la guarda la descarta sin llegar al cliente.
         Thread second = new Thread(loader::refreshFromPokeApi, "refresh-second");
         second.start();
         second.join(2000);
         assertThat(second.isAlive()).isFalse();
+        // Mientras el primer refresco está en curso se sigue sirviendo el snapshot.
+        assertThat(loader.getPokemons().get(0).name()).isEqualTo("bulbasaur");
 
-        releaseFirstRequest.countDown();
+        releaseFirstCall.countDown();
         first.join(5000);
         assertThat(first.isAlive()).isFalse();
-        assertThat(loader.getPokemons()).hasSize(1);
-        server.verify(); // exactamente una obtención del catálogo
-    }
-
-    @Test
-    void fetchTypesInvertsTypeEndpointsOrderedBySlot() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-
-        server.expect(requestTo(BASE_URL + "/type?limit=100&offset=0"))
-                .andRespond(withSuccess("""
-                        {"next": null,
-                         "results": [
-                           {"name": "poison", "url": "https://pokeapi.co/api/v2/type/poison/"},
-                           {"name": "grass", "url": "https://pokeapi.co/api/v2/type/grass/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        // poison se consulta primero, pero bulbasaur lo ocupa en el slot 2: el orden
-        // final de los tipos lo decide el slot, no el orden de consulta.
-        server.expect(requestTo(BASE_URL + "/type/poison"))
-                .andRespond(withSuccess("""
-                        {"pokemon": [
-                          {"pokemon": {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}, "slot": 2}
-                        ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type/grass"))
-                .andRespond(withSuccess("""
-                        {"pokemon": [
-                          {"pokemon": {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}, "slot": 1}
-                        ]}
-                        """, MediaType.APPLICATION_JSON));
-
-        PokemonDataLoader loader = newLoader(builder);
-
-        Map<Long, List<String>> types = loader.fetchTypesFromPokeApi();
-
-        assertThat(types).containsEntry(1L, List.of("grass", "poison"));
-        server.verify();
-    }
-
-    @Test
-    void refreshFailsWhenTypesAreEmptyAndKeepsPreviousState() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-
-        // maxAttempts=3: cada intento repite el ciclo completo. El listado responde, pero
-        // la inversión de /type no produce ningún id: el ciclo falla y se conservan el
-        // catálogo y los tipos anteriores.
-        for (int attempt = 0; attempt < 3; attempt++) {
-            server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
-                    .andRespond(withSuccess("""
-                            {"next": null,
-                             "results": [
-                               {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}
-                             ]}
-                            """, MediaType.APPLICATION_JSON));
-            server.expect(requestTo(BASE_URL + "/type?limit=100&offset=0"))
-                    .andRespond(withSuccess("""
-                            {"next": null, "results": []}
-                            """, MediaType.APPLICATION_JSON));
-        }
-
-        PokemonDataLoader loader = newLoader(builder);
-        loader.load();
-        loader.refreshFromPokeApi();
-
-        assertThat(loader.getPokemons()).hasSize(1);
-        assertThat(loader.getPokemons().get(0).name()).isEqualTo("bulbasaur");
-        assertThat(loader.getPokemons().get(0).types()).containsExactly("grass", "poison");
-        server.verify();
-    }
-
-    @Test
-    void refreshGivesNewIdsTheirTypesFromPokeApi() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-
-        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
-                .andRespond(withSuccess("""
-                        {"next": null,
-                         "results": [
-                           {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"},
-                           {"name": "deoxys-attack", "url": "https://pokeapi.co/api/v2/pokemon/10001/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type?limit=100&offset=0"))
-                .andRespond(withSuccess("""
-                        {"next": null,
-                         "results": [
-                           {"name": "grass", "url": "https://pokeapi.co/api/v2/type/grass/"},
-                           {"name": "poison", "url": "https://pokeapi.co/api/v2/type/poison/"},
-                           {"name": "psychic", "url": "https://pokeapi.co/api/v2/type/psychic/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type/grass"))
-                .andRespond(withSuccess("""
-                        {"pokemon": [
-                          {"pokemon": {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}, "slot": 1}
-                        ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type/poison"))
-                .andRespond(withSuccess("""
-                        {"pokemon": [
-                          {"pokemon": {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}, "slot": 2}
-                        ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type/psychic"))
-                .andRespond(withSuccess("""
-                        {"pokemon": [
-                          {"pokemon": {"name": "deoxys-attack", "url": "https://pokeapi.co/api/v2/pokemon/10001/"}, "slot": 1}
-                        ]}
-                        """, MediaType.APPLICATION_JSON));
-
-        PokemonDataLoader loader = newLoader(builder);
-        loader.load();
-        loader.refreshFromPokeApi();
-
-        List<Pokemon> pokemons = loader.getPokemons();
-        assertThat(pokemons).hasSize(2);
-        assertThat(pokemons.get(0).types()).containsExactly("grass", "poison");
-        // El id 10001 no existe en el recurso empaquetado de tipos: tras el refresco
-        // llega con los tipos reconstruidos desde la PokeAPI.
-        assertThat(pokemons.get(1).id()).isEqualTo(10001L);
-        assertThat(pokemons.get(1).types()).containsExactly("psychic");
-        server.verify();
-    }
-
-    @Test
-    void refreshFailsWhenTypeDetailFailsAndKeepsPreviousState() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-
-        // maxAttempts=3: el listado responde, pero el detalle de /type/grass falla en
-        // cada intento; al agotarse los reintentos se conservan catálogo y tipos.
-        for (int attempt = 0; attempt < 3; attempt++) {
-            server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
-                    .andRespond(withSuccess("""
-                            {"next": null,
-                             "results": [
-                               {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}
-                             ]}
-                            """, MediaType.APPLICATION_JSON));
-            server.expect(requestTo(BASE_URL + "/type?limit=100&offset=0"))
-                    .andRespond(withSuccess("""
-                            {"next": null,
-                             "results": [
-                               {"name": "grass", "url": "https://pokeapi.co/api/v2/type/grass/"}
-                             ]}
-                            """, MediaType.APPLICATION_JSON));
-            server.expect(requestTo(BASE_URL + "/type/grass"))
-                    .andRespond(withServerError());
-        }
-
-        PokemonDataLoader loader = newLoader(builder);
-        loader.load();
-        loader.refreshFromPokeApi();
-
-        assertThat(loader.getPokemons()).hasSize(1);
-        assertThat(loader.getPokemons().get(0).name()).isEqualTo("bulbasaur");
-        assertThat(loader.getPokemons().get(0).types()).containsExactly("grass", "poison");
-        server.verify();
-    }
-
-    @Test
-    void refreshSucceedsWithEmptyTypesForIdMissingFromTypeUnion() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-
-        server.expect(requestTo(BASE_URL + "/pokemon?limit=2&offset=0"))
-                .andRespond(withSuccess("""
-                        {"next": null,
-                         "results": [
-                           {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"},
-                           {"name": "missingmon", "url": "https://pokeapi.co/api/v2/pokemon/999/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(BASE_URL + "/type?limit=100&offset=0"))
-                .andRespond(withSuccess("""
-                        {"next": null,
-                         "results": [
-                           {"name": "grass", "url": "https://pokeapi.co/api/v2/type/grass/"}
-                         ]}
-                        """, MediaType.APPLICATION_JSON));
-        // El id 999 no aparece en ningún /type/*: se sirve con tipos vacíos y el
-        // refresco tiene éxito para el resto.
-        server.expect(requestTo(BASE_URL + "/type/grass"))
-                .andRespond(withSuccess("""
-                        {"pokemon": [
-                          {"pokemon": {"name": "bulbasaur", "url": "https://pokeapi.co/api/v2/pokemon/1/"}, "slot": 1}
-                        ]}
-                        """, MediaType.APPLICATION_JSON));
-
-        PokemonDataLoader loader = newLoader(builder);
-        loader.load();
-        loader.refreshFromPokeApi();
-
-        List<Pokemon> pokemons = loader.getPokemons();
-        assertThat(pokemons).hasSize(2);
-        assertThat(pokemons.get(0).types()).containsExactly("grass");
-        assertThat(pokemons.get(1).id()).isEqualTo(999L);
-        assertThat(pokemons.get(1).types()).isEmpty();
-        server.verify();
+        assertThat(loader.getPokemons()).isSameAs(REFRESHED);
+        verify(pokeApiClient, times(1)).fetchCatalog();
     }
 }

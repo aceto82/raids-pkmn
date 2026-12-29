@@ -28,16 +28,18 @@ import com.raids.pkmn.raid.adapter.in.web.RaidResponse;
 import com.raids.pkmn.shared.web.NearbyFilterValidator;
 import com.raids.pkmn.shared.web.Pagination;
 import com.raids.pkmn.raid.application.RaidCreateCommand;
-import com.raids.pkmn.raid.adapter.out.streaming.RaidEventStreamRegistry;
+import com.raids.pkmn.raid.application.port.out.RaidEventStream;
 import com.raids.pkmn.raid.application.RaidReadService;
 import com.raids.pkmn.raid.application.RaidWriteService;
 
 /**
  * API REST de las raids convocadas (change add-raid-persistence-and-realtime).
  *
- * Todos los endpoints requieren una sesión autenticada de Keycloak. El stream
- * SSE difunde en tiempo real la creación de raids, los cambios de asistencia y
- * los borrados a todos los clientes conectados.
+ * Todos los endpoints requieren una sesión autenticada de Keycloak, salvo el
+ * detalle público por id ({@code GET /{id}}), pensado para la vista compartible
+ * sin sesión (change add-public-raid-share-view). El stream SSE difunde en tiempo
+ * real la creación de raids, los cambios de asistencia y los borrados a todos los
+ * clientes conectados.
  */
 @Validated
 @RestController
@@ -48,10 +50,10 @@ public class RaidController {
 
     private final RaidWriteService writeService;
     private final RaidReadService readService;
-    private final RaidEventStreamRegistry eventStream;
+    private final RaidEventStream eventStream;
 
     public RaidController(RaidWriteService writeService, RaidReadService readService,
-                          RaidEventStreamRegistry eventStream) {
+                          RaidEventStream eventStream) {
         this.writeService = writeService;
         this.readService = readService;
         this.eventStream = eventStream;
@@ -88,6 +90,17 @@ public class RaidController {
         }
         return RaidResponseAssembler.toPageResponse(readService.listActive(
                 principal.getName(), city, page, Math.min(size, Pagination.MAX_PAGE_SIZE)));
+    }
+
+    /**
+     * Detalle público de una raid por id (change add-public-raid-share-view):
+     * accesible sin sesión, con los indicadores del usuario actual en falso
+     * ({@code confirmedByMe=false} y {@code canDelete=false}). 404 si la raid no
+     * existe o ya no está activa, igual que las operaciones sobre una raid.
+     */
+    @GetMapping("/{id}")
+    public RaidResponse getById(@PathVariable UUID id) {
+        return RaidResponseAssembler.toResponse(readService.getPublicById(id));
     }
 
     /**
@@ -139,9 +152,11 @@ public class RaidController {
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> stream() {
-        return eventStream.subscribe()
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build());
+        SseEmitter emitter = new SseEmitter(0L);
+        if (!eventStream.subscribe(new SseEmitterSink(emitter))) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        return ResponseEntity.ok(emitter);
     }
 
     /** Mapeo campo a campo del DTO web ya validado al comando del caso de uso. */

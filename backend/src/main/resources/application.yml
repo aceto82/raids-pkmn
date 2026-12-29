@@ -1,5 +1,10 @@
 server:
   port: 8080
+  # Estrategia de headers reenviados (change add-production-docker-deployment): detrás
+  # del reverse proxy de producción (nginx) el esquema y el origen públicos llegan vía
+  # X-Forwarded-*; en desarrollo no hay headers reenviados y el comportamiento es
+  # idéntico al actual (baseUrl = URL de la petición).
+  forward-headers-strategy: framework
   servlet:
     session:
       cookie:
@@ -10,6 +15,16 @@ server:
         # explicita para que la configuración lea como contrato completo de la cookie.
         same-site: lax
         http-only: true
+
+# Logging estructurado JSON (change add-backend-observability, spec
+# backend-observability): salida de consola como JSON (formato logstash),
+# capacidad de Spring Boot 4 sin dependencia extra ni logback.xml. Los campos
+# del MDC (requestId del RequestIdFilter) se incluyen en cada registro; los
+# logs van al stdout del contenedor.
+logging:
+  structured:
+    format:
+      console: logstash
 
 spring:
   application:
@@ -53,22 +68,34 @@ spring:
             scope: openid
         provider:
           keycloak:
+            # URIs públicas (las consume el navegador): autorización y logout. En
+            # producción apuntan al origen público a través del proxy same-origin.
             authorization-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/auth
-            token-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/token
-            user-info-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/userinfo
-            jwk-set-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/certs
             logout-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/logout
+            # URIs internas (las consume el backend desde su contenedor): token,
+            # user-info y JWK. En desarrollo KEYCLOAK_INTERNAL_URL no se define y
+            # cae en KEYCLOAK_AUTH_URL (mismo origen público y local); en producción
+            # apunta a http://keycloak:8181 dentro de la red de Compose.
+            token-uri: ${KEYCLOAK_INTERNAL_URL:${KEYCLOAK_AUTH_URL:http://localhost:8181}}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/token
+            user-info-uri: ${KEYCLOAK_INTERNAL_URL:${KEYCLOAK_AUTH_URL:http://localhost:8181}}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/userinfo
+            jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:${KEYCLOAK_AUTH_URL:http://localhost:8181}}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/certs
             user-name-attribute: preferred_username
 
-# Endpoints operativos (change harden-backend-robustness): solo health, sin detalles
-# internos de componentes. Las liveness/readiness probes permiten el sondeo de
-# orquestadores. La exposición sin sesión se abre en KeycloakSecurityConfig; el
-# resto de la superficie de Actuator no está expuesta (include: health).
+# Endpoints operativos (change harden-backend-robustness; puerto de management
+# interno en change add-backend-observability): solo health y métricas, sin
+# detalles internos de componentes. El puerto 9000 no se publica al host en
+# docker-compose.prod.yml ni lo proxéa nginx: Prometheus scrapea backend:9000
+# por la red interna de Docker. Las liveness/readiness probes permiten el sondeo
+# de orquestadores (el HEALTHCHECK del Dockerfile sondea este puerto). La
+# exposición sin sesión se abre en KeycloakSecurityConfig; el resto de la
+# superficie de Actuator no está expuesta (include: health,prometheus).
 management:
+  server:
+    port: 9000
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       show-details: never

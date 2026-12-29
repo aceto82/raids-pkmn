@@ -79,10 +79,20 @@ public class KeycloakSecurityConfig {
 
     private static final String API_PATTERN = "/api/**";
     private static final String ACTUATOR_HEALTH_PATTERN = "/actuator/health/**";
+    private static final String ACTUATOR_PROMETHEUS_PATTERN = "/actuator/prometheus";
     private static final String API_DOCS_PATTERN = "/v3/api-docs/**";
     private static final String SWAGGER_UI_PATTERN = "/swagger-ui/**";
     private static final String SWAGGER_UI_HTML = "/swagger-ui.html";
     private static final String LOGOUT_PATH = "/logout";
+    /**
+     * Detalle público de una raid (change add-public-raid-share-view). El segmento
+     * está acotado con un UUID a propósito: un patrón {@code /api/v1/raids/*}
+     * también capturaría {@code /api/v1/raids/stream} y haría público el SSE.
+     * Un id que no sea UUID no casa con el patrón y responde 404 en la API.
+     */
+    private static final String PUBLIC_RAID_PATTERN = "/api/v1/raids/{id:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}}";
+    /** Página de compartir con OpenGraph (mismo acotamiento por UUID que arriba). */
+    private static final String SHARE_PAGE_PATTERN = "/r/{id:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}}";
     private static final String LOGIN_PATH = "/oauth2/authorization/keycloak";
     private static final String CALLBACK_PATH = "/oauth2/callback";
 
@@ -117,11 +127,15 @@ public class KeycloakSecurityConfig {
                         // cross-site lleve la cookie de sesión (ver javadoc de la clase).
                         PathPatternRequestMatcher.pathPattern(LOGOUT_PATH)))
                 .authorizeHttpRequests(auth -> auth
-                        // Health check sondeable sin sesión (change harden-backend-robustness):
-                        // único endpoint operativo público. El patrón /** también cubre
-                        // /actuator/health a secas; el resto de Actuator ni está expuesto
-                        // (management.endpoints.web.exposure.include=health).
-                        .requestMatchers(PathPatternRequestMatcher.pathPattern(ACTUATOR_HEALTH_PATTERN))
+                        // Superficie operativa sin sesión (change add-backend-observability):
+                        // health y métricas, ambos en el puerto de management interno (9000,
+                        // no publicado ni proxied; el scraper de Prometheus los consume por la
+                        // red interna de Docker). El patrón /** también cubre /actuator/health
+                        // a secas; el resto de Actuator ni está expuesto
+                        // (management.endpoints.web.exposure.include=health,prometheus).
+                        .requestMatchers(
+                                PathPatternRequestMatcher.pathPattern(ACTUATOR_HEALTH_PATTERN),
+                                PathPatternRequestMatcher.pathPattern(ACTUATOR_PROMETHEUS_PATTERN))
                         .permitAll()
                         // Documentación OpenAPI pública (change add-openapi-and-problem-detail):
                         // el contrato de la API se puede consultar sin sesión, igual que el
@@ -130,6 +144,11 @@ public class KeycloakSecurityConfig {
                                 PathPatternRequestMatcher.pathPattern(API_DOCS_PATTERN),
                                 PathPatternRequestMatcher.pathPattern(SWAGGER_UI_PATTERN),
                                 PathPatternRequestMatcher.pathPattern(SWAGGER_UI_HTML))
+                        .permitAll()
+                        // Superficie pública de raids (change add-public-raid-share-view):
+                        // solo el detalle de una raid por id y la página de compartir.
+                        // El listado, el stream y las mutaciones siguen autenticados.
+                        .requestMatchers(HttpMethod.GET, PUBLIC_RAID_PATTERN, SHARE_PAGE_PATTERN)
                         .permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2

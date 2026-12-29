@@ -1,0 +1,43 @@
+<mat-form-field class="city-field" appearance="outline">
+  <mat-label>Ciudad</mat-label>
+  <mat-select
+    [id]="idPrefix() + '-city'"
+    [value]="city()"
+    [disabled]="nearbyActive()"
+    (selectionChange)="cityChange.emit($event.value)"
+    aria-label="Filtrar por ciudad"
+  >
+    <mat-option value="">Todas las ciudades</mat-option>
+    @for (cityName of cities(); track cityName) {
+      <mat-option [value]="cityName">{{ cityName }}</mat-option>
+    }
+  </mat-select>
+</mat-form-field>
+
+<div class="nearby-field">
+  <mat-checkbox
+    [id]="idPrefix() + '-nearby'"
+    [checked]="nearbyActive()"
+    [disabled]="nearbyBlocked()"
+    (change)="nearbyToggle.emit($event.checked)"
+    labelPosition="before"
+    [attr.aria-label]="nearbyAriaLabel()"
+  >
+    Cerca de mí
+  </mat-checkbox>
+  @if (nearbyActive()) {
+    <mat-form-field class="radius-field" appearance="outline">
+      <mat-label>Radio</mat-label>
+      <mat-select
+        [id]="idPrefix() + '-radius'"
+        [value]="radiusKm()"
+        (selectionChange)="radiusChange.emit($event.value)"
+        aria-label="Radio de búsqueda en kilómetros"
+      >
+        @for (km of radiusOptions(); track km) {
+          <mat-option [value]="km">{{ km }} km</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+</div>

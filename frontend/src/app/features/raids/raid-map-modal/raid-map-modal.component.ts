@@ -1,11 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { DomSanitizer } from '@angular/platform-browser';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { Raid } from '@features/raids/models/raid';
-import { buildOsmEmbedUrl } from '@shared/utils/osm';
+import { GymMapEmbedComponent } from '@shared/ui/gym-map-embed/gym-map-embed.component';
 
 /**
  * Contrato de datos del diálogo: única forma que puede tener el payload que
@@ -18,34 +17,24 @@ export interface RaidMapModalData {
 
 /**
  * Modal con el mapa del gimnasio de una raid (change
- * add-raid-persistence-and-realtime). Reutiliza el endpoint de embedding de
- * OpenStreetMap (`export/embed.html') que ya usa el formulario, porque la
- * página principal de OSM bloquea el framing con su CSP.
+ * add-raid-persistence-and-realtime). El iframe lo aporta
+ * `GymMapEmbedComponent` (change add-public-raid-share-view), el mismo que usa
+ * la vista pública de una raid.
  */
 @Component({
   selector: 'app-raid-map-modal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatDialogModule, MatButtonModule, MatIconModule],
+  imports: [MatDialogModule, MatButtonModule, MatIconModule, GymMapEmbedComponent],
   templateUrl: './raid-map-modal.component.html',
   styleUrl: './raid-map-modal.component.scss',
 })
 export class RaidMapModalComponent {
   private readonly dialogRef = inject(MatDialogRef<RaidMapModalComponent>);
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly modalData = inject<RaidMapModalData>(MAT_DIALOG_DATA);
 
   /** Raid cuyo gimnasio se muestra en el modal. */
   readonly raid = this.modalData.raid;
-
-  /**
-   * URL del mapa centrado en las coordenadas del gimnasio (bbox ~500 m define
-   * el zoom), con el marcador del gimnasio.
-   */
-  readonly mapUrl = computed(() => {
-    const { latitude, longitude } = this.raid.gym.coordinates;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(buildOsmEmbedUrl(latitude, longitude));
-  });
 
   close(): void {
     this.dialogRef.close();

@@ -2,7 +2,7 @@
 
 Aplicación web para jugadores de Pokémon GO: publica raids con los datos del gimnasio (ubicación, nivel y horario) y copia el texto formateado de cada raid desde sus tarjetas para compartirlo en WhatsApp, Discord o Telegram y convocar a otros jugadores.
 
-> **Estado:** el backend expone una API REST de gimnasios, Pokémon, niveles y raids (con stream SSE en tiempo real) y documentación OpenAPI. El frontend (Angular 22) permite seleccionar un gimnasio, publicar la raid, listar las raids activas en tiempo real, confirmar asistencia y copiar el texto formateado desde las tarjetas. Backend y frontend tienen CI propio (tests, lint, formato y build).
+> **Estado:** el backend expone una API REST de gimnasios, Pokémon, niveles, raids (con stream SSE en tiempo real) y perfil de usuario, con documentación OpenAPI y observabilidad (métricas Prometheus, logging estructurado). El frontend (Angular 22) permite seleccionar un gimnasio, publicar la raid, listar las raids activas en tiempo real, confirmar asistencia, copiar el texto formateado desde las tarjetas y gestionar el perfil de usuario. Backend, frontend y E2E tienen CI propio (tests, lint, formato y build), más CodeQL y Dependabot.
 
 ## Estado del proyecto
 
@@ -15,15 +15,20 @@ Aplicación web para jugadores de Pokémon GO: publica raids con los datos del g
 | Documentación OpenAPI (Swagger UI en `/swagger-ui` y documento en `/v3/api-docs`) | ✅ Implementado |
 | Creación y moderación de gimnasios (cuota diaria, estados, panel de administración por rol) | ✅ Implementado |
 | Autenticación con Keycloak (sesión de servidor, single sign-out) y tema claro/oscuro | ✅ Implementado |
-| CI de backend, frontend y E2E (GitHub Actions) | ✅ Implementado |
+| CI de backend, frontend, E2E e imágenes Docker (GitHub Actions) | ✅ Implementado |
 | Pruebas E2E del flujo completo | ✅ Implementado con Playwright (ver [Pruebas end-to-end](#pruebas-end-to-end)) |
-| Artefactos y estrategia de despliegue a producción | ⏳ Pendiente (ver [Qué falta](#qué-falta)) |
+| Artefactos y despliegue en contenedores (same-origin vía nginx) | ✅ Implementado (ver [Despliegue de producción](#despliegue-de-producción)) |
+| Perfil de usuario opcional (ciudad de preferencia y equipo) con pantalla `/perfil` | ✅ Implementado y con tests |
+| Observabilidad (métricas Prometheus, RequestId por petición, logging estructurado) | ✅ Implementado |
+| Seguridad de dependencias (Dependabot, CodeQL, schedules semanales) | ✅ Implementado |
+| Header con menú de cuenta (avatar) y acciones de gimnasio en submenu | ✅ Implementado |
 
 ## Stack
 
-- **Backend:** Java 21, Spring Boot 4.1.1, Maven (wrapper `mvnw`). Gimnasios, niveles y raids persistidos en PostgreSQL (Spring Data JPA + Flyway); el catálogo Pokémon vive en memoria con refresco asíncrono desde PokeAPI. Autenticación OAuth 2.0 / OpenID Connect contra Keycloak, documentación OpenAPI con Springdoc y errores `ProblemDetail` (RFC 9457).
+- **Backend:** Java 21, Spring Boot 4.1.1, Maven (wrapper `mvnw`). Gimnasios, niveles y raids persistidos en PostgreSQL (Spring Data JPA + Flyway); el catálogo Pokémon vive en memoria con refresco asíncrono desde PokeAPI. Autenticación OAuth 2.0 / OpenID Connect contra Keycloak, documentación OpenAPI con Springdoc, errores `ProblemDetail` (RFC 9457) y métricas Micrometer expuestas para Prometheus.
 - **Frontend:** Angular 22 (zoneless, componentes standalone, signals, `httpResource` y stores `@ngrx/signals`), gestionado con pnpm. El formulario de gimnasio usa Leaflet con tiles de OpenStreetMap para elegir la ubicación y geocodificación inversa (Nominatim) para rellenar dirección y ciudad.
 - **Infraestructura de desarrollo:** PostgreSQL 18 y Keycloak 26.8 vía Docker Compose.
+- **Despliegue de producción:** imágenes Docker de backend y frontend, nginx same-origin, provisioning idempotente de Keycloak y Prometheus scrapeando las métricas del backend (ver [Despliegue de producción](#despliegue-de-producción)).
 
 ## Diseño
 
@@ -43,11 +48,15 @@ Las decisiones de adaptación (qué partes se tomaron y qué se omitió, por eje
 ├── frontend/           # Aplicación Angular
 ├── e2e/                # Suite de pruebas end-to-end (Playwright) + provisioning de identidades
 ├── docker-compose.yml  # Keycloak (+ PostgreSQL de Keycloak) y PostgreSQL de la app (db-raids)
+├── docker-compose.prod.yml  # Override de producción: backend, frontend/nginx y provisioning
+├── keycloak/           # Provisioning de producción de Keycloak (job one-shot)
 ├── dev.sh              # Script de arranque en desarrollo local
 ├── docs/               # Insumos de seed/diseño: Gimnasios.xlsx (catálogo sembrado) y tipos.svg (iconos de tipos)
-├── .github/workflows/  # CI: backend-ci.yml, frontend-ci.yml y e2e-ci.yml
+├── .github/            # CI (backend-ci, frontend-ci, e2e-ci, docker-build-ci y codeql) y dependabot.yml
+├── prometheus/         # Config de Prometheus del despliegue de producción
 ├── revisiones/         # Informes de revisión del proyecto
 ├── AGENTS.md           # Convenciones del proyecto para agentes
+├── LICENSE             # MIT
 └── openspec/           # Especificaciones vivas y cambios del proyecto
 ```
 
@@ -98,7 +107,7 @@ pnpm install
 pnpm start
 ```
 
-Queda en <http://localhost:4200>. El flujo es: elegir un gimnasio → rellenar el formulario de la raid → publicar la raid → copiar el texto formateado desde su tarjeta en `/raids`. La pantalla de raids (`/raids`) muestra las raids activas en tiempo real con confirmación de asistencia; la búsqueda del listado de gimnasios se enfoca con `Ctrl+K` (`⌘K` en macOS). Las acciones principales son operables con teclado: la selección de gimnasio y el mapa de una raid se activan desde botones nativos, sin depender del clic en el cuerpo de las tarjetas.
+Queda en <http://localhost:4200>. El flujo es: elegir un gimnasio (`/`) → rellenar el formulario de la raid (`/formato`) → publicar la raid → copiar el texto formateado desde su tarjeta en `/raids`. La pantalla de raids (`/raids`) muestra las raids activas en tiempo real con confirmación de asistencia; la búsqueda del listado de gimnasios se enfoca con `Ctrl+K` (`⌘K` en macOS). El menú de cuenta del header (avatar) da acceso al perfil (`/perfil`), donde el usuario autenticado define su ciudad de preferencia y su equipo. Las acciones principales son operables con teclado: la selección de gimnasio y el mapa de una raid se activan desde botones nativos, sin depender del clic en el cuerpo de las tarjetas.
 
 El frontend no guarda tokens: la sesión vive en el backend (cookie `JSESSIONID`). Las peticiones se envían con credenciales y, ante una respuesta `401`, el interceptor redirige a `{backendUrl}/oauth2/authorization/keycloak?returnUrl={frontendUrl}`.
 
@@ -157,7 +166,7 @@ La protección CSRF se mantiene activa salvo en `/api/**` (consumida por XHR des
 
 Base: `http://localhost:8080/api/v1`
 
-Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin sesión válida la API responde `401 Unauthorized`. La documentación interactiva está en `/swagger-ui` y el documento OpenAPI en `/v3/api-docs`; ambos son públicos, igual que `GET /actuator/health`.
+Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin sesión válida la API responde `401 Unauthorized`. La documentación interactiva está en `/swagger-ui` y el documento OpenAPI en `/v3/api-docs`; ambos son públicos. El health y las métricas viven en el puerto de management interno (`9000`), sin exposición vía nginx (ver [Despliegue de producción](#despliegue-de-producción)).
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
@@ -165,11 +174,14 @@ Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin ses
 | `GET` | `/gyms/cities` | Ciudades del catálogo de gimnasios |
 | `GET` | `/gyms/{id}` | Detalle de un gimnasio por UUID (solo `ACTIVO`) |
 | `POST` | `/gyms` | Crea un gimnasio en estado `PENDIENTE` (cuota diaria de 20 por usuario) |
-| `GET` | `/gyms/mine` | Gimnasios creados por el usuario actual, en cualquier estado |
+| `GET` | `/gyms/mine` | Gimnasios creados por el usuario actual, en cualquier estado (filtros `city`/`search` y paginación) |
+| `GET` | `/gyms/mine/cities` | Ciudades de los gimnasios propios |
 | `GET` | `/gyms/admin` | Gimnasios por estado (solo administradores) |
 | `PUT` | `/gyms/{id}` | Edita un gimnasio (solo administradores) |
 | `PUT` | `/gyms/{id}/status` | Cambia el estado de un gimnasio (solo administradores) |
 | `GET` | `/me` | Identidad y roles de la sesión actual |
+| `GET` | `/users/me` | Perfil del usuario actual (ciudad de preferencia y equipo) |
+| `PATCH` | `/users/me` | Actualiza el perfil (campos opcionales; `team` solo `red`, `yellow` o `blue`) |
 | `GET` | `/pokemons` | Búsqueda paginada de Pokémon por nombre (filtros `search`, `page`, `size`) |
 | `GET` | `/pokemons/{id}` | Detalle de un Pokémon (con tipos y sprites) |
 | `GET` | `/levels` | Lista de niveles de raid activos (incluye MEGA y ELITE) |
@@ -180,7 +192,7 @@ Todas las rutas requieren una sesión autenticada (cookie `JSESSIONID`). Sin ses
 | `DELETE` | `/raids/{id}` | Elimina una raid (solo el creador) |
 | `GET` | `/raids/stream` | Stream SSE de eventos de raids en tiempo real |
 
-Además, `GET /actuator/health`, `/v3/api-docs` y `/swagger-ui` están expuestos sin sesión; el resto de la superficie de Actuator no está expuesta.
+Además, `/v3/api-docs` y `/swagger-ui` están expuestos sin sesión. En el puerto de management interno (`9000`) se exponen sin sesión `GET /actuator/health` (con liveness/readiness probes) y `GET /actuator/prometheus`; el resto de la superficie de Actuator no está expuesta.
 
 ### Errores
 
@@ -272,6 +284,16 @@ curl 'http://localhost:8080/api/v1/gyms/00000000-0000-0000-0000-000000000000'
 `GET /gyms/mine` lista los gimnasios creados por el usuario actual, en cualquier estado. `GET /gyms/cities` devuelve las ciudades del catálogo.
 
 La moderación es exclusiva de administradores (`ROLE_admin`): `GET /gyms/admin` lista los gimnasios (opcionalmente filtrados por `status`: `PENDIENTE`, `ACTIVO` o `INACTIVO`), `PUT /gyms/{id}` edita sus campos (mismo cuerpo que la creación) y `PUT /gyms/{id}/status` cambia su estado con `{ "status": "ACTIVO" }`. Sin el rol, responden `403`.
+
+### Perfil de usuario
+
+`GET /users/me` devuelve el perfil del usuario autenticado y `PATCH /users/me` lo actualiza. El perfil es opcional y se asocia de forma estable al `sub` de Keycloak; solo el propio usuario puede consultarlos y actualizarlos:
+
+```json
+{ "preferredCity": "Barrancabermeja", "team": "yellow" }
+```
+
+Ambos campos son opcionales en el `PATCH`: un campo omitido o con `null` queda sin definir. Enviar un `team` distinto de `red`, `yellow` o `blue` responde `400`.
 
 ### `GET /pokemons`
 
@@ -457,7 +479,7 @@ Elimina la raid y sus confirmaciones; difunde `raid_deleted`. Solo el creador pu
 
 ### `GET /raids/stream`
 
-Stream **SSE** (`text/event-stream`) que difunde en tiempo real los eventos de raids a todos los clientes conectados. El servidor envía un heartbeat cada 30 s y detecta las conexiones muertas; la reconexión la gestiona el cliente (`EventSource` nativo).
+Stream **SSE** (`text/event-stream`) que difunde en tiempo real los eventos de raids a todos los clientes conectados. El servidor envía un heartbeat cada 30 s y detecta las conexiones muertas; la reconexión la gestiona el cliente (`EventSource` nativo). La entrega lleva backpressure: cada suscriptor tiene una cola acotada y el registro un límite global de conexiones simultáneas (configurables con `app.sse.queue-capacity` y `app.sse.max-subscribers`); al alcanzarse alguno de los límites, abrir el stream responde `503`.
 
 | Evento | Contenido de `data` |
 |--------|---------------------|
@@ -471,6 +493,8 @@ Gimnasios y niveles viven en PostgreSQL (`db-raids`, BD `db_raids`) y se siembra
 
 Las raids convocadas y sus confirmaciones se persisten en la misma base de datos (migración `V3`), con una retención de 24 horas: un job horario las elimina cuando su hora ocurrió hace más de 24 horas (la primera ejecución, una hora después del arranque).
 
+El perfil opcional de usuario se persiste también en la misma base de datos (migración `V8`), asociado de forma estable al `sub` de Keycloak.
+
 El catálogo Pokémon (`pokemons.json`, 1351 entradas con tipos y sprites) se carga en memoria al arrancar desde el snapshot empaquetado y se refresca de forma asíncrona desde PokeAPI tras el arranque; si la API externa falla, se conserva el snapshot. El refresco se puede desactivar con `pokemon.api.refresh-on-startup=false` (los tests lo hacen así para ser herméticos).
 
 ## Tests
@@ -479,10 +503,10 @@ Backend:
 
 ```bash
 cd backend
-./mvnw test     # 341 tests: endpoints de seguridad, servicios, controladores, configuración y validación Bean Validation de raids
+./mvnw test     # 424 tests: endpoints de seguridad, servicios, controladores, configuración, validación Bean Validation de raids y perfil de usuario
 ```
 
-Los tests de integración `@SpringBootTest` (controladores y configuración de seguridad) usan un PostgreSQL efímero vía Testcontainers (imagen `postgres:18.0`, la misma del stack de desarrollo): Flyway aplica las migraciones V1–V6 en cada arranque y siembra el catálogo que los tests verifican. La suite no necesita ninguna base de datos preconfigurada — el único prerrequisito es tener Docker disponible. `mvn test` también ejecuta el gate de cobertura JaCoCo (90 % de líneas y 75 % de ramas en el bundle; 85 % de líneas en los paquetes de dominio).
+Los tests de integración `@SpringBootTest` (controladores y configuración de seguridad) usan un PostgreSQL efímero vía Testcontainers (imagen `postgres:18.0`, la misma del stack de desarrollo): Flyway aplica las migraciones V1–V8 en cada arranque y siembra el catálogo que los tests verifican. La suite no necesita ninguna base de datos preconfigurada — el único prerrequisito es tener Docker disponible. `mvn test` también ejecuta el gate de cobertura JaCoCo (90 % de líneas y 75 % de ramas en el bundle; 85 % de líneas en los paquetes de dominio).
 
 Los tests de seguridad levantan un servidor OIDC simulado, por lo que no necesitan un Keycloak real ni variables de entorno.
 
@@ -493,11 +517,11 @@ cd frontend
 pnpm exec ng test --watch=false
 ```
 
-381 tests en 44 archivos, ejecutados con Vitest sobre jsdom (sin navegador): cubren los interceptores (autenticación y credenciales), la guarda de selección de gimnasio, el servicio de tiempo real (SSE), los servicios HTTP y de formato, los stores del listado de raids y de gimnasios, los componentes de página (gimnasios, formulario, raids, panel de administración y mis gimnasios), la geolocalización y el filtro por cercanía, el header, la raíz de la aplicación, las rutas, la accesibilidad por teclado de tarjetas, header y mapas y los componentes compartidos (pager, estado de lista, píldora de tipo, tarjetas de raid/gimnasio y modal de mapa).
+458 tests en 52 archivos, ejecutados con Vitest sobre jsdom (sin navegador): cubren los interceptores (autenticación y credenciales), la guarda de selección de gimnasio, el servicio de tiempo real (SSE), los servicios HTTP y de formato, los stores del listado de raids y de gimnasios, los componentes de página (gimnasios, formulario, raids, panel de administración, mis gimnasios y perfil de usuario), la geolocalización y el filtro por cercanía, el header (incluido el menú de cuenta), la raíz de la aplicación, las rutas, la accesibilidad por teclado de tarjetas, header y mapas y los componentes compartidos (pager, estado de lista, píldora de tipo, tarjetas de raid/gimnasio y modal de mapa).
 
 ## Pruebas end-to-end
 
-La suite E2E (`e2e/`) ejercita la aplicación completa contra el stack de desarrollo real (Keycloak + PostgreSQL + backend + frontend), sin mocks. Son 20 tests en 9 archivos: 3 de autenticación en el proyecto `setup` y 17 en el proyecto `chromium`. Cubre los flujos críticos:
+La suite E2E (`e2e/`) ejercita la aplicación completa contra el stack de desarrollo real (Keycloak + PostgreSQL + backend + frontend), sin mocks. Son 23 tests en 11 archivos: 3 de autenticación en el proyecto `setup` y 20 en el proyecto `chromium` (10 specs). Cubre los flujos críticos:
 
 | Spec | Flujo que verifica |
 |------|--------------------|
@@ -509,6 +533,8 @@ La suite E2E (`e2e/`) ejercita la aplicación completa contra el stack de desarr
 | `gym-moderation.spec.ts` | Un usuario crea un gimnasio y un administrador lo aprueba; elegir ubicación con clic en el mapa |
 | `nearby-filter.spec.ts` | Filtro de cercanía en gimnasios y raids: radio, orden por cercanía, distancias y permiso denegado |
 | `keyboard-a11y.spec.ts` | Selección de gimnasio, modal de mapa, marca del header y marcador de cercanía solo con teclado; el clic en el cuerpo de las tarjetas no ejecuta la acción |
+| `a11y-axe.spec.ts` | Accesibilidad automatizada con axe: las páginas principales no reportan violaciones de impacto `serious` o `critical` |
+| `registration.spec.ts` | Auto-registro desde la página de login de Keycloak hasta la sesión autenticada (email como identificador) |
 
 ### Prerrequisitos
 
@@ -521,13 +547,13 @@ No hace falta levantar el backend ni el frontend a mano: el `webServer` de Playw
 
 ### Identidades de prueba
 
-El provisioning crea en Keycloak los dos usuarios de prueba (principal y secundario) desde variables de entorno. Copia la plantilla y rellena solo las credenciales:
+El provisioning crea en Keycloak las tres identidades de prueba (principal, secundario y administrador) desde variables de entorno. Copia la plantilla y rellena solo las credenciales:
 
 ```bash
 cp e2e/.env.e2e.example e2e/.env.e2e   # e2e/.env.e2e está en .gitignore
 ```
 
-En `e2e/.env.e2e` solo hay que fijar `E2E_PRIMARY_USERNAME`/`E2E_PRIMARY_PASSWORD` y `E2E_SECONDARY_USERNAME`/`E2E_SECONDARY_PASSWORD`; las variables de infraestructura (`KEYCLOAK_*`) se heredan del `.env` de la raíz, igual que para el backend. El provisioning (`e2e/scripts/provision-keycloak.mjs`) es idempotente: crea o actualiza los usuarios y fija el client secret del cliente del backend en cada ejecución.
+En `e2e/.env.e2e` solo hay que fijar `E2E_PRIMARY_USERNAME`/`E2E_PRIMARY_PASSWORD`, `E2E_SECONDARY_USERNAME`/`E2E_SECONDARY_PASSWORD` y `E2E_ADMIN_USERNAME`/`E2E_ADMIN_PASSWORD`; las variables de infraestructura (`KEYCLOAK_*`) se heredan del `.env` de la raíz, igual que para el backend. El provisioning (`e2e/scripts/provision-keycloak.mjs`) es idempotente: crea o actualiza los usuarios y fija el client secret del cliente del backend en cada ejecución.
 
 ### Comandos
 
@@ -544,7 +570,7 @@ pnpm e2e:down    # destruye la infraestructura de compose
 pnpm exec playwright test tests/realtime.spec.ts --project=chromium
 ```
 
-El proyecto `setup` hace el login real por UI de ambos usuarios y guarda el `storageState` en `e2e/.auth/` (gitignoreado); el proyecto `chromium` consume ese estado y ejecuta los specs. Los tests son **idempotentes**: cada spec que crea raids las limpia vía API al terminar, de modo que dos ejecuciones consecutivas pasan sin intervención manual.
+El proyecto `setup` hace el login real por UI de las tres identidades y guarda el `storageState` en `e2e/.auth/` (gitignoreado); el proyecto `chromium` consume ese estado y ejecuta los specs. Los tests son **idempotentes**: cada spec que crea raids las limpia vía API al terminar, de modo que dos ejecuciones consecutivas pasan sin intervención manual.
 
 > **Nota:** los specs localizan los elementos por roles, etiquetas y clases CSS ya existentes (sin `data-testid`) y usan gimnasios y Pokémon del catálogo sembrado; los nombres de gimnasio deben ser lo bastante específicos para identificarlos de forma única.
 
@@ -561,19 +587,51 @@ pnpm format:check  # comprueba el formato sin escribir (útil en CI)
 
 ## Integración continua
 
-GitHub Actions ejecuta en cada push a `main` y en cada pull request (con cancelación del run anterior en la misma ref):
+GitHub Actions ejecuta en cada push a `main` y en cada pull request (con cancelación del run anterior en la misma ref), más una ejecución semanal programada en los workflows de CI:
 
 - **Backend** (`.github/workflows/backend-ci.yml`): `mvn test` con caché del repositorio Maven. La suite usa Testcontainers, para lo que el runner de Ubuntu trae Docker preinstalado.
 - **Frontend** (`.github/workflows/frontend-ci.yml`): los cuatro quality gates — `pnpm lint`, `pnpm format:check`, tests unitarios con Vitest sobre jsdom (sin navegador) y build de producción (valida el `fileReplacements` de `environment.prod.ts`). Instala dependencias con `--frozen-lockfile` y usa la versión de pnpm del campo `packageManager`.
-- **E2E** (`.github/workflows/e2e-ci.yml`): levanta el stack de desarrollo en el runner (compose + provisioning de identidades), compila el backend con caché `~/.m2`, arranca backend y frontend con el `webServer` de Playwright y ejecuta la suite en Chromium. Sube el reporte HTML y los resultados (trazos, vídeos y capturas) como artefactos cuando algo falla; usa credenciales desechables coherentes con `.env.example`.
+- **E2E** (`.github/workflows/e2e-ci.yml`): levanta el stack de desarrollo en el runner (compose + provisioning de identidades), compila el backend con caché `~/.m2`, arranca backend y frontend con el `webServer` de Playwright y ejecuta la suite en Chromium. Sube el reporte HTML y los resultados (trazos, vídeos y capturas) como artefactos cuando algo falla; las credenciales de las identidades de prueba llegan desde GitHub Secrets (ningún literal versionado) y el job se salta en PRs de forks.
+- **CodeQL** (`.github/workflows/codeql.yml`): análisis estático de seguridad de Java y JavaScript/TypeScript en push a `main`, pull requests y schedule semanal; publica las alertas en la pestaña de seguridad del repositorio.
+- **Dependabot** (`.github/dependabot.yml`): PRs semanales de actualización de dependencias agrupados por ecosistema (Maven, npm y GitHub Actions), sin majors automáticos; las alertas de vulnerabilidades están activas en el repositorio.
+- **Imágenes Docker** (`.github/workflows/docker-build-ci.yml`): construye las imágenes del backend y del frontend en cada push a `main` y en cada pull request para validar los Dockerfiles; no publica imágenes a ningún registro.
+
+## Despliegue de producción
+
+El stack de producción se despliega en contenedores bajo un único origen público: nginx sirve la SPA y proxea `/api`, `/oauth2` y `/realms` al backend y a Keycloak, de modo que la sesión por cookie funciona sin CORS (change `add-production-docker-deployment`).
+
+### Componentes
+
+- `backend/Dockerfile`: multi-stage (Maven → JRE 21 Alpine), usuario no root y healthcheck sobre `/actuator/health`.
+- `frontend/Dockerfile`: build de Angular con pnpm (el build-arg `FRONTEND_URL` inyecta el origen público en `environment.prod.ts`) y nginx unprivileged sirviendo el `dist/` con el reverse proxy same-origin (`frontend/nginx.conf`).
+- `docker-compose.prod.yml`: override de `docker-compose.yml` (que no se modifica). Añade `backend`, `frontend` y el job one-shot `keycloak-provision`; publica solo el puerto de nginx y deja PostgreSQL y Keycloak accesibles únicamente dentro de la red de Compose.
+- `keycloak/provisioning/provision-keycloak-prod.mjs`: job idempotente que, tras el import del realm, fija el secreto del cliente y las redirect/post-logout URIs al origen público (`APP_PUBLIC_URL`). No crea usuarios ni roles.
+- `prometheus/prometheus.yml`: config de Prometheus del override de producción: scrapea `backend:9000` (puerto de management interno) por la red de Docker; el dato queda en el volumen `prometheus-data`.
+
+### Ejecutar
+
+```bash
+cp .env.example .env   # y fijar APP_PUBLIC_URL, APP_HTTP_PORT y los secretos
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+La aplicación queda en `http://localhost` (o el `APP_HTTP_PORT` configurado). Compose falla antes de arrancar si falta una variable obligatoria (`APP_PUBLIC_URL`, `KEYCLOAK_CLIENT_SECRET`, `KEYCLOAK_ADMIN_PASSWORD`, `RAIDS_DB_*`).
+
+Notas:
+
+- El orden de arranque lo garantizan los healthchecks: `db-*` → `keycloak` → `keycloak-provision` → `backend` → `frontend`.
+- TLS no está cubierto: se asume terminación delante de nginx (o un LB externo); hasta entonces `KC_HOSTNAME_STRICT` sigue relajado.
+- Rollback: detener el stack con el override (`docker compose -f docker-compose.yml -f docker-compose.prod.yml down`) y volver a `docker compose up -d`; la base de desarrollo no se toca.
+- Las URIs de Keycloak se separan en públicas (navegador, vía el proxy: `KEYCLOAK_AUTH_URL`) e internas (token/user-info/JWK desde la red de Compose: `KEYCLOAK_INTERNAL_URL`).
+- Las métricas del backend (`/actuator/prometheus`) se sirven en el puerto de management interno `9000`, accesible solo desde la red de Compose: Prometheus lo scrapea y nginx no lo publica.
 
 ## Documentación
 
 - `AGENTS.md` — stack, convenciones y reglas para agentes.
-- `openspec/specs/` — especificaciones vivas: `project-structure`, `local-development`, `backend-api-security`, `backend-observability`, `backend-testing`, `api-error-handling`, `gym-service`, `niveles-service`, `pokemon-service`, `raid-service`, `keycloak-docker-compose`, `frontend`, `frontend-ci` y `e2e-testing`.
+- `openspec/specs/` — especificaciones vivas: `project-structure`, `local-development`, `backend-api-security`, `backend-observability`, `backend-testing`, `api-error-handling`, `api-documentation`, `gym-service`, `niveles-service`, `pokemon-service`, `raid-service`, `user-profile`, `keycloak-docker-compose`, `frontend`, `frontend-ci`, `ci-security`, `e2e-testing` y `production-deployment`.
 - `openspec/changes/archive/` — historial de cambios ya implementados.
 - `revisiones/` — informes de revisión del proyecto.
 
 ## Qué falta
 
-- **Estrategia de despliegue a producción**: `frontend/src/environments/environment.prod.ts` es un placeholder documentado (aún no existe servidor de producción) y no hay Dockerfiles ni configuración de reverse proxy. Al desplegar hay que completar el entorno de producción, registrar los orígenes en `APP_SECURITY_ALLOWED_ORIGINS` y en el cliente de Keycloak, y definir el pipeline de build/entrega.
+- **Terminación TLS y publicación de imágenes**: el despliegue same-origin ya existe (ver [Despliegue de producción](#despliegue-de-producción)); falta definir la terminación TLS (certificados, `KC_HOSTNAME_STRICT`, HSTS) y, si se desea, publicar las imágenes a un registro (hoy CI solo las construye).

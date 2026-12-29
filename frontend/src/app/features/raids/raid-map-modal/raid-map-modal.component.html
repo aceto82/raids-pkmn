@@ -5,13 +5,10 @@
 <mat-dialog-content>
   <p class="address">{{ raid.gym.address }}</p>
   <div class="map">
-    <iframe
-      [src]="mapUrl()"
-      width="100%"
-      height="320"
-      loading="lazy"
+    <app-gym-map-embed
+      [coordinates]="raid.gym.coordinates"
       [title]="'Mapa del gimnasio ' + raid.gym.name"
-    ></iframe>
+    />
   </div>
   <p class="coords">
     <mat-icon class="coords-icon" aria-hidden="true">pin_drop</mat-icon>

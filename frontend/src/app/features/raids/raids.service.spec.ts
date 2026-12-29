@@ -109,6 +109,18 @@ describe('RaidsService', () => {
     expect(params.get('radiusKm')).toBe('25');
   });
 
+  // --- Detalle público y URL compartible (change add-public-raid-share-view) ---
+
+  it('getRaidRequest describe el GET /api/v1/raids/{id} sin parámetros', () => {
+    const descriptor = service.getRaidRequest('raid-1');
+
+    expect(descriptor.url).toBe(`${environment.backendUrl}/api/v1/raids/raid-1`);
+  });
+
+  it('shareUrl apunta a la página de compartir del backend', () => {
+    expect(service.shareUrl('raid-1')).toBe(`${environment.backendUrl}/r/raid-1`);
+  });
+
   it('listCitiesRequest describe el GET /api/v1/gyms/cities', () => {
     const descriptor = service.listCitiesRequest();
 

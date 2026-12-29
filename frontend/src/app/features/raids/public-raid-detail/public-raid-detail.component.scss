@@ -1,0 +1,29 @@
+/* Vista pública de una raid (change add-public-raid-share-view): la card y,
+   debajo, el mapa del gimnasio en línea. */
+.public-raid-page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--rp-page-padding);
+}
+
+.public-raid-map {
+  margin-top: 16px;
+}
+.public-raid-map iframe {
+  border-radius: var(--rp-radius-md);
+  overflow: hidden;
+  border: 1px solid var(--rp-outline);
+}
+.coords {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+.coords-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}

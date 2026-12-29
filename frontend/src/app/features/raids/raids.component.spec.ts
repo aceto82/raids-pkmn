@@ -8,7 +8,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject, of, throwError } from 'rxjs';
 
 import { RaidsComponent } from './raids.component';
-import { RaidMapModalComponent } from './raid-map-modal.component';
+import { RaidMapModalComponent } from '@features/raids/raid-map-modal/raid-map-modal.component';
 import { RaidsService } from '@features/raids/raids.service';
 import { RaidRealtimeService } from '@core/realtime/raid-realtime.service';
 import { RaidListStore } from '@features/raids/raid-list.store';

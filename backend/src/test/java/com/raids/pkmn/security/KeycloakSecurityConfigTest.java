@@ -4,13 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.containsString;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -41,7 +44,13 @@ import com.raids.pkmn.support.SharedPostgres;
  * Tests de integración de la seguridad: acceso sin sesión, redirección al login,
  * establecimiento de sesión tras el callback, CORS con credenciales y logout.
  */
-@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1", "pokemon.api.refresh-enabled=false"})
+// management.server.port=8080 (igual que server.port) para que MockMvc alcance
+// los endpoints de Actuator: en producción viven en el puerto de management 9000
+// (change add-backend-observability), cuyo aislamiento se verifica en
+// ManagementPortIsolationTest con servidor real.
+@SpringBootTest(properties = {"pokemon.api.base-url=http://127.0.0.1:1",
+        "pokemon.api.refresh-enabled=false",
+        "management.server.port=8080"})
 @AutoConfigureMockMvc
 class KeycloakSecurityConfigTest {
 
@@ -119,6 +128,33 @@ class KeycloakSecurityConfigTest {
     }
 
     /**
+     * Métricas Prometheus sin sesión (change add-backend-observability, spec
+     * backend-observability): el scraper de la red interna las consume sin
+     * sesión; el puerto de management no se publica ni se proxéa (design D1).
+     */
+    @Test
+    void prometheusEndpointIsAccessibleWithoutSession() throws Exception {
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("jvm_")));
+    }
+
+    /**
+     * Superficie operativa acotada (change add-backend-observability): fuera de
+     * health y métricas, Actuator no está expuesto
+     * (management.endpoints.web.exposure.include=health,prometheus). Sin sesión,
+     * la cadena de seguridad corta antes del dispatcher con una redirección al
+     * login (302): el cliente nunca recibe datos operativos, ni con 200 ni con
+     * ningún otro cuerpo.
+     */
+    @Test
+    void otherActuatorEndpointsAreNotExposed() throws Exception {
+        mockMvc.perform(get("/actuator/env")).andExpect(status().isFound());
+        mockMvc.perform(get("/actuator/info")).andExpect(status().isFound());
+        mockMvc.perform(get("/actuator/metrics")).andExpect(status().isFound());
+    }
+
+    /**
      * Documentación OpenAPI pública sin sesión (change
      * add-openapi-and-problem-detail, spec {@code api-documentation}): el
      * documento se sirve sin redirigir al login, mientras la API misma
@@ -132,6 +168,39 @@ class KeycloakSecurityConfigTest {
                 .andExpect(jsonPath("$.paths['/api/v1/raids']").exists());
 
         mockMvc.perform(get("/api/v1/gyms"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * Superficie pública de raids (change add-public-raid-share-view, task 2.2):
+     * el detalle de una raid por id y su página de compartir se sirven sin sesión.
+     * Un id con shape distinto no casa con el patrón público.
+     */
+    @Test
+    void publicRaidEndpointsAreAccessibleWithoutSession() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        // Sin sesión se alcanza el caso de uso: con un id inexistente responde 404
+        // (no 401), lo que prueba que la petición pasó la autorización.
+        mockMvc.perform(get("/api/v1/raids/{id}", id))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/r/{id}", id))
+                .andExpect(status().isNotFound());
+    }
+
+    /**
+     * El listado, el stream SSE y las mutaciones siguen autenticados: el patrón
+     * público está acotado a un UUID y no cubre {@code /api/v1/raids/stream}.
+     */
+    @Test
+    void raidListAndStreamRemainProtectedWithoutSession() throws Exception {
+        mockMvc.perform(get("/api/v1/raids"))
+                .andExpect(status().isUnauthorized());
+
+        MvcResult stream = mockMvc.perform(get("/api/v1/raids/stream")).andReturn();
+        assertThat(stream.getResponse().getStatus()).isNotEqualTo(200);
+
+        mockMvc.perform(post("/api/v1/raids"))
                 .andExpect(status().isUnauthorized());
     }
 

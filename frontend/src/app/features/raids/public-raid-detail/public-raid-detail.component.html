@@ -1,0 +1,29 @@
+<div class="public-raid-page">
+  @if (loading()) {
+    <app-list-state variant="loading" />
+  } @else if (notFound()) {
+    <app-list-state
+      variant="empty"
+      icon="emoji_events"
+      message="Esta raid ya no está disponible."
+      hint="Puede que haya expirado o que el enlace sea incorrecto."
+    />
+  } @else if (error()) {
+    <app-list-state variant="error" icon="cloud_off" message="No se pudo cargar la raid." />
+  } @else if (raid(); as raid) {
+    <app-raid-card [raid]="raid" [publicMode]="true" />
+    <!-- Mapa del gimnasio debajo de la card (change add-public-raid-share-view):
+         en la vista pública el mapa vive en línea, no en un modal. -->
+    <section class="public-raid-map" aria-label="Mapa del gimnasio de la raid">
+      <app-gym-map-embed
+        [coordinates]="raid.gym.coordinates"
+        [title]="'Mapa del gimnasio ' + raid.gym.name"
+        [height]="360"
+      />
+      <p class="coords">
+        <mat-icon class="coords-icon" aria-hidden="true">pin_drop</mat-icon>
+        {{ raid.gym.coordinates.latitude }}, {{ raid.gym.coordinates.longitude }}
+      </p>
+    </section>
+  }
+</div>

@@ -124,7 +124,7 @@ export class PokemonSearchComponent {
         return;
       }
       if (this.detailResource.hasValue()) {
-        this.selectedPokemon.emit(this.detailResource.value() as Pokemon);
+        this.selectedPokemon.emit(this.detailResource.value());
       } else if (this.detailResource.status() === 'error') {
         this.selectedPokemon.emit(null);
       }

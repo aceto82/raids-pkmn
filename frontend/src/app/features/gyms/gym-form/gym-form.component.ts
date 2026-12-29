@@ -20,8 +20,8 @@ import { firstValueFrom } from 'rxjs';
 
 import { GeolocationService } from '@core/geolocation/geolocation.service';
 import { GeocodingService } from '@core/geolocation/geocoding.service';
-import type { GymCoordinate } from './gym-map-picker.component';
-import { GymMapPickerComponent } from './gym-map-picker.component';
+import type { GymCoordinate } from '@features/gyms/gym-form/gym-map-picker/gym-map-picker.component';
+import { GymMapPickerComponent } from '@features/gyms/gym-form/gym-map-picker/gym-map-picker.component';
 import type { Gym } from '@features/gyms/models/gym';
 import { GymsService, type GymWriteRequest } from '@features/gyms/gyms.service';
 

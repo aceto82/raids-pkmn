@@ -36,6 +36,24 @@ export class RaidsService {
   }
 
   /**
+   * Detalle público de una raid por id (change add-public-raid-share-view):
+   * endpoint accesible sin sesión, con los indicadores de usuario actual en
+   * falso. Se expone como descriptor para leerlo con `httpResource()` desde la
+   * vista pública; 404 si la raid no existe o ya no está activa.
+   */
+  getRaidRequest(raidId: string): HttpResourceRequest {
+    return { url: `${this.baseUrl}/api/v1/raids/${raidId}` };
+  }
+
+  /**
+   * URL compartible con OpenGraph de una raid (backend `/r/{id}`), la que se
+   * difunde en redes sociales.
+   */
+  shareUrl(raidId: string): string {
+    return `${this.baseUrl}/r/${raidId}`;
+  }
+
+  /**
    * Ciudades distintas del catálogo de gimnasios, ordenadas alfabéticamente
    * (change add-city-catalog-and-filters).
    */

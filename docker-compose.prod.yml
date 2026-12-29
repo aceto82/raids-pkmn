@@ -1,0 +1,111 @@
+# Override de producción (change add-production-docker-deployment): se usa
+# JUNTO con docker-compose.yml (base), que no se modifica:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Añade los servicios de aplicación (backend, frontend/nginx) y el job de
+# provisioning de Keycloak; publica solo el puerto de nginx y deja el resto de
+# la topología (PostgreSQL y Keycloak) accesible únicamente dentro de la red de
+# Compose. Las variables obligatorias usan ${VAR:?...} para fallar antes de
+# arrancar si falta alguna. El desarrollo sigue usando solo la base.
+
+services:
+  ### PostgreSQL DB Keycloak: solo dentro de la red de Compose
+  db-keycloak:
+    # !override: Compose une secuencias por defecto; sin el tag la base
+    # conservaría sus puertos publicados.
+    ports: !override []
+
+  ### Keycloak: sin puerto publicado, reinicio ante fallo y headers de proxy
+  ### para que genere las URLs del login con el origen público detrás de nginx.
+  ### El secreto del cliente pasa a ser obligatorio.
+  keycloak:
+    restart: unless-stopped
+    ports: !override []
+    environment:
+      KC_PROXY_HEADERS: xforwarded
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?define KEYCLOAK_CLIENT_SECRET en .env o el entorno}
+
+  ### Job one-shot: tras el import del realm, fija el secreto del cliente y las
+  ### URIs de producción (redirect y post-logout) al origen público. El backend
+  ### solo arranca después de que termine con éxito.
+  keycloak-provision:
+    image: node:24-alpine
+    restart: "no"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      KEYCLOAK_URL: http://keycloak:8181
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?define KEYCLOAK_CLIENT_SECRET en .env o el entorno}
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?define KEYCLOAK_ADMIN_PASSWORD en .env o el entorno}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:?define APP_PUBLIC_URL en .env o el entorno (origen público del despliegue)}
+    volumes:
+      - ./keycloak/provisioning:/opt/provisioning:ro
+    command: ["node", "/opt/provisioning/provision-keycloak-prod.mjs"]
+
+  ### PostgreSQL de la aplicación: solo dentro de la red de Compose
+  db-raids:
+    ports: !override []
+
+  ### Backend: fat jar en contenedor JRE 21 (backend/Dockerfile). Las URIs de
+  ### Keycloak se separan en públicas (navegador, vía el proxy) e internas
+  ### (token/user-info/JWK desde la red de Compose).
+  backend:
+    build: ./backend
+    image: raids-pkmn-backend:local
+    restart: unless-stopped
+    depends_on:
+      db-raids:
+        condition: service_healthy
+      keycloak-provision:
+        condition: service_completed_successfully
+    environment:
+      RAIDS_DB_HOST: db-raids
+      RAIDS_DB_PORT: 5432
+      RAIDS_DB_NAME: db_raids
+      RAIDS_DB_USERNAME: ${RAIDS_DB_USERNAME:?define RAIDS_DB_USERNAME en .env o el entorno}
+      RAIDS_DB_PASSWORD: ${RAIDS_DB_PASSWORD:?define RAIDS_DB_PASSWORD en .env o el entorno}
+      KEYCLOAK_AUTH_URL: ${APP_PUBLIC_URL}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8181
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?define KEYCLOAK_CLIENT_SECRET en .env o el entorno}
+      APP_SECURITY_ALLOWED_ORIGINS: ${APP_PUBLIC_URL}
+      APP_SECURITY_FRONTEND_ORIGIN: ${APP_PUBLIC_URL}
+
+  ### Prometheus (change add-backend-observability): scrapea el puerto de
+  ### management interno del backend (backend:9000) por la red de Compose.
+  ### Sin `ports:`: la interfaz no se publica al host (spec
+  ### backend-observability); el acceso es vía `docker compose exec` o
+  ### reenvío de puerto manual. Los datos persisten en el volumen nombrado.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  ### Frontend: nginx sirviendo la SPA y proxeando API, OAuth2 y Keycloak
+  ### bajo el mismo origen (frontend/Dockerfile + frontend/nginx.conf).
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        FRONTEND_URL: ${APP_PUBLIC_URL:?define APP_PUBLIC_URL en .env o el entorno (origen público del despliegue)}
+    image: raids-pkmn-frontend:local
+    restart: unless-stopped
+    ports:
+      - "${APP_HTTP_PORT:-80}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  prometheus-data:
