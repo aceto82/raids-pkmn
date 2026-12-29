@@ -30,13 +30,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      # autobuild: el wrapper de CodeQL compila el código (Maven en el backend,
-      # TypeScript en el frontend) sin pasos de build manuales.
+      # autobuild solo aplica a lenguajes compilados (Java/Maven). El
+      # JavaScript/TypeScript es interpretado y solo soporta build-mode: none.
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
-          build-mode: autobuild
+          build-mode: ${{ matrix.language == 'java' && 'autobuild' || 'none' }}
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4
