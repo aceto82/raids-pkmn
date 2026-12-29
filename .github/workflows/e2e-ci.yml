@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Ejecución semanal (además de push/PR) para detectar deriva de toolchain y
+  # de runner entre ejecuciones humanas.
+  schedule:
+    - cron: '0 6 * * 1'
 
 # Cancela el run en curso si llega un push nuevo a la misma ref (ahorra minutos del free tier).
 concurrency:
@@ -14,12 +18,13 @@ jobs:
   e2e:
     name: E2E (Playwright + stack efímero)
     runs-on: ubuntu-latest
-    # Credenciales desechables del stack efímero de CI. NO son secretos reales:
-    # el stack se destruye al terminar el job (misma filosofía que .env.example,
-    # cuyos valores de ejemplo también son desechables y "no son secretos"). Las
-    # credenciales reales de desarrollo viven en .env y e2e/.env.e2e (ambos
-    # gitignoreados). Si se prefieren secrets de GitHub, bastaría con sustituir
-    # estos literales por ${{ secrets.* }}.
+    # Los PRs desde forks no reciben los secrets del repositorio: se omite el
+    # job en lugar de fallar en el provisioning de las identidades de prueba.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Credenciales de las identidades de prueba, desde GitHub Secrets (el spec
+    # e2e-testing exige ningún literal de credenciales en los workflows).
+    # Las credenciales reales de desarrollo viven en .env y e2e/.env.e2e
+    # (ambos gitignoreados).
     env:
       # Hermeticidad (design D6): el backend sirve el snapshot empaquetado de
       # Pokémon y NO refresca el catálogo desde la PokeAPI al arrancar. Mismo
@@ -27,14 +32,14 @@ jobs:
       POKEMON_API_REFRESH_ON_STARTUP: "false"
       # Identidades E2E: las provisiona e2e/scripts/provision-keycloak.mjs (en el
       # globalSetup) y las usan los specs para el login real y las verificaciones.
-      E2E_PRIMARY_USERNAME: e2e_primary
-      E2E_PRIMARY_PASSWORD: e2e-primary-password
-      E2E_SECONDARY_USERNAME: e2e_secondary
-      E2E_SECONDARY_PASSWORD: e2e-secondary-password
+      E2E_PRIMARY_USERNAME: ${{ secrets.E2E_PRIMARY_USERNAME }}
+      E2E_PRIMARY_PASSWORD: ${{ secrets.E2E_PRIMARY_PASSWORD }}
+      E2E_SECONDARY_USERNAME: ${{ secrets.E2E_SECONDARY_USERNAME }}
+      E2E_SECONDARY_PASSWORD: ${{ secrets.E2E_SECONDARY_PASSWORD }}
       # Usuario administrador E2E (lo provisiona el globalSetup y lo usa
       # tests/auth.setup.ts para el storage state admin.json).
-      E2E_ADMIN_USERNAME: e2e_admin
-      E2E_ADMIN_PASSWORD: e2e-admin-password
+      E2E_ADMIN_USERNAME: ${{ secrets.E2E_ADMIN_USERNAME }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6

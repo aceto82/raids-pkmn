@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Ejecución semanal (además de push/PR) para detectar deriva de toolchain y
+  # de runner entre ejecuciones humanas.
+  schedule:
+    - cron: '0 6 * * 1'
 
 # Cancela el run en curso si llega un push nuevo a la misma ref (ahorra minutos del free tier).
 concurrency:
