@@ -2,9 +2,10 @@
 
 ## Context
 
-El repositorio `aceto82/raids-pkmn` es privado, con 4 workflows de CI
-(`backend-ci`, `frontend-ci`, `e2e-ci`, `docker-build-ci`) que solo se
-disparan en `push`/`pull_request`. No hay Dependabot, CodeQL ni
+El repositorio `aceto82/raids-pkmn` es privado, con 3 workflows de CI
+(`backend-ci`, `frontend-ci`, `e2e-ci`) que solo se disparan en
+`push`/`pull_request` en `main`. (`docker-build-ci.yml` existía solo en una
+rama local nunca fusionada; no forma parte de `main`.) No hay Dependabot, CodeQL ni
 dependency-review. `e2e-ci.yml` versiona las credenciales de las identidades
 de prueba E2E como literales (excepción documentada). Todo el historial
 (458 commits) usa el email personal del autor. El repo ya está verificado
