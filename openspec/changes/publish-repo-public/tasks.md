@@ -13,9 +13,9 @@
 
 ## 3. Escaneo de seguridad
 
-- [x] 3.1 Crear `.github/workflows/codeql.yml` con `github/codeql-action`, lenguajes `java` y `javascript`, `build-mode: autobuild`, disparado en push a `main`, `pull_request` y `schedule` semanal, y verificar que el workflow aparece en `gh workflow list`
-- [x] 3.2 Crear `.github/workflows/dependency-review.yml` con `actions/dependency-review-action`, solo en `pull_request` y con `fail-on-severity: high`, y verificar que el workflow aparece en `gh workflow list`
-- [ ] 3.3 Abrir un PR de prueba (o verificar en el primer PR real) y comprobar que CodeQL y dependency-review reportan resultados en el PR
+- [x] 3.1 Crear `.github/workflows/codeql.yml` con `github/codeql-action`, lenguajes `java` y `javascript`, `build-mode: autobuild` para Java y `none` para JavaScript (autobuild no aplica a lenguajes interpretados), disparado en push a `main`, `pull_request` y `schedule` semanal, y verificar que el workflow aparece en `gh workflow list`
+- [x] 3.2 Eliminar `.github/workflows/dependency-review.yml` como redundante con las Dependabot alerts activadas (decisión del usuario), y verificar que el repo ya no lo contiene (`git grep -rn dependency-review -- .github/` sin resultados)
+- [x] 3.3 Verificar en un PR de prueba que CodeQL reporta resultados (PR #12: `Analyze (java)` y `Analyze (javascript)` en pass); dependency-review eliminado (3.2)
 
 ## 4. Schedule semanal de CI
 

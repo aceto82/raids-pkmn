@@ -27,7 +27,7 @@ Ver `proposal.md` para la motivación.
 
 - Cambios en código de backend o frontend, ni en la API REST.
 - Migrar a Renovate ni introducir herramientas de escaneo adicionales
-  (SAST/DAST) más allá de CodeQL y dependency-review.
+  (SAST/DAST) más allá de CodeQL.
 - Reescribir la historia de ningún otro dato (mensajes, fechas, autores).
 
 ## Decisions
@@ -42,13 +42,19 @@ mantenedor. Configuración: actualizaciones semanales, agrupadas por
 ecosistema con `update-types: ["minor", "patch"]` y `ignore` de
 `version-update:semver-major` para no abrir PRs de major automáticamente.
 
-### CodeQL con autobuild y dependency-review en PRs
+### CodeQL con autobuild (y sin dependency-review)
 
-Un único workflow de CodeQL con `languages: java, javascript` y
-`build-mode: autobuild` (el wrapper Maven construye sin pasos manuales).
-`dependency-review` corre solo en `pull_request` con `fail-on-severity:
-high`, para que una dependencia vulnerable bloquee la fusión sin frenar
-hallazgos de severidad baja o media.
+Un único workflow de CodeQL con `languages: java, javascript`:
+`build-mode: autobuild` para Java (el wrapper Maven construye sin pasos
+manuales) y `build-mode: none` para JavaScript/TypeScript (autobuild solo
+aplica a lenguajes compilados — error detectado en el primer run y
+corregido).
+
+`dependency-review` se implementó y se eliminó como **redundante**: con las
+Dependabot alerts activadas, las vulnerabilidades conocidas ya se detectan y
+corregen con PRs automáticos de security updates; el valor incremental de
+bloquear en el PR frente a detectar tras la fusión no justifica mantener un
+workflow adicional (decisión del usuario).
 
 ### Credenciales E2E desde GitHub Secrets, con gate para forks
 
@@ -103,8 +109,7 @@ queda a nombre de Diego Ortiz con el año actual.
 ## Migration Plan
 
 1. Crear los secrets E2E y migrar `e2e-ci.yml`; verificar CI en verde.
-2. Añadir `dependabot.yml`, CodeQL, dependency-review y schedules;
-   verificar runs.
+2. Añadir `dependabot.yml`, CodeQL y schedules; verificar runs.
 3. Reescribir el historial de emails en un clon de trabajo y force-push.
 4. Añadir `LICENSE`.
 5. `gh repo edit --visibility public --accept-visibility-change-consequences`

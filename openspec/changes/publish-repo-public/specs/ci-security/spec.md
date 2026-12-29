@@ -3,9 +3,9 @@
 ## Purpose
 
 Define la red de seguridad automatizada del repositorio: análisis estático de
-seguridad, revisión de dependencias en pull requests, actualizaciones
-automáticas de dependencias y ejecuciones programadas de CI que detectan
-deriva de toolchain y de runner entre ejecuciones humanas.
+seguridad, actualizaciones automáticas de dependencias y ejecuciones
+programadas de CI que detectan deriva de toolchain y de runner entre
+ejecuciones humanas.
 
 ## ADDED Requirements
 
@@ -27,21 +27,6 @@ seguridad del repositorio.
 #### Scenario: Ejecución programada semanal
 - **WHEN** llega el horario semanal programado
 - **THEN** el análisis CodeQL se ejecuta aunque no haya habido cambios
-
-### Requirement: Revisión de dependencias en pull requests
-El repositorio SHALL revisar las dependencias introducidas o modificadas por
-cada pull request, señalando las que tengan vulnerabilidades conocidas o
-licencias no permitidas, antes de que el cambio se fusione.
-
-#### Scenario: PR que añade una dependencia vulnerable
-- **WHEN** un pull request introduce una dependencia con una vulnerabilidad
-  conocida
-- **THEN** la revisión de dependencias reporta el hallazgo en el PR
-
-#### Scenario: PR sin cambios de dependencias
-- **WHEN** un pull request no modifica el manifiesto ni el lockfile de
-  dependencias
-- **THEN** la revisión de dependencias completa sin hallazgos
 
 ### Requirement: Actualizaciones automáticas de dependencias
 El repositorio SHALL abrir automáticamente pull requests de actualización de

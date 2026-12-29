@@ -5,8 +5,8 @@
 El repositorio es privado y se va a publicar. Hoy no tiene red de seguridad de
 dependencias ni escaneo de seguridad automatizado, y el workflow E2E versiona
 las credenciales de las identidades de prueba como literales — una excepción
-documentada que el spec `e2e-testing` prohíbe. Al pasar a público, CodeQL,
-dependency-review y Dependabot dejan de requerir GitHub Advanced Security y los
+documentada que el spec `e2e-testing` prohíbe. Al pasar a público, CodeQL y
+Dependabot dejan de requerir GitHub Advanced Security y los
 minutos de Actions son ilimitados, así que conviene cerrar estas brechas antes
 de exponer el historial completo (458 commits con email personal).
 
@@ -17,8 +17,8 @@ de exponer el historial completo (458 commits con email personal).
   y gateando el job para PRs procedentes de forks (que no reciben secrets).
 - Añadir Dependabot para los ecosistemas `maven`, `npm` y `github-actions`,
   con PRs semanales agrupados.
-- Añadir un workflow de CodeQL (Java y JS/TS) y un workflow de
-  `dependency-review` en pull requests.
+- Añadir un workflow de CodeQL (Java y JS/TS) en push a `main`, pull
+  requests y programación semanal.
 - Añadir un `schedule` semanal a los workflows de CI para detectar deriva de
   toolchain y de runner entre ejecuciones.
 - Reescribir el historial de commits reemplazando el email personal por el
@@ -47,8 +47,8 @@ de exponer el historial completo (458 commits con email personal).
 
 ## Impact
 
-- `.github/workflows/`: `e2e-ci.yml` modificado; nuevos workflows
-  (`codeql.yml`, `dependency-review.yml`) y `.github/dependabot.yml`.
+- `.github/workflows/`: `e2e-ci.yml` modificado; nuevo workflow
+  `codeql.yml` y `.github/dependabot.yml`.
 - Historial de git: reescritura completa con force-push.
 - Configuración del repositorio en GitHub: secrets de E2E, branch protection y
   visibilidad.
