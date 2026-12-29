@@ -17,13 +17,14 @@ Aplicación web para jugadores de Pokémon GO: publica raids con los datos del g
 | Autenticación con Keycloak (sesión de servidor, single sign-out) y tema claro/oscuro | ✅ Implementado |
 | CI de backend, frontend y E2E (GitHub Actions) | ✅ Implementado |
 | Pruebas E2E del flujo completo | ✅ Implementado con Playwright (ver [Pruebas end-to-end](#pruebas-end-to-end)) |
-| Artefactos y estrategia de despliegue a producción | ⏳ Pendiente (ver [Qué falta](#qué-falta)) |
+| Artefactos y despliegue en contenedores (same-origin vía nginx) | ✅ Implementado (ver [Despliegue de producción](#despliegue-de-producción)) |
 
 ## Stack
 
 - **Backend:** Java 21, Spring Boot 4.1.1, Maven (wrapper `mvnw`). Gimnasios, niveles y raids persistidos en PostgreSQL (Spring Data JPA + Flyway); el catálogo Pokémon vive en memoria con refresco asíncrono desde PokeAPI. Autenticación OAuth 2.0 / OpenID Connect contra Keycloak, documentación OpenAPI con Springdoc y errores `ProblemDetail` (RFC 9457).
 - **Frontend:** Angular 22 (zoneless, componentes standalone, signals, `httpResource` y stores `@ngrx/signals`), gestionado con pnpm. El formulario de gimnasio usa Leaflet con tiles de OpenStreetMap para elegir la ubicación y geocodificación inversa (Nominatim) para rellenar dirección y ciudad.
 - **Infraestructura de desarrollo:** PostgreSQL 18 y Keycloak 26.8 vía Docker Compose.
+- **Despliegue de producción:** imágenes Docker de backend y frontend, nginx same-origin y provisioning idempotente de Keycloak (ver [Despliegue de producción](#despliegue-de-producción)).
 
 ## Diseño
 
@@ -43,9 +44,11 @@ Las decisiones de adaptación (qué partes se tomaron y qué se omitió, por eje
 ├── frontend/           # Aplicación Angular
 ├── e2e/                # Suite de pruebas end-to-end (Playwright) + provisioning de identidades
 ├── docker-compose.yml  # Keycloak (+ PostgreSQL de Keycloak) y PostgreSQL de la app (db-raids)
+├── docker-compose.prod.yml  # Override de producción: backend, frontend/nginx y provisioning
+├── keycloak/           # Provisioning de producción de Keycloak (job one-shot)
 ├── dev.sh              # Script de arranque en desarrollo local
 ├── docs/               # Insumos de seed/diseño: Gimnasios.xlsx (catálogo sembrado) y tipos.svg (iconos de tipos)
-├── .github/workflows/  # CI: backend-ci.yml, frontend-ci.yml y e2e-ci.yml
+├── .github/workflows/  # CI: backend-ci.yml, frontend-ci.yml, e2e-ci.yml y docker-build-ci.yml
 ├── revisiones/         # Informes de revisión del proyecto
 ├── AGENTS.md           # Convenciones del proyecto para agentes
 └── openspec/           # Especificaciones vivas y cambios del proyecto
@@ -566,14 +569,42 @@ GitHub Actions ejecuta en cada push a `main` y en cada pull request (con cancela
 - **Backend** (`.github/workflows/backend-ci.yml`): `mvn test` con caché del repositorio Maven. La suite usa Testcontainers, para lo que el runner de Ubuntu trae Docker preinstalado.
 - **Frontend** (`.github/workflows/frontend-ci.yml`): los cuatro quality gates — `pnpm lint`, `pnpm format:check`, tests unitarios con Vitest sobre jsdom (sin navegador) y build de producción (valida el `fileReplacements` de `environment.prod.ts`). Instala dependencias con `--frozen-lockfile` y usa la versión de pnpm del campo `packageManager`.
 - **E2E** (`.github/workflows/e2e-ci.yml`): levanta el stack de desarrollo en el runner (compose + provisioning de identidades), compila el backend con caché `~/.m2`, arranca backend y frontend con el `webServer` de Playwright y ejecuta la suite en Chromium. Sube el reporte HTML y los resultados (trazos, vídeos y capturas) como artefactos cuando algo falla; usa credenciales desechables coherentes con `.env.example`.
+- **Imágenes Docker** (`.github/workflows/docker-build-ci.yml`): construye las imágenes del backend y del frontend en cada push a `main` y en cada pull request para validar los Dockerfiles; no publica imágenes a ningún registro.
+
+## Despliegue de producción
+
+El stack de producción se despliega en contenedores bajo un único origen público: nginx sirve la SPA y proxea `/api`, `/oauth2` y `/realms` al backend y a Keycloak, de modo que la sesión por cookie funciona sin CORS (change `add-production-docker-deployment`).
+
+### Componentes
+
+- `backend/Dockerfile`: multi-stage (Maven → JRE 21 Alpine), usuario no root y healthcheck sobre `/actuator/health`.
+- `frontend/Dockerfile`: build de Angular con pnpm (el build-arg `FRONTEND_URL` inyecta el origen público en `environment.prod.ts`) y nginx unprivileged sirviendo el `dist/` con el reverse proxy same-origin (`frontend/nginx.conf`).
+- `docker-compose.prod.yml`: override de `docker-compose.yml` (que no se modifica). Añade `backend`, `frontend` y el job one-shot `keycloak-provision`; publica solo el puerto de nginx y deja PostgreSQL y Keycloak accesibles únicamente dentro de la red de Compose.
+- `keycloak/provisioning/provision-keycloak-prod.mjs`: job idempotente que, tras el import del realm, fija el secreto del cliente y las redirect/post-logout URIs al origen público (`APP_PUBLIC_URL`). No crea usuarios ni roles.
+
+### Ejecutar
+
+```bash
+cp .env.example .env   # y fijar APP_PUBLIC_URL, APP_HTTP_PORT y los secretos
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+La aplicación queda en `http://localhost` (o el `APP_HTTP_PORT` configurado). Compose falla antes de arrancar si falta una variable obligatoria (`APP_PUBLIC_URL`, `KEYCLOAK_CLIENT_SECRET`, `KEYCLOAK_ADMIN_PASSWORD`, `RAIDS_DB_*`).
+
+Notas:
+
+- El orden de arranque lo garantizan los healthchecks: `db-*` → `keycloak` → `keycloak-provision` → `backend` → `frontend`.
+- TLS no está cubierto: se asume terminación delante de nginx (o un LB externo); hasta entonces `KC_HOSTNAME_STRICT` sigue relajado.
+- Rollback: detener el stack con el override (`docker compose -f docker-compose.yml -f docker-compose.prod.yml down`) y volver a `docker compose up -d`; la base de desarrollo no se toca.
+- Las URIs de Keycloak se separan en públicas (navegador, vía el proxy: `KEYCLOAK_AUTH_URL`) e internas (token/user-info/JWK desde la red de Compose: `KEYCLOAK_INTERNAL_URL`).
 
 ## Documentación
 
 - `AGENTS.md` — stack, convenciones y reglas para agentes.
-- `openspec/specs/` — especificaciones vivas: `project-structure`, `local-development`, `backend-api-security`, `backend-observability`, `backend-testing`, `api-error-handling`, `gym-service`, `niveles-service`, `pokemon-service`, `raid-service`, `keycloak-docker-compose`, `frontend`, `frontend-ci` y `e2e-testing`.
+- `openspec/specs/` — especificaciones vivas: `project-structure`, `local-development`, `backend-api-security`, `backend-observability`, `backend-testing`, `api-error-handling`, `gym-service`, `niveles-service`, `pokemon-service`, `raid-service`, `keycloak-docker-compose`, `frontend`, `frontend-ci`, `e2e-testing` y `production-deployment`.
 - `openspec/changes/archive/` — historial de cambios ya implementados.
 - `revisiones/` — informes de revisión del proyecto.
 
 ## Qué falta
 
-- **Estrategia de despliegue a producción**: `frontend/src/environments/environment.prod.ts` es un placeholder documentado (aún no existe servidor de producción) y no hay Dockerfiles ni configuración de reverse proxy. Al desplegar hay que completar el entorno de producción, registrar los orígenes en `APP_SECURITY_ALLOWED_ORIGINS` y en el cliente de Keycloak, y definir el pipeline de build/entrega.
+- **Terminación TLS y publicación de imágenes**: el despliegue same-origin ya existe (ver [Despliegue de producción](#despliegue-de-producción)); falta definir la terminación TLS (certificados, `KC_HOSTNAME_STRICT`, HSTS) y, si se desea, publicar las imágenes a un registro (hoy CI solo las construye).
