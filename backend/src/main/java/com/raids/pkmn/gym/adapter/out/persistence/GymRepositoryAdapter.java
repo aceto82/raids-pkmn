@@ -8,6 +8,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -173,25 +177,17 @@ public class GymRepositoryAdapter implements GymRepository {
     /**
      * Especificación de la vista de administración: predicados opcionales
      * combinables mediante AND — estado (nulo = todos), ciudad exacta y
-     * búsqueda de texto sobre nombre o dirección. Reutiliza {@link #likePattern}
-     * para escapar los comodines del término buscado.
+     * búsqueda de texto sobre nombre o dirección.
      */
     private Specification<Gym> adminSpecification(GymStatus status, String city, String search) {
         return (root, query, cb) -> {
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            List<Predicate> predicates = new ArrayList<>();
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
-            if (city != null && !city.isBlank()) {
-                predicates.add(cb.equal(root.get("city"), city));
-            }
-            if (search != null && !search.isBlank()) {
-                String pattern = likePattern(search);
-                predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("name")), pattern, LIKE_ESCAPE),
-                        cb.like(cb.lower(root.get("address")), pattern, LIKE_ESCAPE)));
-            }
-            return predicates.isEmpty() ? cb.conjunction() : cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+            cityPredicate(cb, root, city).ifPresent(predicates::add);
+            textSearchPredicate(cb, root, search).ifPresent(predicates::add);
+            return predicates.isEmpty() ? cb.conjunction() : cb.and(predicates.toArray(new Predicate[0]));
         };
     }
 
@@ -199,44 +195,51 @@ public class GymRepositoryAdapter implements GymRepository {
      * Especificación del listado propio: predicado obligatorio de dueño
      * ({@code createdBy}) más los predicados opcionales combinables mediante
      * AND — ciudad exacta y búsqueda de texto sobre nombre o dirección.
-     * Reutiliza {@link #likePattern} para escapar los comodines del término
-     * buscado.
      */
     private Specification<Gym> mySpecification(String createdBy, String city, String search) {
         return (root, query, cb) -> {
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("createdBy"), createdBy));
-            if (city != null && !city.isBlank()) {
-                predicates.add(cb.equal(root.get("city"), city));
-            }
-            if (search != null && !search.isBlank()) {
-                String pattern = likePattern(search);
-                predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("name")), pattern, LIKE_ESCAPE),
-                        cb.like(cb.lower(root.get("address")), pattern, LIKE_ESCAPE)));
-            }
-            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+            cityPredicate(cb, root, city).ifPresent(predicates::add);
+            textSearchPredicate(cb, root, search).ifPresent(predicates::add);
+            return cb.and(predicates.toArray(new Predicate[0]));
         };
     }
 
     /**
-     * Especificación combinada: ciudad exacta y búsqueda de texto por nombre o dirección.
+     * Especificación combinada: estado {@code ACTIVO} obligatorio más ciudad
+     * exacta y búsqueda de texto por nombre o dirección.
      */
     private Specification<Gym> specification(String city, String search) {
         return (root, query, cb) -> {
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("status"), GymStatus.ACTIVO));
-            if (city != null && !city.isBlank()) {
-                predicates.add(cb.equal(root.get("city"), city));
-            }
-            if (search != null && !search.isBlank()) {
-                String pattern = likePattern(search);
-                predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("name")), pattern, LIKE_ESCAPE),
-                        cb.like(cb.lower(root.get("address")), pattern, LIKE_ESCAPE)));
-            }
-            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+            cityPredicate(cb, root, city).ifPresent(predicates::add);
+            textSearchPredicate(cb, root, search).ifPresent(predicates::add);
+            return cb.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    /** Predicado de ciudad exacta; vacío si el filtro es nulo o está en blanco. */
+    private static Optional<Predicate> cityPredicate(CriteriaBuilder cb, Root<Gym> root, String city) {
+        return city != null && !city.isBlank()
+                ? Optional.of(cb.equal(root.get("city"), city))
+                : Optional.empty();
+    }
+
+    /**
+     * Predicado de búsqueda de texto: {@code LIKE} case-insensitive sobre
+     * nombre o dirección, con los comodines del término escapados mediante
+     * {@link #likePattern}. Vacío si el término es nulo o está en blanco.
+     */
+    private static Optional<Predicate> textSearchPredicate(CriteriaBuilder cb, Root<Gym> root, String search) {
+        if (search == null || search.isBlank()) {
+            return Optional.empty();
+        }
+        String pattern = likePattern(search);
+        return Optional.of(cb.or(
+                cb.like(cb.lower(root.get("name")), pattern, LIKE_ESCAPE),
+                cb.like(cb.lower(root.get("address")), pattern, LIKE_ESCAPE)));
     }
 
     /**
