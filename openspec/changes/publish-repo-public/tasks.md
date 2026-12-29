@@ -19,7 +19,7 @@
 
 ## 4. Schedule semanal de CI
 
-- [x] 4.1 Añadir `schedule` semanal (cron, p. ej. lunes 06:00 UTC) a `backend-ci.yml`, `frontend-ci.yml`, `e2e-ci.yml` y `docker-build-ci.yml`, y verificar que cada workflow declara el trigger con `grep -A2 'schedule:' .github/workflows/*.yml`
+- [x] 4.1 Añadir `schedule` semanal (cron, p. ej. lunes 06:00 UTC) a `backend-ci.yml`, `frontend-ci.yml` y `e2e-ci.yml` (los tres workflows de CI de `main`; `docker-build-ci.yml` no existe en `main` — fue creado en una rama nunca fusionada), y verificar que cada workflow declara el trigger con `grep -A2 'schedule:' .github/workflows/*.yml`
 
 ## 5. Reescritura de emails del historial
 
@@ -35,7 +35,7 @@
 ## 7. Publicación y protección
 
 - [ ] 7.1 Cambiar la visibilidad con `gh repo edit --visibility public --accept-visibility-change-consequences` y verificar que `gh repo view --json visibility` devuelve `PUBLIC`
-- [ ] 7.2 Activar branch protection en `main` exigiendo los checks de `backend-ci`, `frontend-ci`, `e2e-ci`, `docker-build-ci` y CodeQL, y verificar con `gh api repos/aceto82/raids-pkmn/branches/main/protection` que los checks obligatorios están configurados
+- [ ] 7.2 Activar branch protection en `main` exigiendo los checks de `backend-ci`, `frontend-ci`, `e2e-ci` y CodeQL, y verificar con `gh api repos/aceto82/raids-pkmn/branches/main/protection` que los checks obligatorios están configurados
 
 ## 8. Verificación final
 
