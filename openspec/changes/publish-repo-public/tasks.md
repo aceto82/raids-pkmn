@@ -23,10 +23,10 @@
 
 ## 5. Reescritura de emails del historial
 
-- [ ] 5.1 Crear un clon de respaldo del repositorio fuera del árbol de trabajo y verificar que `git -C <respaldo> log --oneline | wc -l` coincide con el número de commits
-- [ ] 5.2 En un clon de trabajo, ejecutar `git filter-repo` mapeando el email personal a `8404328+aceto82@users.noreply.github.com` en autor y committer, y verificar que `git log --format='%ae|%ce' | sort -u` solo muestra el noreply
-- [ ] 5.3 Reañadir el remote `origin`, hacer `git push --force --all` y `git push --force --tags`, y verificar con `git ls-remote --heads origin` que las ramas remotas coinciden con el historial reescrito
-- [ ] 5.4 Fijar `git config user.email` al noreply en el repo local y verificar con `git config user.email`
+- [x] 5.1 Crear un clon de respaldo del repositorio fuera del árbol de trabajo y verificar que `git -C <respaldo> log --oneline | wc -l` coincide con el número de commits
+- [x] 5.2 En un clon de trabajo, ejecutar `git filter-repo` mapeando el email personal a `8404328+aceto82@users.noreply.github.com` en autor y committer, y verificar que `git log --format='%ae|%ce' | sort -u` solo muestra el noreply
+- [x] 5.3 Reañadir el remote `origin`, hacer `git push --force --all` y `git push --force --tags`, y verificar con `git ls-remote --heads origin` que las ramas remotas coinciden con el historial reescrito
+- [x] 5.4 Fijar `git config user.email` al noreply en el repo local y verificar con `git config user.email`
 
 ## 6. LICENSE
 
