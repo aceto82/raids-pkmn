@@ -13,10 +13,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpResourceRequest, httpResource } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 
@@ -30,6 +28,7 @@ import { deriveCities } from '@core/http/cities-resource';
 import type { NearbyFilter } from '@core/geolocation/geolocation.service';
 import { GymCardComponent } from './gym-card/gym-card.component';
 import { NearbyGymsMapComponent } from './nearby-gyms-map/nearby-gyms-map.component';
+import { ListFiltersComponent } from '@shared/ui/list-filters/list-filters.component';
 import { ListStateComponent } from '@shared/ui/list-state/list-state.component';
 import { PagerComponent } from '@shared/ui/pager/pager.component';
 
@@ -71,10 +70,9 @@ interface GymsQuery {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    MatCheckboxModule,
+    ListFiltersComponent,
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
     MatSlideToggleModule,
     GymCardComponent,
     NearbyGymsMapComponent,

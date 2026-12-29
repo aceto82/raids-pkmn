@@ -1,0 +1,31 @@
+/* Sin caja propia: los campos participan del flex de la barra del padre. */
+:host {
+  display: contents;
+}
+
+.city-field {
+  flex: 0 1 260px;
+  min-width: 0;
+}
+
+.nearby-field {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.radius-field {
+  width: 130px;
+}
+
+@media (max-width: 640px) {
+  .city-field {
+    flex-basis: auto;
+    width: 100%;
+  }
+  .nearby-field {
+    flex-basis: auto;
+  }
+}

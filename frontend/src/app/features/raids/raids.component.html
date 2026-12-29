@@ -7,51 +7,22 @@
   </header>
 
   <!-- Barra de filtros: ciudad y "Cerca de mí" (excluyentes entre sí,
-       change add-geolocation-distance-filter). -->
+       change add-geolocation-distance-filter). El render de los controles
+       vive en `ListFiltersComponent`; aquí quedan los handlers y señales. -->
   <div class="raids-toolbar">
-    <mat-form-field class="city-field" appearance="outline">
-      <mat-label>Ciudad</mat-label>
-      <mat-select
-        id="raid-city"
-        [value]="city()"
-        [disabled]="nearbyActive()"
-        (selectionChange)="onCityChange($event.value)"
-        aria-label="Filtrar por ciudad"
-      >
-        <mat-option value="">Todas las ciudades</mat-option>
-        @for (cityName of cities(); track cityName) {
-          <mat-option [value]="cityName">{{ cityName }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-
-    <div class="nearby-field">
-      <mat-checkbox
-        id="raid-nearby"
-        [checked]="nearbyActive()"
-        [disabled]="nearbyBlocked()"
-        (change)="onNearbyToggle($event.checked)"
-        labelPosition="before"
-        aria-label="Filtrar raids cerca de mí"
-      >
-        Cerca de mí
-      </mat-checkbox>
-      @if (nearbyActive()) {
-        <mat-form-field class="radius-field" appearance="outline">
-          <mat-label>Radio</mat-label>
-          <mat-select
-            id="raid-radius"
-            [value]="radiusKm()"
-            (selectionChange)="onRadiusChange($event.value)"
-            aria-label="Radio de búsqueda en kilómetros"
-          >
-            @for (km of radiusOptions; track km) {
-              <mat-option [value]="km">{{ km }} km</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-      }
-    </div>
+    <app-list-filters
+      [cities]="cities()"
+      [city]="city()"
+      [nearbyActive]="nearbyActive()"
+      [nearbyBlocked]="nearbyBlocked()"
+      [radiusKm]="radiusKm()"
+      [radiusOptions]="radiusOptions"
+      idPrefix="raid"
+      nearbyAriaLabel="Filtrar raids cerca de mí"
+      (cityChange)="onCityChange($event)"
+      (nearbyToggle)="onNearbyToggle($event)"
+      (radiusChange)="onRadiusChange($event)"
+    />
   </div>
   @if (citiesError()) {
     <p class="cities-error" role="alert">No se pudieron cargar las ciudades.</p>

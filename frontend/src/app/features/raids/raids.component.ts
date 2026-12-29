@@ -13,9 +13,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
 import { httpResource } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import type { Raid, RaidPage, RaidRealtimeEvent } from '@features/raids/models/raid';
@@ -28,6 +25,7 @@ import { deriveCities } from '@core/http/cities-resource';
 import { haversineKm } from '@shared/utils/geo-distance';
 import { RaidMapModalComponent, RaidMapModalData } from './raid-map-modal.component';
 import { RaidCardComponent } from './raid-card/raid-card.component';
+import { ListFiltersComponent } from '@shared/ui/list-filters/list-filters.component';
 import { ListStateComponent } from '@shared/ui/list-state/list-state.component';
 import { PagerComponent } from '@shared/ui/pager/pager.component';
 
@@ -55,14 +53,7 @@ const REFRESH_INTERVAL_MS = 60_000;
   selector: 'app-raids',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    PagerComponent,
-    RaidCardComponent,
-    ListStateComponent,
-    MatCheckboxModule,
-    MatFormFieldModule,
-    MatSelectModule,
-  ],
+  imports: [ListFiltersComponent, PagerComponent, RaidCardComponent, ListStateComponent],
   templateUrl: './raids.component.html',
   styleUrl: './raids.component.scss',
 })
