@@ -1,0 +1,6 @@
+# Artefactos y metadatos locales que no deben entrar al contexto de build.
+target/
+.mvn/
+.idea/
+*.iml
+HELP.md

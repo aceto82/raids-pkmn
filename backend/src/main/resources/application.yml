@@ -1,5 +1,10 @@
 server:
   port: 8080
+  # Estrategia de headers reenviados (change add-production-docker-deployment): detrás
+  # del reverse proxy de producción (nginx) el esquema y el origen públicos llegan vía
+  # X-Forwarded-*; en desarrollo no hay headers reenviados y el comportamiento es
+  # idéntico al actual (baseUrl = URL de la petición).
+  forward-headers-strategy: framework
   servlet:
     session:
       cookie:
@@ -53,11 +58,17 @@ spring:
             scope: openid
         provider:
           keycloak:
+            # URIs públicas (las consume el navegador): autorización y logout. En
+            # producción apuntan al origen público a través del proxy same-origin.
             authorization-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/auth
-            token-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/token
-            user-info-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/userinfo
-            jwk-set-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/certs
             logout-uri: ${KEYCLOAK_AUTH_URL:http://localhost:8181}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/logout
+            # URIs internas (las consume el backend desde su contenedor): token,
+            # user-info y JWK. En desarrollo KEYCLOAK_INTERNAL_URL no se define y
+            # cae en KEYCLOAK_AUTH_URL (mismo origen público y local); en producción
+            # apunta a http://keycloak:8181 dentro de la red de Compose.
+            token-uri: ${KEYCLOAK_INTERNAL_URL:${KEYCLOAK_AUTH_URL:http://localhost:8181}}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/token
+            user-info-uri: ${KEYCLOAK_INTERNAL_URL:${KEYCLOAK_AUTH_URL:http://localhost:8181}}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/userinfo
+            jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:${KEYCLOAK_AUTH_URL:http://localhost:8181}}/realms/${KEYCLOAK_REALM:raid-pkm-realm}/protocol/openid-connect/certs
             user-name-attribute: preferred_username
 
 # Endpoints operativos (change harden-backend-robustness): solo health, sin detalles
