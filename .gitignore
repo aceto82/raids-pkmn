@@ -2,10 +2,6 @@ HELP.md
 target/
 .env
 
-### Frontend (Angular) ###
-# Reporte de cobertura generado por `pnpm test` (gate de cobertura del CI)
-coverage/
-
 ### IntelliJ IDEA ###
 .idea
 *.iws

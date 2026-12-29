@@ -1,3 +1,5 @@
 node_modules
 dist
 .angular
+# Reporte de cobertura generado por `pnpm test` (gate de cobertura del CI)
+coverage
