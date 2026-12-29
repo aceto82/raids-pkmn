@@ -77,6 +77,21 @@ services:
       APP_SECURITY_ALLOWED_ORIGINS: ${APP_PUBLIC_URL}
       APP_SECURITY_FRONTEND_ORIGIN: ${APP_PUBLIC_URL}
 
+  ### Prometheus (change add-backend-observability): scrapea el puerto de
+  ### management interno del backend (backend:9000) por la red de Compose.
+  ### Sin `ports:`: la interfaz no se publica al host (spec
+  ### backend-observability); el acceso es vía `docker compose exec` o
+  ### reenvío de puerto manual. Los datos persisten en el volumen nombrado.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
   ### Frontend: nginx sirviendo la SPA y proxeando API, OAuth2 y Keycloak
   ### bajo el mismo origen (frontend/Dockerfile + frontend/nginx.conf).
   frontend:
@@ -91,3 +106,6 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+volumes:
+  prometheus-data:

@@ -1,0 +1,15 @@
+# Configuración de Prometheus (change add-backend-observability): scrapea el
+# puerto de management interno del backend (9000) a través de la red de Compose.
+# La interfaz de Prometheus NO se publica al host (sin `ports:` en el servicio de
+# docker-compose.prod.yml): el acceso es vía `docker compose exec` o
+# reenvío de puerto manual. El backend solo expone health y métricas en ese
+# puerto; el resto de la superficie operativa no es pública (spec
+# backend-observability).
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: raids-pkmn-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["backend:9000"]
