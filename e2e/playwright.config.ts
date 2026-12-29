@@ -14,7 +14,10 @@ const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:4200";
 const backendServer = {
   command: "./mvnw spring-boot:run",
   cwd: "../backend",
-  url: "http://localhost:8080/actuator/health",
+  // Actuator se sirve en el puerto de management interno (9000, ver
+  // add-backend-observability); en 8080 responde 404 y el wait de Playwright
+  // nunca se satisfaría.
+  url: "http://localhost:9000/actuator/health",
   reuseExistingServer: true,
   timeout: 180_000,
   // Catálogo determinista: sin refresco de PokeAPI al arrancar (ver design D6).
