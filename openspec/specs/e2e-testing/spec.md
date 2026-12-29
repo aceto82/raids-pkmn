@@ -22,7 +22,7 @@ El sistema SHALL proporcionar una suite de pruebas end-to-end que se ejecute con
 - **THEN** la suite ejecuta sus pruebas contra ese objetivo sin cambios en el código de los tests
 
 ### Requirement: Las identidades de prueba se provisionan sin dejar secretos en el repositorio
-El sistema SHALL provisionar en tiempo de ejecución las identidades de prueba (usuarios) y el secreto del cliente que utiliza la suite, a partir de credenciales leídas de variables de entorno (archivo de entorno gitignoreado o variables exportadas). El repositorio SHALL contener únicamente artefactos sin secretos (export del realm y script de provisioning). No SHALL commitarse credenciales, contraseñas ni secretos, incluso de usuarios de prueba.
+El sistema SHALL provisionar en tiempo de ejecución las identidades de prueba (usuarios) y el secreto del cliente que utiliza la suite, a partir de credenciales leídas de variables de entorno (archivo de entorno gitignoreado o variables exportadas). El repositorio SHALL contener únicamente artefactos sin secretos (export del realm y script de provisioning). No SHALL commitarse credenciales, contraseñas ni secretos, incluso de usuarios de prueba. En la ejecución de CI, las credenciales SHALL leerse de GitHub Secrets; ningún workflow versionado SHALL contener credenciales literales de las identidades de prueba.
 
 #### Scenario: Artefactos versionados sin secretos
 - **WHEN** se inspeccionan los archivos versionados del repositorio relacionados con las pruebas end-to-end
@@ -35,6 +35,10 @@ El sistema SHALL provisionar en tiempo de ejecución las identidades de prueba (
 #### Scenario: Faltan credenciales de prueba
 - **WHEN** la suite se ejecuta sin las variables de entorno con las credenciales de los usuarios de prueba
 - **THEN** la suite falla con un mensaje claro y accionable que indica qué falta, sin exponer ningún secreto
+
+#### Scenario: Credenciales de CI desde GitHub Secrets
+- **WHEN** la integración continua ejecuta la suite end-to-end
+- **THEN** las credenciales de las identidades de prueba llegan desde GitHub Secrets y el workflow versionado no contiene ningún literal de credenciales
 
 ### Requirement: La sesión de prueba se reutiliza entre tests
 El sistema SHALL autenticar la suite mediante el flujo de login real por la interfaz de usuario y SHALL almacenar el estado de sesión resultante para reutilizarlo entre tests, sin repetir el flujo OIDC por cada prueba. El estado almacenado SHALL gitignorearse.
