@@ -39,7 +39,7 @@
 
 ## 8. Verificación final
 
-- [ ] 8.1 Verificar que todos los workflows de CI están en verde en `main` (`gh run list --branch main --limit 10`) y que la pestaña de seguridad muestra el análisis CodeQL y la configuración de Dependabot
+- [x] 8.1 Verificar que todos los workflows de CI están en verde en `main` (`gh run list --branch main --limit 10`) y que la pestaña de seguridad muestra el análisis CodeQL y la configuración de Dependabot
 - [x] 8.2 Verificar que ningún archivo versionado contiene credenciales literales de las identidades de prueba (`git grep -nE 'E2E_(PRIMARY|SECONDARY|ADMIN)_PASSWORD' -- ':!*.md'` solo debe coincidir en `.github/workflows/e2e-ci.yml` como referencia a `secrets.*`)
 
 ## Workflow follow-up
