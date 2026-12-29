@@ -23,7 +23,10 @@ import { LocationStore, RADIUS_OPTIONS_KM } from '@core/geolocation/location.sto
 import { PAGE_SIZE } from '@core/http/list-params';
 import { deriveCities } from '@core/http/cities-resource';
 import { haversineKm } from '@shared/utils/geo-distance';
-import { RaidMapModalComponent, RaidMapModalData } from './raid-map-modal.component';
+import {
+  RaidMapModalComponent,
+  RaidMapModalData,
+} from '@features/raids/raid-map-modal/raid-map-modal.component';
 import { RaidCardComponent } from './raid-card/raid-card.component';
 import { ListFiltersComponent } from '@shared/ui/list-filters/list-filters.component';
 import { ListStateComponent } from '@shared/ui/list-state/list-state.component';

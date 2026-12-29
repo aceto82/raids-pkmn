@@ -20,24 +20,8 @@ export interface GymMapCoordinates {
   selector: 'app-gym-map-embed',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <iframe
-      [src]="mapUrl()"
-      width="100%"
-      [height]="height()"
-      loading="lazy"
-      [title]="title()"
-    ></iframe>
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-    iframe {
-      border: 0;
-      display: block;
-    }
-  `,
+  templateUrl: './gym-map-embed.component.html',
+  styleUrl: './gym-map-embed.component.scss',
 })
 export class GymMapEmbedComponent {
   private readonly sanitizer = inject(DomSanitizer);
