@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
 import com.raids.pkmn.raid.application.RaidDetailView;
@@ -153,8 +154,9 @@ class RaidEventStreamRegistryTest {
         // (cap 1) y comprobar que la siguiente entrega lo evicta.
         BlockingSink slow = new BlockingSink();
         FakeSink healthy = new FakeSink();
-        RaidEventStreamRegistry registry =
-                new RaidEventStreamRegistry(new SseProperties(1, SseProperties.DEFAULT_MAX_SUBSCRIBERS));
+        RaidEventStreamRegistry registry = new RaidEventStreamRegistry(
+                new SseProperties(1, SseProperties.DEFAULT_MAX_SUBSCRIBERS),
+                new SimpleMeterRegistry());
         registry.subscribe(slow);
         registry.subscribe(healthy);
 
@@ -163,6 +165,11 @@ class RaidEventStreamRegistryTest {
         slow.sendEntered.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         // Segunda entrega: llena la cola del lento (capacidad 1), que ya no drena.
         registry.broadcast(RaidEvent.attendanceChanged(UUID.randomUUID(), 2));
+        // La cola de TODOS los suscriptores tiene la misma capacidad (1): esperar a
+        // que el sano drene la segunda entrega antes de la tercera evita la carrera
+        // en que su escritor virtual no se haya planificado aún y la oferta de la
+        // tercera entrega lo encuentre con la cola llena (lo evictaría).
+        awaitUntil(() -> healthy.sendCount.get() == 2);
         // Tercera entrega: la cola del lento está llena -> evicción; el sano sigue.
         registry.broadcast(RaidEvent.deleted(UUID.randomUUID()));
 
@@ -181,7 +188,8 @@ class RaidEventStreamRegistryTest {
     /** El límite global rechaza la suscripción excedente sin crear conexión. */
     @Test
     void subscribeRejectsWhenGlobalLimitIsReached() {
-        RaidEventStreamRegistry registry = new RaidEventStreamRegistry(new SseProperties(1, 1));
+        RaidEventStreamRegistry registry =
+                new RaidEventStreamRegistry(new SseProperties(1, 1), new SimpleMeterRegistry());
 
         assertThat(registry.subscribe(new FakeSink())).isTrue();
         assertThat(registry.subscribe(new FakeSink())).isFalse();
@@ -192,8 +200,9 @@ class RaidEventStreamRegistryTest {
     @Test
     void evictedSubscriberStopsReceiving() throws Exception {
         BlockingSink slow = new BlockingSink();
-        RaidEventStreamRegistry registry =
-                new RaidEventStreamRegistry(new SseProperties(1, SseProperties.DEFAULT_MAX_SUBSCRIBERS));
+        RaidEventStreamRegistry registry = new RaidEventStreamRegistry(
+                new SseProperties(1, SseProperties.DEFAULT_MAX_SUBSCRIBERS),
+                new SimpleMeterRegistry());
         registry.subscribe(slow);
 
         registry.broadcast(RaidEvent.attendanceChanged(UUID.randomUUID(), 1));
@@ -209,6 +218,32 @@ class RaidEventStreamRegistryTest {
         slow.release.countDown();
         awaitQuietly();
         assertThat(slow.sendCount.get()).isEqualTo(1);
+    }
+
+    /**
+     * Métricas SSE (change add-backend-observability, task 4.1, spec
+     * backend-observability): el gauge sigue al número de suscriptores conectados
+     * y la evicción incrementa el contador.
+     */
+    @Test
+    void metricsTrackSubscriberGaugeAndEvictionCounter() throws Exception {
+        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+        RaidEventStreamRegistry registry =
+                new RaidEventStreamRegistry(SseProperties.defaults(), meterRegistry);
+        FakeSink healthy = new FakeSink();
+        FakeSink broken = new FakeSink();
+        broken.failOnSend = true;
+        registry.subscribe(healthy);
+        registry.subscribe(broken);
+
+        assertThat(meterRegistry.get("raids.sse.subscribers").gauge().value()).isEqualTo(2.0);
+
+        registry.broadcast(RaidEvent.deleted(UUID.randomUUID()));
+        // La evicción del sink roto ocurre en su thread de escritura tras el fallo.
+        awaitUntil(() -> registry.subscriberCount() == 1);
+
+        assertThat(meterRegistry.get("raids.sse.subscribers").gauge().value()).isEqualTo(1.0);
+        assertThat(meterRegistry.get("raids.sse.evictions").counter().count()).isEqualTo(1.0);
     }
 
     @Test

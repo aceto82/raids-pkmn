@@ -7,8 +7,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -39,6 +44,12 @@ import com.raids.pkmn.raid.application.port.out.RaidEventStream;
  * encolarse, mantiene la conexión viva ante proxies intermedios. El volumen
  * esperado es bajo (app de comunidad), por lo que un registro en memoria es
  * suficiente para la instancia única del backend.
+ *
+ * <p>Observabilidad (change add-backend-observability): expone un gauge de
+ * suscriptores conectados ({@code raids.sse.subscribers}) ligado al contador de
+ * altas/bajas ya existente y un contador de evicciones ({@code raids.sse.evictions}),
+ * incrementado en el punto único de evicción idempotente. Sin etiquetas de alta
+ * cardinalidad.
  */
 @Component
 public class RaidEventStreamRegistry implements RaidEventStream {
@@ -51,14 +62,22 @@ public class RaidEventStreamRegistry implements RaidEventStream {
     private final List<Subscription> subscriptions = new CopyOnWriteArrayList<>();
     private final AtomicInteger subscriberCount = new AtomicInteger();
     private final SseProperties properties;
+    private final Counter evictions;
 
-    public RaidEventStreamRegistry(SseProperties properties) {
+    @Autowired
+    public RaidEventStreamRegistry(SseProperties properties, MeterRegistry meterRegistry) {
         this.properties = properties;
+        Gauge.builder("raids.sse.subscribers", subscriberCount, AtomicInteger::get)
+                .description("Suscriptores SSE conectados al stream de raids")
+                .register(meterRegistry);
+        this.evictions = Counter.builder("raids.sse.evictions")
+                .description("Suscripciones SSE evictadas (conexión caída, cola llena o desconexión)")
+                .register(meterRegistry);
     }
 
     /** Constructor de defaults, para tests que construyen el registro sin contexto. */
     RaidEventStreamRegistry() {
-        this(SseProperties.defaults());
+        this(SseProperties.defaults(), new SimpleMeterRegistry());
     }
 
     /**
@@ -178,6 +197,7 @@ public class RaidEventStreamRegistry implements RaidEventStream {
             }
             subscriptions.remove(this);
             subscriberCount.decrementAndGet();
+            evictions.increment();
             queue.clear();
             try {
                 sink.close();

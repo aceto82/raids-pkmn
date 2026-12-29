@@ -14,12 +14,20 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * <p>El aislamiento entre clases lo garantiza {@link DatabaseCleaner}, que
  * elimina los datos creados por las clases que escriben y preserva el catálogo
  * sembrado por las migraciones.
+ *
+ * <p>Cada contexto Spring cacheado mantiene su propio pool Hikari (default
+ * maximumPoolSize=10 conexiones en reposo); con el número de clases de test que
+ * hay, el default {@code max_connections=100} de Postgres (97 utilizables tras
+ * {@code superuser_reserved_connections}) se agota y aparecen fallos
+ * {@code too many clients}. Se eleva el límite con cabezal (change
+ * add-backend-observability, task 6.1: la suite completa debe pasar).
  */
 public final class SharedPostgres {
 
     /** Contenedor único de la ejecución de tests; Flyway aplica las migraciones una vez. */
     public static final PostgreSQLContainer INSTANCE =
-            new PostgreSQLContainer("postgres:18.0");
+            new PostgreSQLContainer("postgres:18.0")
+                    .withCommand("postgres", "-c", "max_connections=200");
 
     static {
         INSTANCE.start();

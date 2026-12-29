@@ -79,6 +79,7 @@ public class KeycloakSecurityConfig {
 
     private static final String API_PATTERN = "/api/**";
     private static final String ACTUATOR_HEALTH_PATTERN = "/actuator/health/**";
+    private static final String ACTUATOR_PROMETHEUS_PATTERN = "/actuator/prometheus";
     private static final String API_DOCS_PATTERN = "/v3/api-docs/**";
     private static final String SWAGGER_UI_PATTERN = "/swagger-ui/**";
     private static final String SWAGGER_UI_HTML = "/swagger-ui.html";
@@ -126,11 +127,15 @@ public class KeycloakSecurityConfig {
                         // cross-site lleve la cookie de sesión (ver javadoc de la clase).
                         PathPatternRequestMatcher.pathPattern(LOGOUT_PATH)))
                 .authorizeHttpRequests(auth -> auth
-                        // Health check sondeable sin sesión (change harden-backend-robustness):
-                        // único endpoint operativo público. El patrón /** también cubre
-                        // /actuator/health a secas; el resto de Actuator ni está expuesto
-                        // (management.endpoints.web.exposure.include=health).
-                        .requestMatchers(PathPatternRequestMatcher.pathPattern(ACTUATOR_HEALTH_PATTERN))
+                        // Superficie operativa sin sesión (change add-backend-observability):
+                        // health y métricas, ambos en el puerto de management interno (9000,
+                        // no publicado ni proxied; el scraper de Prometheus los consume por la
+                        // red interna de Docker). El patrón /** también cubre /actuator/health
+                        // a secas; el resto de Actuator ni está expuesto
+                        // (management.endpoints.web.exposure.include=health,prometheus).
+                        .requestMatchers(
+                                PathPatternRequestMatcher.pathPattern(ACTUATOR_HEALTH_PATTERN),
+                                PathPatternRequestMatcher.pathPattern(ACTUATOR_PROMETHEUS_PATTERN))
                         .permitAll()
                         // Documentación OpenAPI pública (change add-openapi-and-problem-detail):
                         // el contrato de la API se puede consultar sin sesión, igual que el
