@@ -32,21 +32,26 @@ import com.raids.pkmn.raid.domain.Raid;
  */
 class RaidEventStreamRegistryTest {
 
-    private static final long AWAIT_TIMEOUT_MILLIS = 2_000L;
+    /** Deadline holgado para condiciones asíncronas: un runner de CI cargado puede
+     *  retrasar la planificación de los writers virtuales segundos enteros. */
+    private static final long AWAIT_TIMEOUT_MILLIS = 5_000L;
 
     /**
      * Polling acotado hasta que la condición se cumpla o expire el deadline.
      * Sustituye la verificación síncrona: el envío ocurre en el thread virtual de
-     * la suscripción.
+     * la suscripción. Devuelve si la condición se llegó a cumplir; el llamante la
+     * afirma, porque un timeout silencioso encadenaba un estado incoherente en vez
+     * de fallar donde nació la carrera (flake de CI del test de evicción).
      */
-    private static void awaitUntil(BooleanSupplier condition) {
+    private static boolean awaitUntil(BooleanSupplier condition) {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_TIMEOUT_MILLIS);
         while (System.nanoTime() < deadline) {
             if (condition.getAsBoolean()) {
-                return;
+                return true;
             }
             Thread.onSpinWait();
         }
+        return false;
     }
 
     /** Ceda el hilo brevemente para dar oportunidad a los escritores de procesar. */
@@ -69,7 +74,9 @@ class RaidEventStreamRegistryTest {
 
         registry.broadcast(RaidEvent.created(detail()));
 
-        awaitUntil(() -> first.sendCount.get() > 0 && second.sendCount.get() > 0);
+        assertThat(awaitUntil(() -> first.sendCount.get() > 0 && second.sendCount.get() > 0))
+                .as("ambos suscriptores reciben el evento")
+                .isTrue();
         assertThat(first.received).containsExactly("raid_created");
         assertThat(second.received).containsExactly("raid_created");
     }
@@ -85,9 +92,13 @@ class RaidEventStreamRegistryTest {
 
         registry.broadcast(RaidEvent.deleted(UUID.randomUUID()));
 
-        awaitUntil(() -> healthy.sendCount.get() > 0);
+        assertThat(awaitUntil(() -> healthy.sendCount.get() > 0))
+                .as("el suscriptor sano recibe el evento")
+                .isTrue();
         // La evicción del roto ocurre en su thread de escritura tras el fallo.
-        awaitUntil(() -> registry.subscriberCount() == 1);
+        assertThat(awaitUntil(() -> registry.subscriberCount() == 1))
+                .as("el suscriptor roto es evictado")
+                .isTrue();
         assertThat(registry.subscriberCount()).isEqualTo(1);
         assertThat(healthy.received).containsExactly("raid_deleted");
     }
@@ -111,7 +122,9 @@ class RaidEventStreamRegistryTest {
 
         registry.heartbeat();
 
-        awaitUntil(() -> first.sendCount.get() > 0 && second.sendCount.get() > 0);
+        assertThat(awaitUntil(() -> first.sendCount.get() > 0 && second.sendCount.get() > 0))
+                .as("ambos suscriptores reciben el heartbeat")
+                .isTrue();
         assertThat(first.received).containsExactly("heartbeat");
         assertThat(second.received).containsExactly("heartbeat");
         assertThat(registry.subscriberCount()).isEqualTo(2);
@@ -128,8 +141,12 @@ class RaidEventStreamRegistryTest {
 
         registry.heartbeat();
 
-        awaitUntil(() -> healthy.sendCount.get() > 0);
-        awaitUntil(() -> registry.subscriberCount() == 1);
+        assertThat(awaitUntil(() -> healthy.sendCount.get() > 0))
+                .as("el suscriptor sano recibe el heartbeat")
+                .isTrue();
+        assertThat(awaitUntil(() -> registry.subscriberCount() == 1))
+                .as("el suscriptor roto es evictado")
+                .isTrue();
         assertThat(registry.subscriberCount()).isEqualTo(1);
         // El suscriptor retirado deja de recibir heartbeats posteriores.
         registry.heartbeat();
@@ -162,20 +179,33 @@ class RaidEventStreamRegistryTest {
 
         // Primera entrega: la toma el writer del lento y se bloquea en la entrega.
         registry.broadcast(RaidEvent.attendanceChanged(UUID.randomUUID(), 1));
-        slow.sendEntered.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        assertThat(slow.sendEntered.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS))
+                .as("el writer del lento entra en la entrega")
+                .isTrue();
+        // La cola de TODOS los suscriptores tiene la misma capacidad (1): afirmar el
+        // drenaje del sano antes de cada difusión garantiza que la oferta siguiente
+        // lo encuentre con la cola libre. Sin esta sincronización, un writer virtual
+        // retrasado por el scheduler del runner llenaba su cola y evictaba al sano
+        // (flake de CI: el lento terminaba recibiendo todo).
+        assertThat(awaitUntil(() -> healthy.sendCount.get() == 1))
+                .as("el sano drena la primera entrega")
+                .isTrue();
         // Segunda entrega: llena la cola del lento (capacidad 1), que ya no drena.
         registry.broadcast(RaidEvent.attendanceChanged(UUID.randomUUID(), 2));
-        // La cola de TODOS los suscriptores tiene la misma capacidad (1): esperar a
-        // que el sano drene la segunda entrega antes de la tercera evita la carrera
-        // en que su escritor virtual no se haya planificado aún y la oferta de la
-        // tercera entrega lo encuentre con la cola llena (lo evictaría).
-        awaitUntil(() -> healthy.sendCount.get() == 2);
+        assertThat(awaitUntil(() -> healthy.sendCount.get() == 2))
+                .as("el sano drena la segunda entrega")
+                .isTrue();
         // Tercera entrega: la cola del lento está llena -> evicción; el sano sigue.
         registry.broadcast(RaidEvent.deleted(UUID.randomUUID()));
 
-        awaitUntil(() -> registry.subscriberCount() == 1);
+        // La evicción por cola llena es síncrona dentro de la difusión.
+        assertThat(awaitUntil(() -> registry.subscriberCount() == 1))
+                .as("el lento es evictado por cola llena")
+                .isTrue();
         assertThat(registry.subscriberCount()).isEqualTo(1);
-        awaitUntil(() -> healthy.sendCount.get() == 3);
+        assertThat(awaitUntil(() -> healthy.sendCount.get() == 3))
+                .as("el sano sigue recibiendo tras la evicción")
+                .isTrue();
 
         // El lento evictado ya no recibe nada más.
         slow.release.countDown(); // liberar al writer bloqueado (ya evictado)
@@ -206,13 +236,17 @@ class RaidEventStreamRegistryTest {
         registry.subscribe(slow);
 
         registry.broadcast(RaidEvent.attendanceChanged(UUID.randomUUID(), 1));
-        slow.sendEntered.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        assertThat(slow.sendEntered.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS))
+                .as("el writer del lento entra en la entrega")
+                .isTrue();
         // La cola (capacidad 1) recibe la segunda entrega y queda llena.
         registry.broadcast(RaidEvent.attendanceChanged(UUID.randomUUID(), 2));
         // La tercera oferta encuentra la cola llena y evicta al suscriptor de
         // inmediato, antes de que el escritor liberado pueda drenar la cola.
         registry.broadcast(RaidEvent.deleted(UUID.randomUUID()));
-        awaitUntil(() -> registry.subscriberCount() == 0);
+        assertThat(awaitUntil(() -> registry.subscriberCount() == 0))
+                .as("el suscriptor único es evictado por cola llena")
+                .isTrue();
 
         // El escritor liberado ya no entrega nada más: la suscripción fue evictada.
         slow.release.countDown();
@@ -240,7 +274,9 @@ class RaidEventStreamRegistryTest {
 
         registry.broadcast(RaidEvent.deleted(UUID.randomUUID()));
         // La evicción del sink roto ocurre en su thread de escritura tras el fallo.
-        awaitUntil(() -> registry.subscriberCount() == 1);
+        assertThat(awaitUntil(() -> registry.subscriberCount() == 1))
+                .as("el sink roto es evictado")
+                .isTrue();
 
         assertThat(meterRegistry.get("raids.sse.subscribers").gauge().value()).isEqualTo(1.0);
         assertThat(meterRegistry.get("raids.sse.evictions").counter().count()).isEqualTo(1.0);
@@ -316,7 +352,13 @@ class RaidEventStreamRegistryTest {
         }
     }
 
-    /** Sink cuya entrega se bloquea hasta liberarla (simula un cliente lento). */
+    /**
+     * Sink cuya entrega se bloquea hasta liberarla (simula un cliente lento). El
+     * bloqueo no caduca: solo {@code release} o la interrupción de la evicción lo
+     * terminan. Un {@code await} acotado por wall-clock se auto-liberaba cuando el
+     * runner de CI iba cargado y el writer seguía drenando la cola, rompiendo el
+     * escenario de evicción (flake de CI).
+     */
     private static class BlockingSink implements RaidEventSink {
         final CountDownLatch sendEntered = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
@@ -328,7 +370,7 @@ class RaidEventStreamRegistryTest {
             sendCount.incrementAndGet();
             sendEntered.countDown();
             try {
-                release.await(AWAIT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+                release.await();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
